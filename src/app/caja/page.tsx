@@ -45,7 +45,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
     salaUbic ? prisma.stock.findMany({ where: { ubicacionId: salaUbic.id } }) : Promise.resolve([]),
     prisma.venta.findMany({
       where: { sesionCajaId: sesion.id },
-      include: { pagos: true, negocio: { select: { nombreNegocio: true } } },
+      include: { pagos: true, negocio: { select: { nombreNegocio: true } }, items: { include: { producto: { select: { fotoUrl: true } } } } },
       orderBy: { fecha: "desc" },
     }),
     prisma.negocio.findMany({
@@ -93,6 +93,33 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
   const totalVendido = ventas.reduce((s, v) => s + Number(v.total), 0);
   const nVentas = ventas.length;
 
+  // Totales por medio de pago (lo que se va sumando solo): efectivo / transferencia / débito / otros.
+  const porMedio: Record<string, number> = {};
+  for (const v of ventas) {
+    for (const p of v.pagos) {
+      porMedio[p.medio] = (porMedio[p.medio] ?? 0) + Number(p.monto);
+    }
+  }
+  const totEfectivo = porMedio.efectivo ?? 0;
+  const totTransfer = porMedio.transferencia ?? 0;
+  const totDebito = porMedio.debito ?? 0;
+  const totOtros = Object.entries(porMedio).reduce((s, [m, n]) => (m === "efectivo" || m === "transferencia" || m === "debito" ? s : s + n), 0);
+
+  // Vendido por producto (hoy): cuántas unidades y a qué precio (puede haber distintos valores).
+  type ProdVendido = { nombre: string; fotoUrl: string | null; cantidad: number; total: number; precios: Set<number> };
+  const porProducto = new Map<string, ProdVendido>();
+  for (const v of ventas) {
+    for (const it of v.items) {
+      const key = it.productoId ?? it.nombre;
+      const row = porProducto.get(key) ?? { nombre: it.nombre, fotoUrl: it.producto?.fotoUrl ?? null, cantidad: 0, total: 0, precios: new Set<number>() };
+      row.cantidad += it.cantidad;
+      row.total += it.cantidad * Number(it.precioUnit);
+      row.precios.add(Number(it.precioUnit));
+      porProducto.set(key, row);
+    }
+  }
+  const productosVendidos = [...porProducto.values()].sort((a, b) => b.cantidad - a.cantidad);
+
   // ¿La caja quedó abierta de un día anterior? (para no arrastrar el día pasado)
   const hoy0 = new Date(); hoy0.setHours(0, 0, 0, 0);
   const abiertaDiaAnterior = new Date(sesion.fechaApertura) < hoy0;
@@ -107,47 +134,106 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
         </div>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-2">
-          <Stat label="Vendido" valor={fmtCLP(totalVendido)} />
-          <Stat label="Ventas" valor={String(nVentas)} />
-          <Stat label="Fondo" valor={fmtCLP(Number(sesion.fondoInicial))} />
+      {/* Resumen que se va sumando solo: total del día + cada medio por separado. */}
+      <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+        <div className="flex items-end justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Vendido hoy · {nVentas} {nVentas === 1 ? "venta" : "ventas"}</p>
+            <p className="text-3xl font-extrabold text-[#0f7a44]">{fmtCLP(totalVendido)}</p>
+          </div>
+          <div className="flex gap-2">
+            <Link href="/caja/distribucion" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-700 active:bg-slate-50">
+              📦
+            </Link>
+            <Link href="/caja/cierre" className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white active:brightness-110">
+              🧾 Cerrar
+            </Link>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Link href="/caja/distribucion" className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 active:bg-slate-50">
-            📦 Distribución
-          </Link>
-          <Link href="/caja/cierre" className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white active:brightness-110">
-            🧾 Cerrar caja
-          </Link>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          <MedioStat emoji="💵" label="Efectivo" valor={fmtCLP(totEfectivo)} color="text-emerald-700" bg="bg-emerald-50" />
+          <MedioStat emoji="📲" label="Transferencia" valor={fmtCLP(totTransfer)} color="text-sky-700" bg="bg-sky-50" />
+          <MedioStat emoji="💳" label="Débito" valor={fmtCLP(totDebito)} color="text-violet-700" bg="bg-violet-50" />
         </div>
+        {totOtros > 0 && (
+          <p className="mt-2 text-center text-xs text-slate-500">+ otros medios: <b className="text-slate-700">{fmtCLP(totOtros)}</b></p>
+        )}
+        <p className="mt-2 text-center text-[11px] text-slate-400">Fondo de caja: {fmtCLP(Number(sesion.fondoInicial))}</p>
       </div>
 
       <CajaPOS productos={productos} clientes={clientes} errorFactura={sp.error === "factura"} />
 
-      {/* Ventas de hoy: lo que se ha vendido en esta caja (abierto para que se vea). */}
+      {/* Vendido por producto (hoy): cuántas unidades y a qué precio, con su imagen. */}
+      {productosVendidos.length > 0 && (
+        <details open className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <summary className="cursor-pointer text-sm font-extrabold text-slate-900">📦 Vendido por producto (hoy) <span className="text-xs font-normal text-slate-400">({productosVendidos.length})</span></summary>
+          <ul className="mt-3 space-y-2">
+            {productosVendidos.map((p, i) => (
+              <li key={i} className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/60 p-2">
+                <ProdFoto fotoUrl={p.fotoUrl} nombre={p.nombre} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold text-slate-900">{p.nombre}</p>
+                  <p className="text-xs text-slate-500">
+                    {[...p.precios].sort((a, b) => a - b).map((pr) => fmtCLP(pr)).join(" · ")}
+                  </p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="text-lg font-extrabold leading-none text-[#0f7a44]">{p.cantidad}</p>
+                  <p className="text-[11px] text-slate-400">{fmtCLP(p.total)}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {/* Historial de ventas: desplegable, cada venta abre su detalle con imágenes. */}
       <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-extrabold text-slate-900">🧾 Ventas de hoy <span className="text-xs font-normal text-slate-400">({nVentas} · {fmtCLP(totalVendido)})</span></h2>
+          <h2 className="text-sm font-extrabold text-slate-900">🧾 Historial de ventas <span className="text-xs font-normal text-slate-400">({nVentas})</span></h2>
           <Link href="/admin/registro-dia" className="shrink-0 rounded-lg bg-[#0f7a44]/10 px-3 py-1.5 text-xs font-bold text-[#0f7a44]">📅 Ver por día</Link>
         </div>
         {ventas.length === 0 ? (
           <p className="mt-2 text-sm text-slate-500">Aún no hay ventas hoy.</p>
         ) : (
-          <ul className="mt-2 divide-y divide-slate-100 text-sm">
+          <ul className="mt-2 space-y-1.5">
             {ventas.slice(0, 40).map((v) => {
               const medio = v.pagos[0]?.medio ?? "";
+              const medioEmoji = medio === "efectivo" ? "💵" : medio === "transferencia" ? "📲" : medio === "debito" ? "💳" : "🧾";
+              const hora = new Date(v.fecha).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
               return (
-                <li key={v.id} className="py-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="min-w-0">
-                      <span className="font-bold text-slate-900">{fmtCLP(Number(v.total))}</span>{" "}
-                      <span className="text-slate-500">{v.negocio?.nombreNegocio && v.negocio.nombreNegocio !== "Consumidor Final" ? v.negocio.nombreNegocio : "Mostrador"}</span>
-                      {medio && <span className="ml-1 text-xs text-slate-400">· {medioPagoLabel[medio] ?? medio}</span>}
-                    </span>
-                    <span className="shrink-0 text-xs text-slate-400">{new Date(v.fecha).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })}</span>
-                  </div>
-                  <CorregirVenta ventaId={v.id} medioActual={medio} />
+                <li key={v.id} className="rounded-xl border border-slate-100">
+                  <details>
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-2.5">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="text-base">{medioEmoji}</span>
+                        <span className="min-w-0">
+                          <span className="font-bold text-slate-900">{fmtCLP(Number(v.total))}</span>
+                          <span className="ml-1 text-xs text-slate-400">· {v.items.reduce((s, it) => s + it.cantidad, 0)} art.</span>
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-xs text-slate-400">{hora}</span>
+                    </summary>
+                    <div className="border-t border-slate-100 px-2.5 py-2">
+                      {v.items.length === 0 ? (
+                        <p className="text-xs text-slate-400">Sin detalle de productos.</p>
+                      ) : (
+                        <ul className="space-y-1.5">
+                          {v.items.map((it) => (
+                            <li key={it.id} className="flex items-center gap-2">
+                              <ProdFoto fotoUrl={it.producto?.fotoUrl ?? null} nombre={it.nombre} small />
+                              <span className="min-w-0 flex-1 truncate text-sm text-slate-700">{it.nombre}</span>
+                              <span className="shrink-0 text-xs text-slate-500">{it.cantidad} × {fmtCLP(Number(it.precioUnit))}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <p className="mt-1.5 text-xs text-slate-400">
+                        {medioPagoLabel[medio] ?? medio} · {v.negocio?.nombreNegocio && v.negocio.nombreNegocio !== "Consumidor Final" ? v.negocio.nombreNegocio : "Mostrador"}
+                      </p>
+                      <CorregirVenta ventaId={v.id} medioActual={medio} />
+                    </div>
+                  </details>
                 </li>
               );
             })}
@@ -167,7 +253,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
             </ul>
           </details>
         )}
-        <p className="mt-2 text-[11px] text-slate-400">¿Hubo un error en una venta? Toca <b>✏️ Corregir</b> en la venta (anular o cambiar el medio) con la clave del dueño.</p>
+        <p className="mt-2 text-[11px] text-slate-400">¿Hubo un error en una venta? Ábrela y toca <b>✏️ Corregir</b> (anular o cambiar el medio) con la clave del dueño.</p>
       </section>
 
       <div className="mt-4"><MovCajaLocalForm /></div>
@@ -177,11 +263,21 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
   );
 }
 
-function Stat({ label, valor }: { label: string; valor: string }) {
+function MedioStat({ emoji, label, valor, color, bg }: { emoji: string; label: string; valor: string; color: string; bg: string }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white px-3 py-1.5">
-      <p className="text-sm font-extrabold text-slate-900">{valor}</p>
-      <p className="text-[10px] uppercase tracking-wide text-slate-400">{label}</p>
+    <div className={`rounded-xl ${bg} px-2 py-2 text-center`}>
+      <p className="text-[11px] font-bold text-slate-500">{emoji} {label}</p>
+      <p className={`mt-0.5 text-sm font-extrabold ${color}`}>{valor}</p>
     </div>
   );
+}
+
+// Imagen del producto si existe; si no, un emoji de helado como marcador.
+function ProdFoto({ fotoUrl, nombre, small }: { fotoUrl: string | null; nombre: string; small?: boolean }) {
+  const size = small ? "h-8 w-8" : "h-11 w-11";
+  if (fotoUrl) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={fotoUrl} alt={nombre} className={`${size} shrink-0 rounded-lg object-cover`} />;
+  }
+  return <span className={`${size} grid shrink-0 place-items-center rounded-lg bg-slate-100 text-lg`}>🍦</span>;
 }
