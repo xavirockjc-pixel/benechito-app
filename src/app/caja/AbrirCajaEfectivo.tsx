@@ -25,7 +25,7 @@ export default function AbrirCajaEfectivo() {
       </div>
 
       {modo === "total" ? (
-        <label className="block text-sm font-bold text-slate-700">¿Cuánto efectivo de cambio tienes?
+        <label className="block text-sm font-bold text-slate-700">¿Cuánto está apartado para la caja?
           <input value={monto} onChange={(e) => setMonto(e.target.value.replace(/[^0-9]/g, ""))} inputMode="numeric" placeholder="Ej: 20000"
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base font-bold" />
           <input type="hidden" name="fondo" value={monto} />

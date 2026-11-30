@@ -21,8 +21,21 @@ export default function MovCajaLocalForm() {
   const [motivoKey, setMotivoKey] = useState("compra");
   const [detalle, setDetalle] = useState("");
   const [monto, setMonto] = useState("");
+  const [buscar, setBuscar] = useState("");
 
-  const motivos = MOTIVOS_CAJA.filter((m) => m.tipo === tipo);
+  // Buscador por palabra: filtra los motivos del tipo elegido por el texto escrito.
+  const q = buscar.trim().toLowerCase();
+  const motivos = MOTIVOS_CAJA.filter((m) => m.tipo === tipo).filter((m) => !q || m.label.toLowerCase().includes(q));
+
+  // Al escribir una palabra, intenta reconocer el motivo (ej: "pago de agua" → pago).
+  function onBuscar(texto: string) {
+    setBuscar(texto);
+    if (!texto.trim()) return;
+    const mk = detectaMotivoCaja(normalizaCajaMov(texto));
+    const m = motivoDe(mk);
+    if (m) { setTipo(m.tipo); setMotivoKey(m.key); }
+    const val = detectaMontoCaja(normalizaCajaMov(texto)); if (val) setMonto(String(val));
+  }
   const motivo = motivoDe(motivoKey);
   const esGasto = tipo === "egreso" && Boolean(motivo?.gasto);
 
@@ -57,7 +70,9 @@ export default function MovCajaLocalForm() {
     setMotivoKey(MOTIVOS_CAJA.find((m) => m.tipo === t)?.key ?? "");
   }
 
-  const conceptoFinal = `${motivo?.label ?? ""}${detalle ? " · " + detalle : ""}`.trim();
+  // El concepto junta el motivo + lo que escribió la trabajadora (detalle o palabra buscada).
+  const extra = [detalle, buscar].map((s) => s.trim()).filter((s) => s && s.toLowerCase() !== (motivo?.label ?? "").toLowerCase());
+  const conceptoFinal = `${motivo?.label ?? ""}${extra.length ? " · " + [...new Set(extra)].join(" ") : ""}`.trim();
   const montoNum = Number(monto.replace(/[^\d]/g, "")) || 0;
 
   return (
@@ -82,9 +97,17 @@ export default function MovCajaLocalForm() {
           </button>
         </div>
 
-        {/* Motivo */}
+        {/* Buscador por palabra: escribe y se elige solo el motivo (ej: "pago de agua"). */}
+        <div className="mt-3">
+          <input value={buscar} onChange={(e) => onBuscar(e.target.value)} placeholder="🔎 Escribe qué es (ej: pago de agua, compra bolsas, cambio)"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm" />
+        </div>
+
+        {/* Motivo (se filtra con lo que escribes arriba) */}
         <div className="mt-3 flex flex-wrap gap-2">
-          {motivos.map((m) => (
+          {motivos.length === 0 ? (
+            <span className="text-xs text-slate-400">Sin coincidencias — elige el tipo o borra el buscador.</span>
+          ) : motivos.map((m) => (
             <button type="button" key={m.key} onClick={() => setMotivoKey(m.key)}
               className={`rounded-lg border px-3 py-1.5 text-xs font-bold ${motivoKey === m.key ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600"}`}>
               {m.icon} {m.label}

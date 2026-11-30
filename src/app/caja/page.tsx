@@ -16,18 +16,52 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
   const sp = (await searchParams) ?? {};
   const sesion = await sesionAbierta();
 
-  // Sin caja abierta → pedir fondo.
+  // Sin caja abierta → flujo guiado de apertura: 1) Caja Vecina, 2) Caja del local.
   if (!sesion) {
+    const hoy0cv = new Date(); hoy0cv.setHours(0, 0, 0, 0);
+    const vecinaAbierta = Boolean(
+      await prisma.movimientoCajaVecina.findFirst({ where: { tipo: "apertura", fecha: { gte: hoy0cv } }, select: { id: true } })
+    );
+
     return (
       <div className="mx-auto max-w-sm">
-        <h1 className="text-xl font-extrabold text-slate-900">Abrir caja</h1>
-        <p className="mt-1 text-sm text-slate-500">¿Con cuánto efectivo de cambio partes hoy?</p>
-        <form action={abrirCaja} className="mt-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <AbrirCajaEfectivo />
-          <button className="mt-4 w-full rounded-xl bg-[#0f7a44] py-3 text-base font-extrabold text-white shadow-sm active:brightness-110">
-            Abrir caja
-          </button>
-        </form>
+        <h1 className="text-xl font-extrabold text-slate-900">Abrir el día</h1>
+        <p className="mt-1 text-sm text-slate-500">Dos pasos sencillos para partir.</p>
+
+        {/* Paso 1 — Caja Vecina */}
+        <div className={`mt-4 rounded-2xl border p-4 shadow-sm ${vecinaAbierta ? "border-emerald-200 bg-emerald-50" : "border-violet-300 bg-violet-50"}`}>
+          <p className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
+            <span className={`grid h-6 w-6 place-items-center rounded-full text-xs text-white ${vecinaAbierta ? "bg-emerald-500" : "bg-violet-500"}`}>{vecinaAbierta ? "✓" : "1"}</span>
+            🏧 Caja Vecina
+          </p>
+          {vecinaAbierta ? (
+            <p className="mt-2 text-sm font-bold text-emerald-700">Ya abriste la Caja Vecina hoy. 👍</p>
+          ) : (
+            <>
+              <p className="mt-2 text-xs text-slate-600">Primero abre la Caja Vecina: anota el <b>cupo disponible en la máquina</b> y el <b>efectivo que tienes para girar</b>, y saca la foto del cupo.</p>
+              <Link href="/caja/vecina" className="mt-3 block rounded-xl bg-violet-600 py-3 text-center text-base font-extrabold text-white active:brightness-110">
+                Abrir Caja Vecina →
+              </Link>
+            </>
+          )}
+        </div>
+
+        {/* Paso 2 — Caja del local */}
+        <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <p className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
+            <span className="grid h-6 w-6 place-items-center rounded-full bg-[#0f7a44] text-xs text-white">2</span>
+            🧾 Caja del local
+          </p>
+          <p className="mt-2 text-xs text-slate-600">Pon el <b>monto que está apartado para la caja</b> (el efectivo de cambio con el que partes).</p>
+          <form action={abrirCaja} className="mt-3">
+            <AbrirCajaEfectivo />
+            <button className="mt-4 w-full rounded-xl bg-[#0f7a44] py-3 text-base font-extrabold text-white shadow-sm active:brightness-110">
+              Abrir caja del local
+            </button>
+          </form>
+          {!vecinaAbierta && <p className="mt-2 text-center text-[11px] text-amber-600">💡 Mejor abre primero la Caja Vecina (paso 1).</p>}
+        </div>
+
         <Link href="/caja/distribucion" className="mt-3 block rounded-xl border border-slate-300 bg-white py-2.5 text-center text-sm font-bold text-slate-700 active:bg-slate-50">
           📦 Recibir distribución
         </Link>
