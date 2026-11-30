@@ -39,6 +39,9 @@ export default async function CierreCajaPage() {
   const porMedio: Record<string, number> = {};
   for (const v of ventas) for (const p of v.pagos) porMedio[p.medio] = (porMedio[p.medio] ?? 0) + Number(p.monto);
   const efectivoVentas = porMedio["efectivo"] ?? 0;
+  const transferVentas = porMedio["transferencia"] ?? 0;
+  const debitoVentas = porMedio["debito"] ?? 0;
+  const otrosVentas = Object.entries(porMedio).reduce((s, [m, n]) => (m === "efectivo" || m === "transferencia" || m === "debito" ? s : s + n), 0);
   const fondo = Number(sesion.fondoInicial);
   const ingresos = movimientos.filter((m) => m.tipo === "ingreso").reduce((s, m) => s + Number(m.monto), 0);
   const egresos = movimientos.filter((m) => m.tipo === "egreso").reduce((s, m) => s + Number(m.monto), 0);
@@ -69,19 +72,37 @@ export default async function CierreCajaPage() {
       <Link href="/caja" className="text-sm font-semibold text-[#0f7a44]">← Volver a vender</Link>
       <h1 className="mt-1 text-xl font-extrabold text-slate-900">Cerrar caja</h1>
 
+      {/* Totales del día: lo que se fue sumando solo durante la jornada. */}
+      <section className="mt-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex items-end justify-between">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Vendido hoy · {ventas.length} {ventas.length === 1 ? "venta" : "ventas"}</p>
+          <p className="text-2xl font-extrabold text-[#0f7a44]">{fmtCLP(totalVentas)}</p>
+        </div>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          <MedioStat emoji="💵" label="Efectivo" valor={fmtCLP(efectivoVentas)} color="text-emerald-700" bg="bg-emerald-50" />
+          <MedioStat emoji="📲" label="Transferencia" valor={fmtCLP(transferVentas)} color="text-sky-700" bg="bg-sky-50" />
+          <MedioStat emoji="💳" label="Débito" valor={fmtCLP(debitoVentas)} color="text-violet-700" bg="bg-violet-50" />
+        </div>
+        {otrosVentas > 0 && <p className="mt-2 text-center text-xs text-slate-500">+ otros medios: <b className="text-slate-700">{fmtCLP(otrosVentas)}</b></p>}
+      </section>
+
       <Link href="/caja/cierre-stock" className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#0f7a44]/30 bg-[#0f7a44]/5 px-4 py-3 text-sm font-bold text-[#0f7a44]">
         <span>🧾 Cerrar también la mercadería (contar stock)</span>
         <span>→</span>
       </Link>
 
-      {/* Resumen del día */}
-      <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm text-sm">
-        <h2 className="mb-2 font-bold text-slate-900">Resumen</h2>
+      {/* Cómo se arma el efectivo esperado (solo lo que afecta el cajón). */}
+      <section className="mt-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm text-sm">
+        <h2 className="mb-2 font-bold text-slate-900">💵 Efectivo que debería haber</h2>
         <Row label="Fondo inicial" valor={fmtCLP(fondo)} />
-        <Row label="Ventas en efectivo" valor={fmtCLP(efectivoVentas)} />
-        {otrosMedios.map(([m, v]) => <Row key={m} label={`Ventas ${medioPagoLabel[m] ?? m}`} valor={fmtCLP(v)} />)}
-        {ingresos > 0 && <Row label="Ingresos de caja" valor={fmtCLP(ingresos)} />}
-        {egresos > 0 && <Row label="Retiros / egresos" valor={`- ${fmtCLP(egresos)}`} />}
+        <Row label="+ Ventas en efectivo" valor={fmtCLP(efectivoVentas)} />
+        {ingresos > 0 && <Row label="+ Entradas de dinero" valor={fmtCLP(ingresos)} />}
+        {egresos > 0 && <Row label="− Salidas / retiros" valor={`- ${fmtCLP(egresos)}`} />}
+        <div className="mt-1 flex items-center justify-between border-t border-slate-100 pt-2">
+          <span className="font-bold text-slate-700">= Efectivo esperado</span>
+          <span className="text-base font-extrabold text-[#0f7a44]">{fmtCLP(esperado)}</span>
+        </div>
+        <p className="mt-2 text-[11px] text-slate-400">Transferencia y débito no van en el cajón: ya quedaron sumados arriba.</p>
       </section>
 
       {/* Caja Vecina del día (va en el mismo mensaje de cierre) */}
@@ -132,6 +153,15 @@ function Row({ label, valor }: { label: string; valor: string }) {
     <div className="flex items-center justify-between py-1">
       <span className="text-slate-600">{label}</span>
       <span className="font-semibold text-slate-900">{valor}</span>
+    </div>
+  );
+}
+
+function MedioStat({ emoji, label, valor, color, bg }: { emoji: string; label: string; valor: string; color: string; bg: string }) {
+  return (
+    <div className={`rounded-xl ${bg} px-2 py-2 text-center`}>
+      <p className="text-[11px] font-bold text-slate-500">{emoji} {label}</p>
+      <p className={`mt-0.5 text-sm font-extrabold ${color}`}>{valor}</p>
     </div>
   );
 }
