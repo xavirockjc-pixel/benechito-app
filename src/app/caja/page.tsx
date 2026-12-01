@@ -126,6 +126,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
 
   const totalVendido = ventas.reduce((s, v) => s + Number(v.total), 0);
   const nVentas = ventas.length;
+  const conFoto = prods.filter((p) => p.fotoUrl).length;
 
   // Totales por medio de pago (lo que se va sumando solo): efectivo / transferencia / débito / otros.
   const porMedio: Record<string, number> = {};
@@ -197,6 +198,12 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
       </div>
 
       <CajaPOS productos={productos} clientes={clientes} errorFactura={sp.error === "factura"} />
+
+      {/* Acceso fácil para ponerle foto a cada producto (se ven en el detalle de ventas). */}
+      <Link href="/caja/fotos" className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 active:bg-slate-50">
+        <span>📷 Fotos de productos <span className="font-normal text-slate-400">({conFoto}/{prods.length})</span></span>
+        <span className="text-slate-400">→</span>
+      </Link>
 
       {/* Vendido por producto (hoy): cuántas unidades y a qué precio, con su imagen. */}
       {productosVendidos.length > 0 && (

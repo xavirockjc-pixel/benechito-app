@@ -53,6 +53,8 @@ export async function guardarFotoProducto(formData: FormData) {
   await prisma.producto.update({ where: { id }, data: { fotoUrl: ok ? fotoUrl : null } });
   revalidatePath("/admin/productos/imagenes");
   revalidatePath("/admin/productos");
+  revalidatePath("/caja/fotos");
+  revalidatePath("/caja");
   revalidatePath("/tienda");
 }
 
