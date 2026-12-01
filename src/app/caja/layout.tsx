@@ -8,6 +8,7 @@ import { logout } from "./actions";
 import PedirAccesoBtn from "./PedirAccesoBtn";
 import AvisoPedidos from "./AvisoPedidos";
 import AvisoAperturas from "./AvisoAperturas";
+import OcultarEnRutas from "./OcultarEnRutas";
 import NotaRapida from "@/components/NotaRapida";
 import NavLink from "@/app/_shared/NavLink";
 import AutoActualizar from "@/app/_shared/AutoActualizar";
@@ -75,7 +76,8 @@ export default async function CajaLayout({ children }: { children: React.ReactNo
         <NavLink href="/caja/cierre-stock">🧾 Cierre stock</NavLink>
         <NavLink href="/caja/checklist">🌡️ Higiene</NavLink>
       </nav>
-      <AvisoAperturas />
+      {/* El aviso de apertura se oculta en /caja (ahí ya está el flujo guiado para abrir). */}
+      <OcultarEnRutas rutas={["/caja"]}><AvisoAperturas /></OcultarEnRutas>
       <AutoActualizar />
       <main className="flex-1 p-4">{children}</main>
     </div>
