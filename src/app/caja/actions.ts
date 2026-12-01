@@ -132,10 +132,6 @@ export async function venderCaja(formData: FormData) {
     redirect(`${volver}?error=factura`);
   }
 
-  // Nombres de los productos para guardar el detalle de la venta (por producto).
-  const prodsVenta = await prisma.producto.findMany({ where: { id: { in: items.map((i) => i.productoId) } }, select: { id: true, nombre: true } });
-  const nombreProd = new Map(prodsVenta.map((p) => [p.id, p.nombre]));
-
   const venta = await prisma.venta.create({
     data: {
       negocioId: cliente.id,
@@ -146,8 +142,8 @@ export async function venderCaja(formData: FormData) {
       documento: documentoLegacy(tipoDoc),
       canal: "local",
       pagos: { create: { medio, monto: total } },
-      // Detalle por producto: para "vendido por producto" e historial con imágenes.
-      items: { create: items.map((it) => ({ productoId: it.productoId, nombre: nombreProd.get(it.productoId) ?? "Producto", cantidad: it.cantidad, precioUnit: it.precioUnit })) },
+      // El detalle por producto (VentaItem) lo guarda crearDocumentoVenta() más abajo,
+      // con los nombres resueltos; sirve para "vendido por producto" e historial con imágenes.
     },
   });
 

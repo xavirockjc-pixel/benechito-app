@@ -79,7 +79,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
     salaUbic ? prisma.stock.findMany({ where: { ubicacionId: salaUbic.id } }) : Promise.resolve([]),
     prisma.venta.findMany({
       where: { sesionCajaId: sesion.id },
-      include: { pagos: true, negocio: { select: { nombreNegocio: true } }, items: { include: { producto: { select: { fotoUrl: true } } } } },
+      include: { pagos: true, negocio: { select: { nombreNegocio: true } }, items: { include: { producto: { select: { fotoUrl: true, nombre: true } } } } },
       orderBy: { fecha: "desc" },
     }),
     prisma.negocio.findMany({
@@ -145,7 +145,8 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
   for (const v of ventas) {
     for (const it of v.items) {
       const key = it.productoId ?? it.nombre;
-      const row = porProducto.get(key) ?? { nombre: it.nombre, fotoUrl: it.producto?.fotoUrl ?? null, cantidad: 0, total: 0, precios: new Set<number>() };
+      const nombreLimpio = it.producto?.nombre ?? it.nombre;
+      const row = porProducto.get(key) ?? { nombre: nombreLimpio, fotoUrl: it.producto?.fotoUrl ?? null, cantidad: 0, total: 0, precios: new Set<number>() };
       row.cantidad += it.cantidad;
       row.total += it.cantidad * Number(it.precioUnit);
       row.precios.add(Number(it.precioUnit));
@@ -255,8 +256,8 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
                         <ul className="space-y-1.5">
                           {v.items.map((it) => (
                             <li key={it.id} className="flex items-center gap-2">
-                              <ProdFoto fotoUrl={it.producto?.fotoUrl ?? null} nombre={it.nombre} small />
-                              <span className="min-w-0 flex-1 truncate text-sm text-slate-700">{it.nombre}</span>
+                              <ProdFoto fotoUrl={it.producto?.fotoUrl ?? null} nombre={it.producto?.nombre ?? it.nombre} small />
+                              <span className="min-w-0 flex-1 truncate text-sm text-slate-700">{it.producto?.nombre ?? it.nombre}</span>
                               <span className="shrink-0 text-xs text-slate-500">{it.cantidad} × {fmtCLP(Number(it.precioUnit))}</span>
                             </li>
                           ))}
