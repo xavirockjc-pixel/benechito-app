@@ -168,24 +168,17 @@ export default async function BodegaHome({ searchParams }: { searchParams: Promi
       {/* Crear producto nuevo (foto + voz) */}
       <NuevoProductoBodega />
 
-      {/* Entró */}
+      {/* Entró de fabricación */}
       <section className="rounded-2xl border border-green-200 bg-green-50/50 p-4 shadow-sm">
-        <h2 className="mb-2 text-sm font-extrabold text-green-800">📥 Entró a bodega</h2>
+        <h2 className="mb-2 text-sm font-extrabold text-green-800">📥 Entró de fabricación</h2>
         <MovimientoBodegaVoz catalogo={catalogo} signo={1} etiqueta="Agregar por voz"
-          hint="Di por ejemplo: “cincuenta trufas”, “cien vasos”." colorBoton="bg-green-600" textoConfirmar="Ingresar a bodega" />
+          hint="Lo que llega de la fábrica. Di por ejemplo: “cincuenta trufas”, “cien vasos”." colorBoton="bg-green-600" textoConfirmar="Ingresar a bodega" />
       </section>
 
-      {/* Salió */}
-      <section className="rounded-2xl border border-red-200 bg-red-50/50 p-4 shadow-sm">
-        <h2 className="mb-2 text-sm font-extrabold text-red-800">📤 Salió / merma</h2>
-        <MovimientoBodegaVoz catalogo={catalogo} signo={-1} etiqueta="Quitar por voz"
-          hint="Di por ejemplo: “cinco trufas” (lo que se dañó o salió)." colorBoton="bg-red-600" textoConfirmar="Descontar de bodega" />
-      </section>
-
-      {/* Salió para un cliente/destino → queda pendiente para confirmar como venta */}
+      {/* Salió de bodega (traslado): camión, local, distribuidor o cliente. */}
       <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 shadow-sm">
-        <h2 className="mb-1 text-sm font-extrabold text-[#b45309]">🚚 Salió para un cliente / destino</h2>
-        <p className="mb-2 text-[11px] text-amber-700">Ej: “salieron 20 tú y yo para don Juan”. Luego confirmas en la central si se vendió.</p>
+        <h2 className="mb-1 text-sm font-extrabold text-[#b45309]">📤 Salió de bodega</h2>
+        <p className="mb-2 text-[11px] text-amber-700">Lo que sacas para trasladar: al camión (ruta), al local, a un distribuidor o a un cliente. Ej: “salieron 20 tú y yo para don Juan”.</p>
         <SalidaDestino catalogo={catalogo} clientes={clientes} />
       </section>
 

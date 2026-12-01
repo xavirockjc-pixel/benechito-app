@@ -15,6 +15,7 @@ type Item = { id: string; nombre: string; actual: number; grupo: "Productos" | "
 export default function CorregirStock({ items, zona = "bodega" }: { items: Item[]; zona?: "bodega" | "sala" }) {
   const [valores, setValores] = useState<Record<string, string>>({});
   const [q, setQ] = useState("");
+  const [nota, setNota] = useState("");
 
   const val = (it: Item) => (valores[it.id] ?? String(it.actual));
   const set = (id: string, v: string) => setValores((s) => ({ ...s, [id]: v.replace(/[^0-9]/g, "") }));
@@ -35,10 +36,10 @@ export default function CorregirStock({ items, zona = "bodega" }: { items: Item[
   return (
     <details className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 shadow-sm">
       <summary className="cursor-pointer text-sm font-extrabold text-blue-800">
-        ✏️ Corregir el stock real (conteo)
+        ✏️ Rectificar / corregir el stock
       </summary>
       <p className="mt-1 text-xs text-slate-500">
-        Escribe cuántos hay de verdad y el sistema lo deja en ese número. No pasa por ventas ni entradas: es para corroborar y ordenar los números.
+        Escribe cuántos hay <b>de verdad</b> y el sistema lo deja en ese número. Úsalo cuando <b>faltó anotar algo</b>, cuando <b>otra persona sacó</b> sin registrar, o para cuadrar. Deja una nota del porqué.
       </p>
 
       <input
@@ -51,6 +52,17 @@ export default function CorregirStock({ items, zona = "bodega" }: { items: Item[
       <form action={fijarStockConteo} className="mt-3">
         <input type="hidden" name="zona" value={zona} />
         <input type="hidden" name="items" value={JSON.stringify(cambios)} />
+
+        {/* Nota del porqué: dónde quedó, qué faltó ingresar, quién sacó sin anotar… */}
+        <label className="block text-xs font-bold text-slate-600">📝 Nota (por qué se rectifica)
+          <input
+            name="nota"
+            value={nota}
+            onChange={(e) => setNota(e.target.value)}
+            placeholder="Ej: faltó ingresar 50 del lunes · quedó en el local · sacó Pedro sin anotar"
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+          />
+        </label>
 
         {grupos.map((g) => {
           const rows = filtrados.filter((it) => it.grupo === g);
@@ -88,7 +100,7 @@ export default function CorregirStock({ items, zona = "bodega" }: { items: Item[
           disabled={cambios.length === 0}
           className="mt-4 w-full rounded-xl bg-blue-600 py-3 text-base font-extrabold text-white shadow active:brightness-95 disabled:opacity-40"
         >
-          {cambios.length > 0 ? `Guardar conteo (${cambios.length} cambio${cambios.length > 1 ? "s" : ""})` : "Sin cambios"}
+          {cambios.length > 0 ? `Guardar rectificación (${cambios.length} cambio${cambios.length > 1 ? "s" : ""})` : "Sin cambios"}
         </button>
       </form>
     </details>

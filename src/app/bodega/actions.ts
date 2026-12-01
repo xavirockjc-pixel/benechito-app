@@ -295,6 +295,9 @@ export async function fijarStockConteo(formData: FormData) {
   items = items.filter((i) => typeof i.id === "string" && Number.isFinite(i.cantidad) && i.cantidad >= 0);
   if (items.length === 0) return;
 
+  // Nota del porqué de la rectificación (dónde quedó, qué faltó ingresar, quién sacó…).
+  const nota = String(formData.get("nota") ?? "").trim().slice(0, 200);
+
   const ubic = await ubicacionDeZona(zona);
   if (!ubic) return;
   const u = await usuarioActual();
@@ -326,7 +329,7 @@ export async function fijarStockConteo(formData: FormData) {
       await prisma.movimientoBodega.create({
         data: {
           zona, ubicacionId: ubic, tipo: "ajuste", clase: "producto", refId: realId,
-          nombre: prod?.nombre ?? realId, detalle: `Conteo: quedó en ${nueva}`, cantidad: Math.abs(delta),
+          nombre: prod?.nombre ?? realId, detalle: `Quedó en ${nueva}${nota ? ` · ${nota}` : ""}`, cantidad: Math.abs(delta),
           usuarioId: u?.sub ?? null, nombreUsuario: u?.nombre ?? null,
         },
       });
@@ -344,7 +347,7 @@ export async function fijarStockConteo(formData: FormData) {
       await prisma.movimientoBodega.create({
         data: {
           zona, ubicacionId: ubic, tipo: "ajuste", clase: "sabor", refId: realId,
-          nombre: sab?.nombre ?? realId, detalle: `Conteo: quedó en ${nueva}`, cantidad: Math.abs(delta),
+          nombre: sab?.nombre ?? realId, detalle: `Quedó en ${nueva}${nota ? ` · ${nota}` : ""}`, cantidad: Math.abs(delta),
           usuarioId: u?.sub ?? null, nombreUsuario: u?.nombre ?? null,
         },
       });

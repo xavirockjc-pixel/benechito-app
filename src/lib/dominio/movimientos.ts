@@ -32,8 +32,10 @@ export const MOTIVO_INFO: Record<string, { emoji: string; label: string }> = {
 };
 
 // Motivos que el bodeguero elige al registrar una "salida con destino" a mano.
-// (El camión también se registra solo desde la app del vendedor al cargar.)
-export const MOTIVOS_SALIDA_MANUAL = ["pedido", "camion", "venta", "local", "fabrica", "distribuidor", "otro"] as const;
+// Orden real de lo que hace: traslados primero (camión/local/distribuidor/cliente);
+// la venta es la excepción y va al final. (El camión también se registra solo desde
+// la app del vendedor al cargar.)
+export const MOTIVOS_SALIDA_MANUAL = ["camion", "local", "distribuidor", "pedido", "venta", "fabrica", "otro"] as const;
 
 export function motivoLabel(motivo: string): { emoji: string; label: string } {
   return MOTIVO_INFO[motivo] ?? { emoji: "📦", label: motivo || "Otro" };

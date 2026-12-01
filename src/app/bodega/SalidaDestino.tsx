@@ -31,7 +31,7 @@ function parseItems(txt: string): { nombre: string; cantidad: number }[] {
 /** Salió de bodega PARA alguien. Captura ítems + destino (voz: "20 tú y yo para don Juan"). */
 export default function SalidaDestino({ catalogo = [], clientes = [] }: { catalogo?: { id: string; nombre: string }[]; clientes?: string[] }) {
   const [destino, setDestino] = useState("");
-  const [motivo, setMotivo] = useState<string>("venta");
+  const [motivo, setMotivo] = useState<string>("camion");
   const [filas, setFilas] = useState<Fila[]>([{ key: 1, nombre: "", cantidad: "" }]);
   const [enviando, setEnviando] = useState(false);
   const [soportado, setSoportado] = useState(true);
