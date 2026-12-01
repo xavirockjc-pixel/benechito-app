@@ -26,6 +26,16 @@ export function signoCV(tipo: string): 1 | -1 | 0 {
   return 1;
 }
 
+/**
+ * Signo sobre el CUPO de la máquina (lo que queda para recibir):
+ * un depósito/cobro consume cupo (−), un giro lo libera (+). El resto no lo mueve.
+ */
+export function signoCupo(tipo: string): 1 | -1 | 0 {
+  if (tipo === "deposito" || tipo === "pago") return -1; // recibe plata → baja el cupo
+  if (tipo === "giro") return 1; // entrega efectivo → libera cupo
+  return 0; // comisión, retiro, ajuste, apertura, cierre: no mueven el cupo
+}
+
 /** Detecta el tipo de movimiento por lo dictado. */
 export function detectaTipoCV(t: string): TipoCV {
   if (/(apertura|abrir|inicio|inicial|arranco|empiezo con)/.test(t)) return "apertura";

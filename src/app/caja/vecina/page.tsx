@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { signoCV, cvLabel, cvIcono } from "@/lib/dominio/caja-vecina";
+import { signoCV, signoCupo, cvLabel, cvIcono } from "@/lib/dominio/caja-vecina";
 import { eliminarMovCajaVecina } from "./actions";
 import MovCajaVecinaForm from "./MovCajaVecinaForm";
 import AbrirCajaVecinaForm from "./AbrirCajaVecinaForm";
@@ -20,7 +20,10 @@ export default async function CajaVecinaPage() {
   const abierta = Boolean(apertura);
   const cerrada = movs.some((m) => m.tipo === "cierre");
   const efectivo = movs.reduce((s, m) => s + signoCV(m.tipo) * num(m.monto), 0);
-  const saldoMaquina = apertura ? num(apertura.saldoMaquina) : 0;
+  // Cupo de la máquina: parte del cupo de apertura y se mueve solo con los movimientos
+  // (baja al recibir depósitos/cobros, sube al hacer giros).
+  const cupoInicial = apertura ? num(apertura.saldoMaquina) : 0;
+  const saldoMaquina = cupoInicial + movs.reduce((s, m) => s + signoCupo(m.tipo) * num(m.monto), 0);
   const giros = movs.filter((m) => m.tipo === "giro").reduce((s, m) => s + num(m.monto), 0);
   const paraDepositar = movs.filter((m) => m.tipo === "deposito" || m.tipo === "pago").reduce((s, m) => s + num(m.monto), 0);
   const comision = movs.filter((m) => m.tipo === "comision").reduce((s, m) => s + num(m.monto), 0);
@@ -29,7 +32,7 @@ export default async function CajaVecinaPage() {
   const resumen =
     `🏧 Caja Vecina — ${hoyTxt}\n\n` +
     `💵 Efectivo disponible: ${CLP(efectivo)}\n` +
-    (abierta ? `🏧 Saldo máquina (apertura): ${CLP(saldoMaquina)}\n` : "") +
+    (abierta ? `🏧 Cupo disponible en máquina: ${CLP(saldoMaquina)}\n` : "") +
     `📤 Giros: ${CLP(giros)}\n` +
     `📥 Para depositar: ${CLP(paraDepositar)}\n` +
     `🎁 Comisión: ${CLP(comision)}\n` +
@@ -45,7 +48,7 @@ export default async function CajaVecinaPage() {
       {/* KPIs */}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
         <Kpi label="Efectivo disponible" valor={CLP(efectivo)} color="#0f7a44" />
-        <Kpi label="Saldo máquina" valor={abierta ? CLP(saldoMaquina) : "—"} color="#7c3aed" />
+        <Kpi label="Cupo disponible" valor={abierta ? CLP(saldoMaquina) : "—"} color="#7c3aed" />
         <Kpi label="Giros (sale)" valor={CLP(giros)} color="#e23b2c" />
         <Kpi label="Para depositar" valor={CLP(paraDepositar)} color="#1479c4" />
         <Kpi label="Comisión" valor={CLP(comision)} color="#f28a1e" />
@@ -60,7 +63,7 @@ export default async function CajaVecinaPage() {
           <span className="text-slate-500">·</span>
           <span className="text-slate-600">Efectivo inicial <b className="text-slate-800">{CLP(num(apertura!.monto))}</b></span>
           <span className="text-slate-500">·</span>
-          <span className="text-slate-600">Máquina <b className="text-slate-800">{CLP(saldoMaquina)}</b></span>
+          <span className="text-slate-600">Cupo inicial <b className="text-slate-800">{CLP(cupoInicial)}</b></span>
           {apertura!.nombreUsuario && <span className="text-slate-400">· abrió {apertura!.nombreUsuario}</span>}
           <div className="ml-auto">
             {cerrada ? (
@@ -72,7 +75,14 @@ export default async function CajaVecinaPage() {
         </div>
       )}
 
-      <div className="mt-4"><MovCajaVecinaForm /></div>
+      {/* El registro de movimientos solo aparece con la caja abierta (abrir primero). */}
+      {abierta ? (
+        <div className="mt-4"><MovCajaVecinaForm /></div>
+      ) : (
+        <div className="mt-4 rounded-2xl border border-dashed border-violet-300 bg-violet-50/50 p-4 text-center text-sm text-violet-700">
+          🔓 Abre la Caja Vecina para empezar a registrar giros, depósitos y cobros.
+        </div>
+      )}
 
       {/* Compartir resumen */}
       <div className="mt-4"><EnviarWhatsApp texto={resumen} /></div>
