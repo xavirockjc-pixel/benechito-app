@@ -6,7 +6,7 @@ import { fijarStockConteo } from "./actions";
 type Item = { id: string; nombre: string; cantidad: number; grupo: "Productos" | "Sabores"; fotoUrl?: string | null };
 
 /** Icono (dibujito) según el producto, estilo Producción. */
-function iconoProducto(nombre: string): string {
+export function iconoProducto(nombre: string): string {
   const n = nombre.toLowerCase();
   if (n.includes("tú y yo") || n.includes("tu y yo") || n.includes("tuyyo")) return "🍦";
   if (n.includes("paleta") && n.includes("agua")) return "🧊";
@@ -20,7 +20,7 @@ function iconoProducto(nombre: string): string {
 }
 
 /** Dibujo (foto real si hay, si no el emoji) del producto, grande. */
-function Dibujo({ fotoUrl, nombre }: { fotoUrl?: string | null; nombre: string }) {
+export function DibujoProducto({ fotoUrl, nombre }: { fotoUrl?: string | null; nombre: string }) {
   if (fotoUrl) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={fotoUrl} alt={nombre} className="h-14 w-14 rounded-xl object-cover shadow-sm" />;
@@ -65,7 +65,7 @@ export default function StockActualFix({ items }: { items: Item[] }) {
                 const cambiado = val[it.id] !== undefined && Number(val[it.id] || 0) !== it.cantidad;
                 return (
                   <div key={it.id} className={`flex flex-col items-center gap-1.5 rounded-2xl border p-2.5 text-center shadow-sm ${cambiado ? "border-[#b45309] bg-amber-50" : "border-slate-200 bg-white"}`}>
-                    <Dibujo fotoUrl={it.fotoUrl} nombre={it.nombre} />
+                    <DibujoProducto fotoUrl={it.fotoUrl} nombre={it.nombre} />
                     <p className="line-clamp-2 min-h-[2.1rem] text-xs font-bold leading-tight text-slate-800">{it.nombre}</p>
                     <div className="flex w-full items-center justify-between gap-1">
                       <button type="button" onClick={() => paso(it, -1)} aria-label="Menos"

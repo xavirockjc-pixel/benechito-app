@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { fijarStockConteo } from "./actions";
+import { DibujoProducto } from "./StockActualFix";
 
-type Item = { id: string; nombre: string; actual: number; grupo: "Productos" | "Sabores" };
+type Item = { id: string; nombre: string; actual: number; grupo: "Productos" | "Sabores"; fotoUrl?: string | null };
 
 /**
  * Conteo / corrección de stock: se escribe cuántos HAY de verdad y el sistema deja
@@ -19,6 +20,8 @@ export default function CorregirStock({ items, zona = "bodega" }: { items: Item[
 
   const val = (it: Item) => (valores[it.id] ?? String(it.actual));
   const set = (id: string, v: string) => setValores((s) => ({ ...s, [id]: v.replace(/[^0-9]/g, "") }));
+  const nNum = (it: Item) => Number(val(it) || 0);
+  const paso = (it: Item, d: number) => set(it.id, String(Math.max(0, nNum(it) + d)));
 
   const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   const filtrados = useMemo(
@@ -70,28 +73,31 @@ export default function CorregirStock({ items, zona = "bodega" }: { items: Item[
           return (
             <div key={g} className="mt-3">
               <p className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">{g}</p>
-              <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {rows.map((it) => {
                   const cambiado = valores[it.id] !== undefined && Number(valores[it.id] || 0) !== it.actual;
                   return (
-                    <li key={it.id} className="flex items-center justify-between gap-2 px-3 py-2">
-                      <span className="min-w-0 truncate text-sm font-semibold text-slate-800">
-                        {it.nombre}
-                        <span className="ml-1 text-xs font-normal text-slate-400">(hay {it.actual})</span>
-                      </span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="1"
-                        inputMode="numeric"
-                        value={val(it)}
-                        onChange={(e) => set(it.id, e.target.value)}
-                        className={`w-20 shrink-0 rounded-lg border px-2 py-1.5 text-right text-base font-bold outline-none ${cambiado ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-300 text-slate-900"}`}
-                      />
-                    </li>
+                    <div key={it.id} className={`flex flex-col items-center gap-1.5 rounded-2xl border p-2.5 text-center shadow-sm ${cambiado ? "border-blue-500 bg-blue-50" : "border-slate-200 bg-white"}`}>
+                      <DibujoProducto fotoUrl={it.fotoUrl} nombre={it.nombre} />
+                      <p className="line-clamp-2 min-h-[2.1rem] text-xs font-bold leading-tight text-slate-800">
+                        {it.nombre}<span className="block text-[10px] font-normal text-slate-400">hay {it.actual}</span>
+                      </p>
+                      <div className="flex w-full items-center justify-between gap-1">
+                        <button type="button" onClick={() => paso(it, -1)} aria-label="Menos"
+                          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-xl font-bold text-slate-600 active:scale-95">−</button>
+                        <input
+                          type="number" min="0" step="1" inputMode="numeric"
+                          value={val(it)}
+                          onChange={(e) => set(it.id, e.target.value)}
+                          className={`w-full min-w-0 rounded-lg border px-1 py-1.5 text-center text-lg font-extrabold outline-none ${cambiado ? "border-blue-500 text-blue-700" : "border-slate-200 text-slate-900"}`}
+                        />
+                        <button type="button" onClick={() => paso(it, 1)} aria-label="Más"
+                          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-blue-100 text-xl font-bold text-blue-600 active:scale-95">+</button>
+                      </div>
+                    </div>
                   );
                 })}
-              </ul>
+              </div>
             </div>
           );
         })}

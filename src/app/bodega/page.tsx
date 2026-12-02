@@ -92,7 +92,7 @@ export default async function BodegaHome({ searchParams }: { searchParams: Promi
   const stockProdMap = new Map(stockProd.map((s) => [s.productoId, s.cantidad]));
   const stockSabMap = new Map(stockSab.map((s) => [s.saborId, s.cantidad]));
   const itemsConteo = [
-    ...productos.map((p) => ({ id: `prod:${p.id}`, nombre: p.nombre, actual: stockProdMap.get(p.id) ?? 0, grupo: "Productos" as const })),
+    ...productos.map((p) => ({ id: `prod:${p.id}`, nombre: p.nombre, actual: stockProdMap.get(p.id) ?? 0, grupo: "Productos" as const, fotoUrl: p.fotoUrl })),
     ...sabores.map((s) => ({ id: `sab:${s.id}`, nombre: s.nombre, actual: stockSabMap.get(s.id) ?? 0, grupo: "Sabores" as const })),
   ];
 
