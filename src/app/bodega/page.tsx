@@ -46,7 +46,7 @@ export default async function BodegaHome({ searchParams }: { searchParams: Promi
     prisma.producto.findMany({ where: { activo: true, soloLocal: false }, orderBy: [{ linea: "asc" }, { nombre: "asc" }] }),
     prisma.sabor.findMany({ where: { activo: true, linea: { notIn: POSTRE_LINEAS } }, orderBy: [{ linea: "asc" }, { nombre: "asc" }] }),
     prisma.sabor.findMany({ where: { activo: true, linea: { in: POSTRE_LINEAS } }, orderBy: { nombre: "asc" } }),
-    prisma.stock.findMany({ where: { ubicacionId: bodega.id }, include: { producto: { select: { nombre: true } } } }),
+    prisma.stock.findMany({ where: { ubicacionId: bodega.id }, include: { producto: { select: { nombre: true, fotoUrl: true } } } }),
     prisma.stockSabor.findMany({ where: { ubicacionId: bodega.id }, include: { sabor: { select: { nombre: true } } } }),
     prisma.movimientoBodega.findMany({ where: { fecha: { gte: hoy }, zona: "bodega" }, orderBy: { fecha: "desc" }, take: 100 }),
   ]);
@@ -76,11 +76,12 @@ export default async function BodegaHome({ searchParams }: { searchParams: Promi
     nombre: `${p.nombre} · ${palabraPack(p.unidadesPack!)} ×${p.unidadesPack}`,
     cantidad: stockProd.find((s) => s.productoId === p.id)?.cantidad ?? 0,
     grupo: "Productos" as const,
+    fotoUrl: p.fotoUrl,
   }));
   // 2) POR UNIDAD / POR SABOR: productos sin pack (con stock) + sabores (con stock).
   //    Lo que el bodeguero lleva por unidad y por sabor (manual o por voz).
   const itemsUnidad = [
-    ...enBodega.filter((s) => !packIds.has(s.productoId)).map((s) => ({ id: `prod:${s.productoId}`, nombre: s.producto.nombre, cantidad: s.cantidad, grupo: "Productos" as const })),
+    ...enBodega.filter((s) => !packIds.has(s.productoId)).map((s) => ({ id: `prod:${s.productoId}`, nombre: s.producto.nombre, cantidad: s.cantidad, grupo: "Productos" as const, fotoUrl: s.producto.fotoUrl })),
     ...saboresBodega.map((s) => ({ id: `sab:${s.saborId}`, nombre: s.sabor.nombre, cantidad: s.cantidad, grupo: "Sabores" as const })),
   ];
   // Postres por sabor: SIEMPRE visibles (aunque estén en 0) para cargarlos a mano.
