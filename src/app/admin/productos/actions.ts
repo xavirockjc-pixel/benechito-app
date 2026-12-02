@@ -55,6 +55,7 @@ export async function guardarFotoProducto(formData: FormData) {
   revalidatePath("/admin/productos");
   revalidatePath("/caja/fotos");
   revalidatePath("/caja");
+  revalidatePath("/bodega");
   revalidatePath("/tienda");
 }
 

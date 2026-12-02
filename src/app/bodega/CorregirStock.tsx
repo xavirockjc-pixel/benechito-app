@@ -2,9 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { fijarStockConteo } from "./actions";
-import { DibujoProducto } from "./StockActualFix";
+import { DibujoProducto, BotonFotoProducto, seccionMayor, SECCION_INFO, colorFondo } from "./_stockUI";
 
-type Item = { id: string; nombre: string; actual: number; grupo: "Productos" | "Sabores"; fotoUrl?: string | null };
+type Item = { id: string; nombre: string; actual: number; grupo: "Productos" | "Sabores"; fotoUrl?: string | null; linea?: string | null; esProducto?: boolean };
 
 /**
  * Conteo / corrección de stock: se escribe cuántos HAY de verdad y el sistema deja
@@ -34,7 +34,7 @@ export default function CorregirStock({ items, zona = "bodega" }: { items: Item[
     .filter((it) => valores[it.id] !== undefined && Number(valores[it.id] || 0) !== it.actual)
     .map((it) => ({ id: it.id, cantidad: Number(valores[it.id] || 0) }));
 
-  const grupos = ["Productos", "Sabores"] as const;
+  const secciones = ["helado", "dulce"] as const;
 
   return (
     <details className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 shadow-sm">
@@ -67,32 +67,37 @@ export default function CorregirStock({ items, zona = "bodega" }: { items: Item[
           />
         </label>
 
-        {grupos.map((g) => {
-          const rows = filtrados.filter((it) => it.grupo === g);
+        {secciones.map((sec) => {
+          const rows = filtrados.filter((it) => seccionMayor(it.linea, it.nombre) === sec);
           if (rows.length === 0) return null;
+          const info = SECCION_INFO[sec];
           return (
-            <div key={g} className="mt-3">
-              <p className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">{g}</p>
+            <div key={sec} className="mt-3">
+              <p className="mb-1.5 text-xs font-extrabold uppercase tracking-wide text-slate-500">{info.emoji} {info.label}</p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {rows.map((it) => {
                   const cambiado = valores[it.id] !== undefined && Number(valores[it.id] || 0) !== it.actual;
+                  const col = colorFondo(it.id);
+                  const prodId = it.esProducto ? it.id.split(":")[1] : null;
                   return (
-                    <div key={it.id} className={`flex flex-col items-center gap-1.5 rounded-2xl border p-2.5 text-center shadow-sm ${cambiado ? "border-blue-500 bg-blue-50" : "border-slate-200 bg-white"}`}>
+                    <div key={it.id} className="flex flex-col items-center gap-1.5 rounded-2xl border p-2.5 text-center shadow-sm"
+                      style={{ background: cambiado ? "#eff6ff" : col.bg, borderColor: cambiado ? "#3b82f6" : col.br }}>
                       <DibujoProducto fotoUrl={it.fotoUrl} nombre={it.nombre} />
+                      {prodId && <BotonFotoProducto productoId={prodId} nombre={it.nombre} />}
                       <p className="line-clamp-2 min-h-[2.1rem] text-xs font-bold leading-tight text-slate-800">
                         {it.nombre}<span className="block text-[10px] font-normal text-slate-400">hay {it.actual}</span>
                       </p>
                       <div className="flex w-full items-center justify-between gap-1">
                         <button type="button" onClick={() => paso(it, -1)} aria-label="Menos"
-                          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-xl font-bold text-slate-600 active:scale-95">−</button>
+                          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/70 text-xl font-bold text-slate-600 active:scale-95">−</button>
                         <input
                           type="number" min="0" step="1" inputMode="numeric"
                           value={val(it)}
                           onChange={(e) => set(it.id, e.target.value)}
-                          className={`w-full min-w-0 rounded-lg border px-1 py-1.5 text-center text-lg font-extrabold outline-none ${cambiado ? "border-blue-500 text-blue-700" : "border-slate-200 text-slate-900"}`}
+                          className={`w-full min-w-0 rounded-lg border bg-white/80 px-1 py-1.5 text-center text-lg font-extrabold outline-none ${cambiado ? "border-blue-500 text-blue-700" : "border-slate-200 text-slate-900"}`}
                         />
                         <button type="button" onClick={() => paso(it, 1)} aria-label="Más"
-                          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-blue-100 text-xl font-bold text-blue-600 active:scale-95">+</button>
+                          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/70 text-xl font-bold text-blue-600 active:scale-95">+</button>
                       </div>
                     </div>
                   );

@@ -46,8 +46,8 @@ export default async function BodegaHome({ searchParams }: { searchParams: Promi
     prisma.producto.findMany({ where: { activo: true, soloLocal: false }, orderBy: [{ linea: "asc" }, { nombre: "asc" }] }),
     prisma.sabor.findMany({ where: { activo: true, linea: { notIn: POSTRE_LINEAS } }, orderBy: [{ linea: "asc" }, { nombre: "asc" }] }),
     prisma.sabor.findMany({ where: { activo: true, linea: { in: POSTRE_LINEAS } }, orderBy: { nombre: "asc" } }),
-    prisma.stock.findMany({ where: { ubicacionId: bodega.id }, include: { producto: { select: { nombre: true, fotoUrl: true } } } }),
-    prisma.stockSabor.findMany({ where: { ubicacionId: bodega.id }, include: { sabor: { select: { nombre: true } } } }),
+    prisma.stock.findMany({ where: { ubicacionId: bodega.id }, include: { producto: { select: { nombre: true, fotoUrl: true, linea: true } } } }),
+    prisma.stockSabor.findMany({ where: { ubicacionId: bodega.id }, include: { sabor: { select: { nombre: true, linea: true } } } }),
     prisma.movimientoBodega.findMany({ where: { fecha: { gte: hoy }, zona: "bodega" }, orderBy: { fecha: "desc" }, take: 100 }),
   ]);
 
@@ -77,23 +77,25 @@ export default async function BodegaHome({ searchParams }: { searchParams: Promi
     cantidad: stockProd.find((s) => s.productoId === p.id)?.cantidad ?? 0,
     grupo: "Productos" as const,
     fotoUrl: p.fotoUrl,
+    linea: p.linea,
+    esProducto: true,
   }));
   // 2) POR UNIDAD / POR SABOR: productos sin pack (con stock) + sabores (con stock).
   //    Lo que el bodeguero lleva por unidad y por sabor (manual o por voz).
   const itemsUnidad = [
-    ...enBodega.filter((s) => !packIds.has(s.productoId)).map((s) => ({ id: `prod:${s.productoId}`, nombre: s.producto.nombre, cantidad: s.cantidad, grupo: "Productos" as const, fotoUrl: s.producto.fotoUrl })),
-    ...saboresBodega.map((s) => ({ id: `sab:${s.saborId}`, nombre: s.sabor.nombre, cantidad: s.cantidad, grupo: "Sabores" as const })),
+    ...enBodega.filter((s) => !packIds.has(s.productoId)).map((s) => ({ id: `prod:${s.productoId}`, nombre: s.producto.nombre, cantidad: s.cantidad, grupo: "Productos" as const, fotoUrl: s.producto.fotoUrl, linea: s.producto.linea, esProducto: true })),
+    ...saboresBodega.map((s) => ({ id: `sab:${s.saborId}`, nombre: s.sabor.nombre, cantidad: s.cantidad, grupo: "Sabores" as const, linea: s.sabor.linea, esProducto: false })),
   ];
   // Postres por sabor: SIEMPRE visibles (aunque estén en 0) para cargarlos a mano.
   const stockSabMapTodos = new Map(stockSab.map((s) => [s.saborId, s.cantidad]));
-  const itemsPostreSabor = postresSabores.map((s) => ({ id: `sab:${s.id}`, nombre: s.nombre, cantidad: stockSabMapTodos.get(s.id) ?? 0, grupo: "Sabores" as const }));
+  const itemsPostreSabor = postresSabores.map((s) => ({ id: `sab:${s.id}`, nombre: s.nombre, cantidad: stockSabMapTodos.get(s.id) ?? 0, grupo: "Sabores" as const, linea: s.linea, esProducto: false }));
 
   // Conteo/corrección: TODOS los productos y sabores con su stock actual (0 si no hay).
   const stockProdMap = new Map(stockProd.map((s) => [s.productoId, s.cantidad]));
   const stockSabMap = new Map(stockSab.map((s) => [s.saborId, s.cantidad]));
   const itemsConteo = [
-    ...productos.map((p) => ({ id: `prod:${p.id}`, nombre: p.nombre, actual: stockProdMap.get(p.id) ?? 0, grupo: "Productos" as const, fotoUrl: p.fotoUrl })),
-    ...sabores.map((s) => ({ id: `sab:${s.id}`, nombre: s.nombre, actual: stockSabMap.get(s.id) ?? 0, grupo: "Sabores" as const })),
+    ...productos.map((p) => ({ id: `prod:${p.id}`, nombre: p.nombre, actual: stockProdMap.get(p.id) ?? 0, grupo: "Productos" as const, fotoUrl: p.fotoUrl, linea: p.linea, esProducto: true })),
+    ...sabores.map((s) => ({ id: `sab:${s.id}`, nombre: s.nombre, actual: stockSabMap.get(s.id) ?? 0, grupo: "Sabores" as const, linea: s.linea, esProducto: false })),
   ];
 
   // Texto del stock para enviar por WhatsApp (al dueño): SOLO lo que cuenta en
