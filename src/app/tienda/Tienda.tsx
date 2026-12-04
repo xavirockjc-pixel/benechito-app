@@ -25,6 +25,22 @@ const GRAD: Record<string, string> = {
   promo: "from-[#e23b2c] to-[#f28a1e]",
 };
 
+/** Dibujo (emoji) del producto según su nombre, para cuando no tiene foto. */
+function emojiProd(nombre: string): string {
+  const n = nombre.toLowerCase();
+  if (n.includes("tú y yo") || n.includes("tu y yo")) return "🍦";
+  if (n.includes("premi")) return "⭐";
+  if (n.includes("paleta") && n.includes("agua")) return "🧊";
+  if (n.includes("paleta")) return "🍡";
+  if (n.includes("postre")) return "🍨";
+  if (n.includes("copa") || n.includes("garza") || n.includes("vaso") || n.includes("veneciano")) return "🥤";
+  if (n.includes("balde") || n.includes("bacha") || n.includes("litro")) return "🪣";
+  if (n.includes("trufa")) return "🍫";
+  if (n.includes("cuchufl")) return "🥐";
+  if (n.includes("cocada")) return "🥥";
+  return "🍦";
+}
+
 const KEY = (id: string, sabor: string) => `${id}::${sabor}`;
 
 export default function Tienda({
@@ -112,8 +128,9 @@ export default function Tienda({
           {(p.fotos && p.fotos.length) || p.fotoUrl ? (
             <CarruselFotos urls={p.fotos && p.fotos.length ? p.fotos : p.fotoUrl ? [p.fotoUrl] : []} alt={p.nombre} className="h-full w-full" />
           ) : (
-            <div className={`flex h-full w-full items-center justify-center bg-gradient-to-br ${grad}`}>
-              <span className="font-display text-4xl font-extrabold text-white/90">{p.nombre.charAt(0)}</span>
+            <div className={`flex h-full w-full flex-col items-center justify-center gap-1 bg-gradient-to-br ${grad}`}>
+              <span className="text-6xl drop-shadow-sm">{emojiProd(p.nombre)}</span>
+              <span className="px-2 text-center font-display text-sm font-bold leading-tight text-white/95">{p.nombre}</span>
             </div>
           )}
           <span className="absolute bottom-2 left-2 rounded-full bg-white/95 px-2.5 py-1 text-sm font-extrabold text-tinta shadow">{privada ? "📧 por correo" : fmtCLP(precioDe(p))}</span>
@@ -415,8 +432,9 @@ export default function Tienda({
               {(detalleProd.fotos && detalleProd.fotos.length) || detalleProd.fotoUrl ? (
                 <CarruselFotos urls={detalleProd.fotos && detalleProd.fotos.length ? detalleProd.fotos : detalleProd.fotoUrl ? [detalleProd.fotoUrl] : []} alt={detalleProd.nombre} intervalo={3500} className="h-full w-full" />
               ) : (
-                <div className={`flex h-full w-full items-center justify-center bg-gradient-to-br ${GRAD[detalleProd.seccion] ?? GRAD.propio}`}>
-                  <span className="font-display text-6xl font-extrabold text-white/90">{detalleProd.nombre.charAt(0)}</span>
+                <div className={`flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br ${GRAD[detalleProd.seccion] ?? GRAD.propio}`}>
+                  <span className="text-8xl drop-shadow">{emojiProd(detalleProd.nombre)}</span>
+                  <span className="font-display text-xl font-bold text-white/95">{detalleProd.nombre}</span>
                 </div>
               )}
               <button onClick={() => setDetalleProd(null)} className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-tinta/70 text-lg font-bold text-white">✕</button>
