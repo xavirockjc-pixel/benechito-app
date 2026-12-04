@@ -309,6 +309,9 @@ export function ListaPrecios() {
               { emoji: "🥛", nombre: "Paletas de Leche", formato: "80 ml", detalle: "desde $220 c/u · hasta $160 por mayor (1.000 u)" },
               { emoji: "🍓", nombre: "Paletas de Agua", formato: "80 ml", detalle: "desde $160 c/u · hasta $120 por mayor (1.000 u)" },
               { emoji: "🍨", nombre: "Postres", formato: "500 ml", detalle: "desde $1.700 c/u · hasta $1.050 por mayor (200 u)" },
+              { emoji: "⭐", nombre: "Paleta Premium", formato: "unidad", detalle: "desde $1.200 c/u · hasta $800 por mayor (200 u)" },
+              { emoji: "🥤", nombre: "Vaso veneciano", formato: "300 ml", detalle: "desde $1.000 c/u · $800 sobre 10 unidades" },
+              { emoji: "🪣", nombre: "Bote 5 litros", formato: "5 L", detalle: "desde $14.000 c/u · $12.000 sobre 10 botes" },
             ].map((p) => (
               <div key={p.nombre} className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-crema-2">
                 <span className="text-3xl">{p.emoji}</span>

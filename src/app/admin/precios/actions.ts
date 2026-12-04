@@ -93,6 +93,52 @@ export async function agregarTramoPrecio(formData: FormData) {
   revalidatePath(`/admin/precios/${listaId}`);
 }
 
+/**
+ * Guarda de una vez la ESCALA completa de un producto en una lista: el precio
+ * base (cantidadMinima = 1) y todos sus tramos por cantidad. Reemplaza los
+ * tramos anteriores (>1) por los enviados. Así se carga toda la escala de un
+ * producto (ej: 50u, 100u, 300u…) en un solo guardado.
+ */
+export async function guardarEscalaProducto(formData: FormData) {
+  const listaId = String(formData.get("listaId") ?? "").trim();
+  const productoId = String(formData.get("productoId") ?? "").trim();
+  if (!listaId || !productoId) return;
+
+  const baseRaw = String(formData.get("base") ?? "").trim().replace(",", ".");
+  const base = baseRaw === "" ? NaN : Number(baseRaw);
+
+  type Tramo = { desde: number; precio: number };
+  let tramos: Tramo[] = [];
+  try { tramos = JSON.parse(String(formData.get("tramos") ?? "[]")); } catch { tramos = []; }
+  // Solo tramos válidos (desde ≥ 2, precio > 0), uno por cantidad (el último gana).
+  const porCantidad = new Map<number, number>();
+  for (const t of tramos) {
+    const desde = Math.floor(Number(t.desde));
+    const precio = Math.max(0, Math.floor(Number(t.precio)));
+    if (desde >= 2 && precio > 0) porCantidad.set(desde, precio);
+  }
+
+  // Precio base (1 u): vacío o 0 lo borra (producto no disponible en esta lista).
+  if (!Number.isFinite(base) || base <= 0) {
+    await prisma.precioProducto.deleteMany({ where: { productoId, listaId, cantidadMinima: 1 } });
+  } else {
+    await prisma.precioProducto.upsert({
+      where: { productoId_listaId_cantidadMinima: { productoId, listaId, cantidadMinima: 1 } },
+      update: { precio: Math.floor(base) },
+      create: { productoId, listaId, cantidadMinima: 1, precio: Math.floor(base) },
+    });
+  }
+
+  // Reemplaza los tramos por cantidad (>1) por los enviados.
+  await prisma.precioProducto.deleteMany({ where: { productoId, listaId, cantidadMinima: { gt: 1 } } });
+  for (const [desde, precio] of porCantidad) {
+    await prisma.precioProducto.create({ data: { productoId, listaId, cantidadMinima: desde, precio } });
+  }
+
+  revalidatePath(`/admin/precios/${listaId}`);
+  revalidatePath("/admin/precios");
+}
+
 /** Borra un tramo por cantidad (no toca el precio base, cantidadMinima = 1). */
 export async function eliminarTramoPrecio(formData: FormData) {
   const id = String(formData.get("id") ?? "").trim();
