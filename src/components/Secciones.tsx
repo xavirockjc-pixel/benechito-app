@@ -305,10 +305,10 @@ export function ListaPrecios() {
           {/* Resumen por producto + CTA (el tablero mayorista en imagen se sacó;
               se repondrá con la nueva lámina/valores actuales). */}
           {[
-              { emoji: "💙", nombre: "Tú y Yo", formato: "125 ml", detalle: "desde $350 c/u · hasta $240 por mayor (500 u)" },
-              { emoji: "🥛", nombre: "Paletas de Leche", formato: "80 ml", detalle: "desde $250 c/u · hasta $160 por mayor (500 u)" },
-              { emoji: "🍓", nombre: "Paletas de Agua", formato: "80 ml", detalle: "desde $200 c/u · hasta $130 por mayor (300 u)" },
-              { emoji: "🍨", nombre: "Postres", formato: "500 ml", detalle: "desde $1.600 c/u · hasta $1.000 por mayor (500 u)" },
+              { emoji: "💙", nombre: "Tú y Yo", formato: "125 ml", detalle: "desde $300 c/u · hasta $230 por mayor (1.000 u)" },
+              { emoji: "🥛", nombre: "Paletas de Leche", formato: "80 ml", detalle: "desde $220 c/u · hasta $160 por mayor (1.000 u)" },
+              { emoji: "🍓", nombre: "Paletas de Agua", formato: "80 ml", detalle: "desde $160 c/u · hasta $120 por mayor (1.000 u)" },
+              { emoji: "🍨", nombre: "Postres", formato: "500 ml", detalle: "desde $1.700 c/u · hasta $1.050 por mayor (200 u)" },
             ].map((p) => (
               <div key={p.nombre} className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-crema-2">
                 <span className="text-3xl">{p.emoji}</span>
