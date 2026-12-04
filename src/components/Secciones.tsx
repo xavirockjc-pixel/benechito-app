@@ -301,21 +301,10 @@ export function ListaPrecios() {
           </p>
         </div>
 
-        <div className="mt-8 grid items-center gap-8 md:grid-cols-2">
-          {/* Lámina del listado de precios */}
-          <div className="overflow-hidden rounded-3xl bg-white shadow-xl ring-1 ring-crema-2">
-            <Image
-              src="/catalogo/lista-precios.jpg"
-              alt="Lista de precios Benechito: Tú y Yo, Paletas de Leche, Paletas de Agua y Postres"
-              width={1024}
-              height={1536}
-              className="w-full"
-            />
-          </div>
-
-          {/* Resumen por producto + CTA */}
-          <div className="grid gap-3">
-            {[
+        <div className="mx-auto mt-8 grid max-w-xl gap-3">
+          {/* Resumen por producto + CTA (el tablero mayorista en imagen se sacó;
+              se repondrá con la nueva lámina/valores actuales). */}
+          {[
               { emoji: "💙", nombre: "Tú y Yo", formato: "125 ml", detalle: "desde $350 c/u · hasta $240 por mayor (500 u)" },
               { emoji: "🥛", nombre: "Paletas de Leche", formato: "80 ml", detalle: "desde $250 c/u · hasta $160 por mayor (500 u)" },
               { emoji: "🍓", nombre: "Paletas de Agua", formato: "80 ml", detalle: "desde $200 c/u · hasta $130 por mayor (300 u)" },
@@ -336,7 +325,6 @@ export function ListaPrecios() {
               🛒 Pedir en la tienda
             </a>
             <p className="text-center text-xs text-tinta/60">Precios referenciales. Pueden variar según temporada y disponibilidad.</p>
-          </div>
         </div>
       </div>
     </section>
