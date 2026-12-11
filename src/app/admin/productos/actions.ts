@@ -93,14 +93,16 @@ export async function quitarFotoProducto(formData: FormData) {
   revalidatePath("/vendedor");
 }
 
-/** Guarda las reglas de cantidad de la tienda (mínimo/máximo) de un producto. */
+/** Guarda las reglas de cantidad de la tienda (mínimo/máximo/paso/mín. reparto) de un producto. */
 export async function guardarReglasTienda(formData: FormData) {
   const id = val(formData, "id");
   if (!id) return;
   const min = Math.max(1, Math.floor(Number(val(formData, "minTienda")) || 1));
   const maxRaw = Math.floor(Number(val(formData, "maxTienda")) || 0);
   const max = maxRaw > 0 && maxRaw >= min ? maxRaw : 0;
-  await prisma.producto.update({ where: { id }, data: { minTienda: min, maxTienda: max } });
+  const paso = Math.max(1, Math.floor(Number(val(formData, "pasoTienda")) || 1));
+  const minReparto = Math.max(0, Math.floor(Number(val(formData, "minReparto")) || 0));
+  await prisma.producto.update({ where: { id }, data: { minTienda: min, maxTienda: max, pasoTienda: paso, minReparto } });
   revalidatePath("/admin/productos/imagenes");
   revalidatePath("/tienda");
 }

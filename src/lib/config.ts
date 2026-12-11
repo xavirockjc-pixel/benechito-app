@@ -10,7 +10,7 @@ export const site = {
   esencia: "Porque nuestra esencia es hacer bien las cosas",
   promesa: "En Benechito siempre innovaremos",
   direccion: "Río Salado 963, Coronel",
-  salaVentas: "Sala de ventas: Manuel Montt 0860",
+  salaVentas: "Sala de ventas: Manuel Montt 0860, Villa Mora",
   coords: "37°00'45.2\"S 73°09'21.4\"W",
   mapsUrl: "https://www.google.com/maps?q=-37.012556,-73.155944",
   web: "benechito.com",

@@ -122,6 +122,10 @@ model Producto {
   minTienda      Int     @default(1) // cantidad mínima por pedido (para preparar/entregar)
   stockMinimo    Int     @default(0) // alerta de stock bajo (0 = sin alerta)
   maxTienda      Int     @default(0) // cantidad máxima (0 = sin tope)
+  // De a cuántas unidades se suma en la tienda (bolsa de fábrica de 50 → 50). 1 = de a una.
+  pasoTienda     Int     @default(1)
+  // Desde cuántas unidades se puede pedir con reparto (solo negocios). 0 = sin mínimo.
+  minReparto     Int     @default(0)
   // Unidades por pack/bolsa (postres 16, paletas/tú y yo 50). Para mostrar el stock
   // por bolsas y el total de unidades en la app del vendedor. null/0 = se cuenta por unidad.
   unidadesPack   Int?

@@ -14,7 +14,7 @@ const PASOS: Paso[] = [
   { n: 1, emoji: "🛒", titulo: "Entra a la tienda", texto: "Abre la tienda online de Benechito desde tu teléfono y mira nuestros helados artesanales." },
   { n: 2, emoji: "🍦", titulo: "Elige tus productos", texto: "Toca «Agregar» en los helados que quieras. Puedes elegir el sabor de cada uno." },
   { n: 3, emoji: "💰", titulo: "Mientras más, más barato", texto: "El precio por unidad baja solo según cuánto llevas. El carrito calcula el total por ti." },
-  { n: 4, emoji: "📍", titulo: "Retiro o despacho", texto: "Retira en el local (más rápido y sin costo) o pide despacho y comparte tu ubicación." },
+  { n: 4, emoji: "📍", titulo: "Retiro o reparto", texto: "Particulares retiran en el local. Los negocios pueden pedir reparto desde el pack de fábrica, compartiendo su ubicación." },
   { n: 5, emoji: "📅", titulo: "Elige el día", texto: "Agenda cuándo lo quieres retirar o recibir. Así lo dejamos listo para ti." },
   { n: 6, emoji: "✅", titulo: "Envía y listo", texto: "Confirma el pedido y te escribimos por WhatsApp para coordinar el pago y la entrega." },
 ];
