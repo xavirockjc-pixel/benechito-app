@@ -10,7 +10,7 @@ import ComoPedir from "@/app/_shared/ComoPedir";
 
 type SaborInfo = { nombre: string; desc: string | null; foto: string | null };
 type Tramo = { desde: number; precio: number };
-type Prod = { id: string; nombre: string; descripcion: string | null; formato: string | null; seccion: string; fotoUrl: string | null; fotos?: string[]; precios: Record<string, number>; tramos?: Record<string, Tramo[]>; sabores: SaborInfo[]; grupo: string; min: number; max: number };
+type Prod = { id: string; nombre: string; descripcion: string | null; formato: string | null; seccion: string; fotoUrl: string | null; fotos?: string[]; precios: Record<string, number>; tramos?: Record<string, Tramo[]>; sabores: SaborInfo[]; grupo: string; min: number; max: number; paso: number; minReparto: number };
 type Tarifa = { codigo: string; label: string; icono: string; cond: string; privado?: boolean };
 
 const GRUPOS = [
@@ -44,27 +44,35 @@ function emojiProd(nombre: string): string {
 const KEY = (id: string, sabor: string) => `${id}::${sabor}`;
 
 export default function Tienda({
-  negocio, logoUrl, productos, tarifas = [], email, sinConfig, tarifaInicial, clientePrefill,
+  negocio, logoUrl, productos, tarifas = [], email, sinConfig, tarifaInicial, clientePrefill, mpActivo = false, retiroTxt,
 }: {
   negocio: string; logoUrl?: string; productos: Prod[]; tarifas?: Tarifa[]; email?: string; sinConfig: boolean;
   tarifaInicial?: string; clientePrefill?: { nombre: string; telefono: string } | null;
+  mpActivo?: boolean; retiroTxt?: string;
 }) {
   const byId = useMemo(() => new Map(productos.map((p) => [p.id, p])), [productos]);
   const [cart, setCart] = useState<Record<string, number>>({}); // key = id::sabor -> cantidad
   const [sel, setSel] = useState<Record<string, string>>({}); // sabor elegido por producto
   const [tarifa, setTarifa] = useState(tarifaInicial ?? tarifas[0]?.codigo ?? "detalle");
   const [abierto, setAbierto] = useState(false);
+  // Tipo de cliente: el reparto es SOLO para negocios; los particulares solo retiran.
+  const [tipoCliente, setTipoCliente] = useState<"" | "negocio" | "particular">("");
   const [entrega, setEntrega] = useState("retiro");
-  const [comuna, setComuna] = useState(""); // comuna del despacho (para la zona de delivery)
+  const [comuna, setComuna] = useState(""); // comuna del reparto (día de ruta)
   const [ubicOk, setUbicOk] = useState(false); // ¿el cliente compartió ubicación?
-  const ZONAS_DELIVERY = ["coronel", "lota"];
-  const esZonaDelivery = ZONAS_DELIVERY.includes(comuna.trim().toLowerCase());
-  const despachoListo = entrega !== "despacho" || (comuna.trim() !== "" && ubicOk);
   const [detalleSabor, setDetalleSabor] = useState<SaborInfo | null>(null); // modal "¿cómo es?"
   const [detalleProd, setDetalleProd] = useState<Prod | null>(null); // ficha del producto
 
-  const precioDe = (p: Prod) => p.precios[tarifa] ?? Object.values(p.precios)[0] ?? 0;
+  // Precio que se muestra: el de la cantidad mínima que se puede pedir (no el de 1 und,
+  // porque la tienda ya no vende por unidad).
+  const precioDe = (p: Prod) => {
+    const tramos = p.tramos?.[tarifa] ?? [];
+    let pr = p.precios[tarifa] ?? Object.values(p.precios)[0] ?? 0;
+    if (tramos.length > 0) { pr = tramos[0].precio; for (const t of tramos) if (Math.max(1, p.min) >= t.desde) pr = t.precio; }
+    return pr;
+  };
   const minOf = (id: string) => Math.max(1, byId.get(id)?.min ?? 1);
+  const pasoOf = (id: string) => Math.max(1, byId.get(id)?.paso ?? 1);
   const maxOf = (id: string) => byId.get(id)?.max ?? 0;
   // Tramos por cantidad de la tarifa actual (para mostrar el descuento por bolsa).
   const tramosDe = (p: Prod) => p.tramos?.[tarifa] ?? [];
@@ -77,7 +85,7 @@ export default function Tienda({
     const k = KEY(id, sabor);
     const actual = c[k] ?? 0;
     const max = maxOf(id);
-    const next = actual === 0 ? minOf(id) : actual + 1;
+    const next = actual === 0 ? minOf(id) : actual + pasoOf(id);
     if (max > 0 && next > max) return c;
     return { ...c, [k]: next };
   });
@@ -108,6 +116,13 @@ export default function Tienda({
   }).filter(Boolean) as { k: string; id: string; sabor: string; p: Prod; cant: number; precio: number; sub: number }[], [cart, byId, tarifa, qtyPorProd]);
 
   const total = items.reduce((s, i) => s + i.sub, 0);
+  // Reparto (solo negocios): cada producto debe llegar a su mínimo de reparto (pack de fábrica).
+  const faltaParaReparto = Object.entries(qtyPorProd)
+    .map(([id, q]) => ({ p: byId.get(id), q }))
+    .filter((x) => x.p && x.p.minReparto > 0 && x.q < x.p.minReparto) as { p: Prod; q: number }[];
+  const puedeReparto = tipoCliente === "negocio" && faltaParaReparto.length === 0;
+  const entregaFinal = puedeReparto ? entrega : "retiro";
+  const despachoListo = tipoCliente !== "" && (entregaFinal !== "despacho" || (comuna.trim() !== "" && ubicOk));
   const nUnid = items.reduce((s, i) => s + i.cant, 0);
   const carroJSON = JSON.stringify(items.map((i) => ({ productoId: i.id, cantidad: i.cant, sabor: i.sabor || undefined })));
   const enCarroProd = (id: string) => items.filter((i) => i.id === id).reduce((s, i) => s + i.cant, 0);
@@ -207,9 +222,9 @@ export default function Tienda({
               <p className="mt-1 text-sm font-bold uppercase tracking-wider text-white/85">Productos Artesanales Helados</p>
               <p className="mt-3 font-display text-3xl font-extrabold leading-tight text-white drop-shadow sm:text-4xl">Irresistible <span className="text-dorado-2">Sabor Artesanal</span></p>
               <div className="mt-4 flex flex-wrap justify-center gap-2 text-xs font-bold text-azul sm:justify-start">
-                <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">🏪 Retiro</span>
-                <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">🛵 Despacho</span>
-                <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">💳 Pago en línea</span>
+                <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">🏪 Retiro en local</span>
+                <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">🚚 Reparto a negocios</span>
+                {mpActivo && <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">💳 Pago en línea</span>}
               </div>
             </div>
             {/* Vitrina de productos actuales (paletas premium, postres redondos, bandejas de cuchuflís) */}
@@ -238,6 +253,13 @@ export default function Tienda({
                 <ComoPedir compacto />
               </div>
             </details>
+
+            {/* Cómo se entrega y cómo se paga (lo que el cliente busca antes de pedir) */}
+            <div className="mt-4 grid gap-2 rounded-2xl border border-crema-2 bg-white p-4 text-sm text-choco-2 shadow-sm sm:grid-cols-3">
+              <p><b className="text-tinta">🏪 Retiro en local</b><br />{retiroTxt || "En nuestra sala de ventas"}. Vendemos packs de fábrica y por mayor.</p>
+              <p><b className="text-tinta">🚚 Reparto solo a negocios</b><br />Desde el pack de fábrica (50 und; postres 16), en el día de ruta de tu comuna.</p>
+              <p><b className="text-tinta">💳 Pago</b><br />{mpActivo ? "En línea con Mercado Pago al enviar tu pedido." : "Te contactamos por WhatsApp para confirmar el pago."}</p>
+            </div>
 
             {/* Selector de tarifa (tipo de cliente) — los precios cambian solos */}
             {tarifas.length > 1 && (
@@ -358,9 +380,9 @@ export default function Tienda({
                     <span className="text-xs text-choco-2">{fmtCLP(i.precio)} c/u</span>
                   </span>
                   <span className="flex shrink-0 items-center gap-2">
-                    <button onClick={() => setQty(i.k, i.id, i.cant - 1)} className="h-7 w-7 rounded-lg bg-crema-2 text-lg font-bold text-choco-2 active:scale-90">−</button>
+                    <button onClick={() => setQty(i.k, i.id, i.cant - pasoOf(i.id))} className="h-7 w-7 rounded-lg bg-crema-2 text-lg font-bold text-choco-2 active:scale-90">−</button>
                     <span className="w-6 text-center font-bold text-tinta">{i.cant}</span>
-                    <button onClick={() => setQty(i.k, i.id, i.cant + 1)} className="h-7 w-7 rounded-lg bg-azul/15 text-lg font-bold text-azul active:scale-90">+</button>
+                    <button onClick={() => setQty(i.k, i.id, i.cant + pasoOf(i.id))} className="h-7 w-7 rounded-lg bg-azul/15 text-lg font-bold text-azul active:scale-90">+</button>
                     <span className="w-16 text-right font-bold text-tinta">{fmtCLP(i.sub)}</span>
                   </span>
                 </li>
@@ -373,41 +395,54 @@ export default function Tienda({
             <form action={crearPedidoTienda} className="mt-4 space-y-2.5">
               <input type="hidden" name="carro" value={carroJSON} />
               <input type="hidden" name="tarifa" value={tarifa} />
-              <input name="nombre" required defaultValue={clientePrefill?.nombre ?? ""} placeholder="Tu nombre" className="w-full rounded-xl border border-crema-2 bg-crema/40 px-4 py-3 text-sm outline-none focus:border-naranja" />
+              <input name="nombre" required defaultValue={clientePrefill?.nombre ?? ""} placeholder={tipoCliente === "negocio" ? "Nombre del negocio" : "Tu nombre"} className="w-full rounded-xl border border-crema-2 bg-crema/40 px-4 py-3 text-sm outline-none focus:border-naranja" />
               <input name="telefono" required inputMode="tel" defaultValue={clientePrefill?.telefono ?? ""} placeholder="Tu WhatsApp / teléfono" className="w-full rounded-xl border border-crema-2 bg-crema/40 px-4 py-3 text-sm outline-none focus:border-naranja" />
+              {/* ¿Para quién es? El reparto es solo para negocios; particulares solo retiran. */}
+              <p className="pt-1 text-xs font-bold text-tinta">¿El pedido es para…? *</p>
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => setEntrega("retiro")} className={`rounded-xl py-3 text-sm font-bold transition ${entrega === "retiro" ? "bg-azul text-white shadow" : "bg-crema text-choco-2 ring-1 ring-crema-2"}`}>🏪 Retiro en local</button>
-                <button type="button" onClick={() => setEntrega("despacho")} className={`rounded-xl py-3 text-sm font-bold transition ${entrega === "despacho" ? "bg-azul text-white shadow" : "bg-crema text-choco-2 ring-1 ring-crema-2"}`}>🛵 Despacho</button>
+                <button type="button" onClick={() => setTipoCliente("negocio")} className={`rounded-xl py-3 text-sm font-bold transition ${tipoCliente === "negocio" ? "bg-azul text-white shadow" : "bg-crema text-choco-2 ring-1 ring-crema-2"}`}>🏪 Mi negocio</button>
+                <button type="button" onClick={() => { setTipoCliente("particular"); setEntrega("retiro"); }} className={`rounded-xl py-3 text-sm font-bold transition ${tipoCliente === "particular" ? "bg-azul text-white shadow" : "bg-crema text-choco-2 ring-1 ring-crema-2"}`}>🏠 Particular</button>
               </div>
-              <input type="hidden" name="entrega" value={entrega} />
-              {entrega === "retiro" && (
-                <p className="rounded-xl bg-green-50 px-3 py-2 text-xs font-semibold text-green-700">✅ Retiro en local: más rápido y sin costo de despacho. Elige el día de retiro abajo. 🏪</p>
+              <input type="hidden" name="tipoCliente" value={tipoCliente} />
+              {tipoCliente === "negocio" && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => setEntrega("retiro")} className={`rounded-xl py-3 text-sm font-bold transition ${entregaFinal === "retiro" ? "bg-azul text-white shadow" : "bg-crema text-choco-2 ring-1 ring-crema-2"}`}>🏪 Retiro en local</button>
+                  <button type="button" disabled={!puedeReparto} onClick={() => setEntrega("despacho")} className={`rounded-xl py-3 text-sm font-bold transition disabled:opacity-40 ${entregaFinal === "despacho" ? "bg-azul text-white shadow" : "bg-crema text-choco-2 ring-1 ring-crema-2"}`}>🚚 Reparto</button>
+                </div>
               )}
-              {entrega === "despacho" && (
+              {tipoCliente === "negocio" && !puedeReparto && (
+                <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">
+                  🚚 El reparto es desde el pack de fábrica. Te falta: {faltaParaReparto.map((x) => `${x.p.nombre} (mín. ${x.p.minReparto})`).join(", ")}. Con menos, es con retiro en local.
+                </p>
+              )}
+              <input type="hidden" name="entrega" value={entregaFinal} />
+              {tipoCliente !== "" && entregaFinal === "retiro" && (
+                <p className="rounded-xl bg-green-50 px-3 py-2 text-xs font-semibold text-green-700">✅ Retiro en local{retiroTxt ? ` (${retiroTxt})` : ""}, sin costo de despacho. Elige el día de retiro abajo. 🏪</p>
+              )}
+              {entregaFinal === "despacho" && (
                 <>
                   <div className="rounded-xl bg-azul/10 px-3 py-2.5 text-xs font-semibold text-azul">
-                    🛵 <b>Delivery a domicilio solo en Coronel y Lota.</b> En otras comunas (San Pedro, etc.) te lo dejamos <b>agendando para el día de ruta</b> de tu sector (ej: lunes Coronel · martes Lota · jueves San Pedro). 📍 <b>Compartir tu ubicación es obligatorio.</b>
+                    🚚 <b>Reparto para negocios</b> en el día de ruta de tu sector (ej: lunes Coronel · martes Lota · jueves San Pedro). 📍 <b>Compartir la ubicación del negocio es obligatorio.</b>
                   </div>
                   <select name="comuna" value={comuna} onChange={(e) => setComuna(e.target.value)} required
                     className="w-full rounded-xl border border-crema-2 bg-crema/40 px-4 py-3 text-sm outline-none focus:border-naranja">
-                    <option value="">¿En qué comuna? *</option>
+                    <option value="">¿En qué comuna está tu negocio? *</option>
                     <option value="Coronel">Coronel</option>
                     <option value="Lota">Lota</option>
+                    <option value="San Pedro">San Pedro</option>
                     <option value="Otra">Otra comuna</option>
                   </select>
-                  {comuna && (esZonaDelivery ? (
-                    <p className="rounded-xl bg-green-50 px-3 py-2 text-xs font-semibold text-green-700">🛵 ¡Tenemos delivery en {comuna}! Comparte tu ubicación.</p>
-                  ) : (
-                    <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">⚠️ Aún no tenemos delivery en tu comuna. Pero si <b>agendas</b>, te lo dejamos aprovechando la ruta 🛵. Elige el día y comparte tu ubicación.</p>
-                  ))}
-                  <input name="direccion" placeholder="Dirección de despacho" className="w-full rounded-xl border border-crema-2 bg-crema/40 px-4 py-3 text-sm outline-none focus:border-naranja" />
+                  {comuna === "Otra" && (
+                    <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">⚠️ Revisamos si tu comuna está en alguna ruta y te confirmamos por WhatsApp.</p>
+                  )}
+                  <input name="direccion" placeholder="Dirección del negocio" className="w-full rounded-xl border border-crema-2 bg-crema/40 px-4 py-3 text-sm outline-none focus:border-naranja" />
                   <UbicacionCliente onUbic={setUbicOk} />
-                  {!ubicOk && <p className="text-[11px] font-semibold text-naranja">La ubicación es obligatoria para despacho 📍</p>}
+                  {!ubicOk && <p className="text-[11px] font-semibold text-naranja">La ubicación es obligatoria para el reparto 📍</p>}
                 </>
               )}
               {/* Agendar cuándo lo quiere */}
               <div className="rounded-xl bg-crema/40 p-3 ring-1 ring-crema-2">
-                <p className="text-xs font-bold text-tinta">📅 ¿Cuándo lo {entrega === "despacho" ? "recibes" : "retiras"}?</p>
+                <p className="text-xs font-bold text-tinta">📅 ¿Cuándo lo {entregaFinal === "despacho" ? "recibes" : "retiras"}?</p>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <input type="date" name="fecha" min={new Date().toLocaleDateString("en-CA")} className="w-full rounded-lg border border-crema-2 bg-white px-3 py-2.5 text-sm outline-none focus:border-naranja" />
                   <input type="time" name="hora" className="w-full rounded-lg border border-crema-2 bg-white px-3 py-2.5 text-sm outline-none focus:border-naranja" />

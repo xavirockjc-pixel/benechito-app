@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { site } from "@/lib/config";
+import { mpConfigurado } from "@/lib/mercadopago";
 import Tienda from "./Tienda";
 
 export const dynamic = "force-dynamic";
@@ -119,6 +120,8 @@ export default async function TiendaPage({ searchParams }: { searchParams: Promi
       grupo: grupoDe(producto.linea, producto.nombre),
       min: producto.minTienda ?? 1,
       max: producto.maxTienda ?? 0,
+      paso: Math.max(1, producto.pasoTienda ?? 1), // de a cuánto se suma (bolsa de 50 → 50)
+      minReparto: producto.minReparto ?? 0, // desde cuántas und hay reparto (solo negocios)
     }))
     .sort((a, b) => a.nombre.localeCompare(b.nombre));
 
@@ -132,6 +135,8 @@ export default async function TiendaPage({ searchParams }: { searchParams: Promi
       tarifas={tarifas}
       email={site.email}
       sinConfig={listaIds.length === 0 || productos.length === 0}
+      mpActivo={mpConfigurado()}
+      retiroTxt={site.salaVentas.replace(/^Sala de ventas:\s*/i, "")}
       tarifaInicial={tarifaInicial}
       clientePrefill={clientePrefill ? { nombre: clientePrefill.nombreNegocio, telefono: clientePrefill.whatsapp } : null}
     />

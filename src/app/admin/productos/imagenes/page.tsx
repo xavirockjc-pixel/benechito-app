@@ -60,6 +60,12 @@ export default async function ImagenesPage() {
               <label className="flex-1 text-[10px] font-bold text-slate-500">Máx
                 <input name="maxTienda" inputMode="numeric" defaultValue={p.maxTienda || ""} placeholder="∞" className="mt-0.5 w-full rounded border border-slate-300 px-1.5 py-1 text-xs" />
               </label>
+              <label className="flex-1 text-[10px] font-bold text-slate-500" title="De a cuántas unidades se suma (bolsa de 50 → 50)">De a
+                <input name="pasoTienda" inputMode="numeric" defaultValue={p.pasoTienda || 1} className="mt-0.5 w-full rounded border border-slate-300 px-1.5 py-1 text-xs" />
+              </label>
+              <label className="flex-1 text-[10px] font-bold text-slate-500" title="Desde cuántas unidades hay reparto a negocios (0 = sin mínimo)">Reparto
+                <input name="minReparto" inputMode="numeric" defaultValue={p.minReparto || 0} className="mt-0.5 w-full rounded border border-slate-300 px-1.5 py-1 text-xs" />
+              </label>
               <button className="rounded bg-slate-900 px-2 py-1 text-[10px] font-bold text-white">OK</button>
             </form>
             {/* Sabores editables (separados por coma) */}

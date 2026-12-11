@@ -22,7 +22,11 @@ function colaTelefono(v: string): string {
 export async function crearPedidoTienda(formData: FormData) {
   const nombre = String(formData.get("nombre") ?? "").trim();
   const telefono = String(formData.get("telefono") ?? "").trim();
-  const entrega = String(formData.get("entrega") ?? "retiro").trim(); // retiro | despacho
+  // Negocio o particular: el reparto es SOLO para negocios; los particulares solo retiran.
+  const tipoClienteForm = String(formData.get("tipoCliente") ?? "").trim();
+  const esNegocio = tipoClienteForm === "negocio";
+  let entrega = String(formData.get("entrega") ?? "retiro").trim(); // retiro | despacho
+  if (!esNegocio) entrega = "retiro";
   const comuna = String(formData.get("comuna") ?? "").trim();
   const direccion = String(formData.get("direccion") ?? "").trim();
   const notasCliente = String(formData.get("notas") ?? "").trim();
@@ -37,8 +41,7 @@ export async function crearPedidoTienda(formData: FormData) {
   const raw = String(formData.get("carro") ?? "[]");
 
   if (!nombre || !telefono) redirect("/tienda?error=datos");
-  // Despacho: la ubicación es obligatoria (así siempre sabemos a dónde llevar).
-  if (entrega === "despacho" && !tieneUbic) redirect("/tienda?error=ubicacion");
+  if (tipoClienteForm !== "negocio" && tipoClienteForm !== "particular") redirect("/tienda?error=tipo");
 
   let carro: LineaCarro[] = [];
   try { carro = JSON.parse(raw); } catch { carro = []; }
@@ -75,14 +78,16 @@ export async function crearPedidoTienda(formData: FormData) {
   }
   for (const arr of tramosDe.values()) arr.sort((a, b) => a.desde - b.desde);
   // Reglas de cantidad (mín/máx) por producto — se validan en el servidor.
-  const prods = await prisma.producto.findMany({ where: { id: { in: ids } }, select: { id: true, minTienda: true, maxTienda: true } });
-  const reglaDe = new Map(prods.map((p) => [p.id, { min: Math.max(1, p.minTienda ?? 1), max: p.maxTienda ?? 0 }]));
+  const prods = await prisma.producto.findMany({ where: { id: { in: ids } }, select: { id: true, nombre: true, minTienda: true, maxTienda: true, pasoTienda: true, minReparto: true } });
+  const reglaDe = new Map(prods.map((p) => [p.id, { min: Math.max(1, p.minTienda ?? 1), max: p.maxTienda ?? 0, paso: Math.max(1, p.pasoTienda ?? 1) }]));
   // Cantidad final por línea (respeta mín/máx) y total por producto para elegir el tramo.
   const lineas = carro
     .filter((l) => tramosDe.has(l.productoId))
     .map((l) => {
-      const r = reglaDe.get(l.productoId) ?? { min: 1, max: 0 };
+      const r = reglaDe.get(l.productoId) ?? { min: 1, max: 0, paso: 1 };
       let cant = Math.max(r.min, Math.floor(l.cantidad));
+      // Packs de fábrica: la cantidad va en bolsas completas (ej. de a 50).
+      if (r.paso > 1) cant = Math.ceil(cant / r.paso) * r.paso;
       if (r.max > 0) cant = Math.min(cant, r.max);
       return { productoId: l.productoId, cantidad: cant, sabor: (l.sabor ?? "").trim() || null };
     });
@@ -103,6 +108,14 @@ export async function crearPedidoTienda(formData: FormData) {
   }));
   if (items.length === 0) redirect("/tienda?error=carro");
 
+  // Reparto: cada producto debe llegar a su mínimo de reparto (pack de fábrica).
+  // Si no llega, el pedido queda con retiro en local (igual que muestra la tienda).
+  if (entrega === "despacho") {
+    const faltan = prods.filter((p) => (p.minReparto ?? 0) > 0 && (totalPorProd.get(p.id) ?? 0) < (p.minReparto ?? 0));
+    if (faltan.length > 0) entrega = "retiro";
+  }
+  if (entrega === "despacho" && !tieneUbic) redirect("/tienda?error=ubicacion");
+
   // Cliente: calza por teléfono o se crea uno nuevo (consumidor web).
   let negocioId: string | null = null;
   const cola = colaTelefono(telefono);
@@ -114,7 +127,7 @@ export async function crearPedidoTienda(formData: FormData) {
     const nuevo = await prisma.negocio.create({
       data: {
         nombreContacto: nombre, nombreNegocio: nombre, whatsapp: telefono, comuna: comuna || "—",
-        tipoCliente: "consumidor", origen: "web", compra: null,
+        tipoCliente: esNegocio ? "mayorista" : "consumidor", origen: "web", compra: null,
         estado: "nuevo",
         direccion: direccion || null,
         latitud: tieneUbic ? lat : null, longitud: tieneUbic ? lng : null,
@@ -129,21 +142,18 @@ export async function crearPedidoTienda(formData: FormData) {
     }).catch(() => {});
   }
 
-  // Clasificación: retiro → local; despacho en zona (Coronel/Lota) → delivery (moto);
-  // despacho en otra comuna → reparto (se agenda aprovechando la ruta).
-  const ZONAS_DELIVERY = ["coronel", "lota"];
-  const esZonaDelivery = ZONAS_DELIVERY.includes(comuna.toLowerCase());
-  const tipoEntrega = entrega !== "despacho" ? "retiro" : esZonaDelivery ? "delivery" : "reparto";
+  // Clasificación: retiro → local; despacho (solo negocios) → reparto en el día de ruta.
+  // Por ahora no hay delivery a domicilio para particulares.
+  const tipoEntrega = entrega !== "despacho" ? "retiro" : "reparto";
   // Routing a la app que lo gestiona: SOLO el reparto de ruta (fuera de zona) va al
   // vendedor; el retiro y el despacho con moto (en zona) los gestiona el LOCAL.
   const destino = tipoEntrega === "reparto" ? "reparto" : "local";
   const TARIFA_LABEL: Record<string, string> = { detalle: "Consumidor/detalle", online: "Promocional online", comerciante: "Mayorista/comerciante", distribuidor: "Distribuidor" };
   const entregaTxt = entrega !== "despacho"
     ? "Retira en local"
-    : esZonaDelivery
-      ? `Delivery ${comuna}${direccion ? ` · ${direccion}` : ""}`
-      : `Para ruta (sin delivery en ${comuna || "su comuna"})${direccion ? ` · ${direccion}` : ""}`;
+    : `Reparto de ruta · ${comuna || "comuna sin indicar"}${direccion ? ` · ${direccion}` : ""}`;
   const notas = [
+    esNegocio ? "Cliente: Negocio" : "Cliente: Particular",
     `Tarifa: ${TARIFA_LABEL[tarifa] ?? tarifa}`,
     entregaTxt,
     notasCliente ? `Nota: ${notasCliente}` : "",
@@ -187,9 +197,7 @@ export async function crearPedidoTienda(formData: FormData) {
     const destinoNum = paraVendedor ? process.env.NOTIF_VENDEDOR_WHATSAPP : process.env.NOTIF_LOCAL_WHATSAPP;
     if (destinoNum) {
       const quien = paraVendedor ? "🚚 RUTA (vendedor)" : "🏪 LOCAL";
-      const entregaMsg = tipoEntrega === "retiro" ? "🏪 Retiro en local"
-        : tipoEntrega === "delivery" ? `🛵 Despacho (moto) · ${comuna}`
-        : `🚚 Reparto de ruta · ${comuna}`;
+      const entregaMsg = tipoEntrega === "retiro" ? "🏪 Retiro en local" : `🚚 Reparto de ruta · ${comuna}`;
       await enviarWhatsApp({
         telefono: destinoNum,
         mensaje: `🔔 *NUEVO PEDIDO WEB* — ${quien}\n👤 ${nombre}${telefono ? ` · ${telefono}` : ""}\n${entregaMsg}${direccion ? `\n🏠 ${direccion}` : ""}\n\n${lineasMsg}\n💰 $${totalMsg.toLocaleString("es-CL")} ${pedido.pagado ? "(pagado)" : "(por cobrar)"}\n\n→ Confírmalo en la app.`,
