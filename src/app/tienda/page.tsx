@@ -137,6 +137,7 @@ export default async function TiendaPage({ searchParams }: { searchParams: Promi
       sinConfig={listaIds.length === 0 || productos.length === 0}
       mpActivo={mpConfigurado()}
       retiroTxt={site.salaVentas.replace(/^Sala de ventas:\s*/i, "")}
+      horarioRetiro={site.horarioRetiro}
       tarifaInicial={tarifaInicial}
       clientePrefill={clientePrefill ? { nombre: clientePrefill.nombreNegocio, telefono: clientePrefill.whatsapp } : null}
     />
