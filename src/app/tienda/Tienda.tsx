@@ -44,11 +44,11 @@ function emojiProd(nombre: string): string {
 const KEY = (id: string, sabor: string) => `${id}::${sabor}`;
 
 export default function Tienda({
-  negocio, logoUrl, productos, tarifas = [], email, sinConfig, tarifaInicial, clientePrefill, mpActivo = false, retiroTxt,
+  negocio, logoUrl, productos, tarifas = [], email, sinConfig, tarifaInicial, clientePrefill, mpActivo = false, retiroTxt, horarioRetiro,
 }: {
   negocio: string; logoUrl?: string; productos: Prod[]; tarifas?: Tarifa[]; email?: string; sinConfig: boolean;
   tarifaInicial?: string; clientePrefill?: { nombre: string; telefono: string } | null;
-  mpActivo?: boolean; retiroTxt?: string;
+  mpActivo?: boolean; retiroTxt?: string; horarioRetiro?: string;
 }) {
   const byId = useMemo(() => new Map(productos.map((p) => [p.id, p])), [productos]);
   const [cart, setCart] = useState<Record<string, number>>({}); // key = id::sabor -> cantidad
@@ -256,7 +256,7 @@ export default function Tienda({
 
             {/* Cómo se entrega y cómo se paga (lo que el cliente busca antes de pedir) */}
             <div className="mt-4 grid gap-2 rounded-2xl border border-crema-2 bg-white p-4 text-sm text-choco-2 shadow-sm sm:grid-cols-3">
-              <p><b className="text-tinta">🏪 Retiro en local</b><br />{retiroTxt || "En nuestra sala de ventas"}. Vendemos packs de fábrica y por mayor.</p>
+              <p><b className="text-tinta">🏪 Retiro en local</b><br />{retiroTxt || "En nuestra sala de ventas"}.{horarioRetiro ? <> Retiro {horarioRetiro}.</> : null} Vendemos packs de fábrica y por mayor.</p>
               <p><b className="text-tinta">🚚 Reparto solo a negocios</b><br />Desde el pack de fábrica (50 und; postres 16), en el día de ruta de tu comuna.</p>
               <p><b className="text-tinta">💳 Pago</b><br />{mpActivo ? "En línea con Mercado Pago al enviar tu pedido." : "Te contactamos por WhatsApp para confirmar el pago."}</p>
             </div>
@@ -417,7 +417,7 @@ export default function Tienda({
               )}
               <input type="hidden" name="entrega" value={entregaFinal} />
               {tipoCliente !== "" && entregaFinal === "retiro" && (
-                <p className="rounded-xl bg-green-50 px-3 py-2 text-xs font-semibold text-green-700">✅ Retiro en local{retiroTxt ? ` (${retiroTxt})` : ""}, sin costo de despacho. Elige el día de retiro abajo. 🏪</p>
+                <p className="rounded-xl bg-green-50 px-3 py-2 text-xs font-semibold text-green-700">✅ Retiro en local{retiroTxt ? ` (${retiroTxt}${horarioRetiro ? `, ${horarioRetiro}` : ""})` : ""}, sin costo de despacho. Elige el día de retiro abajo. 🏪</p>
               )}
               {entregaFinal === "despacho" && (
                 <>
