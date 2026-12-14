@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { turnoCajaVecinaHoy } from "@/lib/dominio/caja-vecina-hoy";
 import { signoCV, cvLabel, cvIcono } from "@/lib/dominio/caja-vecina";
 import { eliminarMovCajaVecina } from "../../vecina/actions";
 import { POS_CSS } from "../estilos";
@@ -17,12 +17,12 @@ const hora = (d: Date) => new Date(d).toLocaleTimeString("es-CL", { hour: "2-dig
 const TIPOS_MOV = ["deposito", "pago", "comision", "giro", "retiro", "ajuste"] as const;
 
 export default async function CajaVecinaPOS() {
-  const hoy0 = new Date(); hoy0.setHours(0, 0, 0, 0);
-  const movs = await prisma.movimientoCajaVecina.findMany({ where: { fecha: { gte: hoy0 } }, orderBy: { fecha: "desc" } });
-
-  const apertura = movs.find((m) => m.tipo === "apertura");
+  // Turno actual (desde la última apertura): al cerrar, los números quedan del turno cerrado.
+  const turno = await turnoCajaVecinaHoy();
+  const movs = turno.movs;
+  const apertura = turno.apertura;
   const abierta = Boolean(apertura);
-  const cerrada = movs.some((m) => m.tipo === "cierre");
+  const cerrada = turno.cerrada;
   const efectivo = movs.reduce((s, m) => s + signoCV(m.tipo) * num(m.monto), 0);
   const saldoMaquina = apertura ? num(apertura.saldoMaquina) : 0;
   const giros = movs.filter((m) => m.tipo === "giro").reduce((s, m) => s + num(m.monto), 0);
@@ -58,7 +58,12 @@ export default async function CajaVecinaPOS() {
           </div>
 
           {/* Apertura del día */}
-          {!abierta ? (
+          {abierta && cerrada && (
+            <div className="posx-badge">
+              <span>🔒 Cerrada · los números de arriba son del turno cerrado</span>
+            </div>
+          )}
+          {!abierta || cerrada ? (
             <form action={abrirVecinaPOS} className="posx-card">
               <h2>🔓 Abrir Caja Vecina</h2>
               <p className="posx-hint">Con cuánto efectivo y saldo de la máquina partes hoy.</p>
@@ -75,7 +80,6 @@ export default async function CajaVecinaPOS() {
           ) : (
             <div className="posx-badge">
               <span>🔓 Abierta hoy · Efectivo inicial <b>{CLP(num(apertura!.monto))}</b> · Máquina <b>{CLP(saldoMaquina)}</b></span>
-              {cerrada && <b style={{ marginLeft: "auto" }}>🔒 Cerrada</b>}
             </div>
           )}
 
@@ -119,9 +123,9 @@ export default async function CajaVecinaPOS() {
           )}
 
           {/* Movimientos de hoy */}
-          <p className="posx-secc-tit">Movimientos de hoy ({movs.length})</p>
+          <p className="posx-secc-tit">Movimientos del turno ({movs.length})</p>
           {movs.length === 0 ? (
-            <p className="posx-vacio">Sin movimientos hoy.</p>
+            <p className="posx-vacio">Sin movimientos en este turno.</p>
           ) : (
             <ul className="posx-movs">
               {movs.map((m) => {

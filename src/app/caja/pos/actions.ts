@@ -9,8 +9,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { usuarioActual } from "@/lib/auth";
-import { abrirCaja, venderCaja, sesionAbierta } from "../actions";
+import { abrirCaja, venderCaja, sesionParaCerrar } from "../actions";
 import { abrirCajaVecina, registrarMovCajaVecina } from "../vecina/actions";
+import { turnoCajaVecinaHoy } from "@/lib/dominio/caja-vecina-hoy";
 
 /** Abre la caja (reutiliza la acción original) y refresca el POS. */
 export async function abrirCajaPOS(formData: FormData) {
@@ -32,7 +33,8 @@ export async function venderCajaPOS(formData: FormData) {
  * cajero del dispositivo POS.
  */
 export async function cerrarCajaPOS(formData: FormData) {
-  const sesion = await sesionAbierta();
+  // Cierra exactamente la caja que se mostraba en el POS (campo oculto sesionId).
+  const sesion = await sesionParaCerrar(formData);
   if (!sesion) redirect("/caja/pos");
 
   const contado = Number(String(formData.get("efectivoContado") ?? "").trim().replace(",", "."));
@@ -40,12 +42,17 @@ export async function cerrarCajaPOS(formData: FormData) {
     revalidatePath("/caja/pos");
     return;
   }
+  // Igual que en la caja normal: el dinero apartado también se guarda, para que la
+  // cuadratura no muestre un faltante falso en las cajas cerradas desde el POS.
+  const apartadoRaw = Number(String(formData.get("efectivoApartado") ?? "").trim().replace(/[^\d.-]/g, ""));
+  const apartado = Number.isFinite(apartadoRaw) && apartadoRaw > 0 ? apartadoRaw : null;
 
-  await prisma.sesionCaja.update({
-    where: { id: sesion.id },
+  await prisma.sesionCaja.updateMany({
+    where: { id: sesion.id, estado: "abierta" },
     data: {
       estado: "cerrada",
       efectivoContado: contado,
+      efectivoApartado: apartado,
       fechaCierre: new Date(),
       notas: String(formData.get("notas") ?? "").trim() || null,
     },
@@ -53,6 +60,8 @@ export async function cerrarCajaPOS(formData: FormData) {
 
   revalidatePath("/caja/pos");
   revalidatePath("/caja");
+  revalidatePath("/admin/caja");
+  revalidatePath("/admin/cuadratura");
   redirect("/caja/pos");
 }
 
@@ -133,6 +142,9 @@ export async function cerrarVecinaPOS(formData: FormData) {
   const saldoMaquinaFinal = numero(String(formData.get("saldoMaquinaFinal") ?? ""));
   const notas = String(formData.get("notas") ?? "").trim();
   const u = await usuarioActual();
+  // Solo se cierra un turno abierto, y una sola vez.
+  const turno = await turnoCajaVecinaHoy();
+  if (!turno.apertura || turno.cerrada) redirect("/caja/pos/vecina");
 
   const detalle =
     `Efectivo contado: ${efectivoContado} · Saldo máquina final: ${saldoMaquinaFinal}` +

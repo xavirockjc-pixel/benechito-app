@@ -30,7 +30,9 @@ export default function MovCajaVecinaForm() {
     rec.onresult = (e) => {
       const dicho = e.results[0][0].transcript;
       const t = normalizaCV(dicho);
-      setTipo(detectaTipoCV(t));
+      // Apertura y cierre van por su propio botón; si se dicta alguno, queda como giro para revisar.
+      const tipoDicho = detectaTipoCV(t);
+      setTipo(tipoDicho === "apertura" || tipoDicho === "cierre" ? "giro" : tipoDicho);
       const m = detectaMontoCV(t); if (m) setMonto(String(m));
       setDetalle((p) => (p ? p + " " : "") + dicho);
     };
@@ -90,7 +92,7 @@ export default function MovCajaVecinaForm() {
       <div className="grid grid-cols-2 gap-2">
         <label className="col-span-2 flex flex-col gap-0.5"><span className="text-[10px] font-bold uppercase text-slate-400">Tipo</span>
           <select name="tipo" value={tipo} onChange={(e) => setTipo(e.target.value)} className="rounded-lg border border-slate-300 px-2 py-2 text-sm">
-            {TIPOS_CV.filter((t) => t !== "apertura").map((t) => <option key={t} value={t}>{cvIcono[t]} {cvLabel[t]}</option>)}
+            {TIPOS_CV.filter((t) => t !== "apertura" && t !== "cierre").map((t) => <option key={t} value={t}>{cvIcono[t]} {cvLabel[t]}</option>)}
           </select>
         </label>
         <label className="flex flex-col gap-0.5"><span className="text-[10px] font-bold uppercase text-slate-400">Monto $</span>

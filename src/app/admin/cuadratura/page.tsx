@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { pagoDelTurno } from "@/lib/dominio/caja-turno";
 import { prisma } from "@/lib/prisma";
 import { signoCV } from "@/lib/dominio/caja-vecina";
 
@@ -29,7 +30,7 @@ export default async function CuadraturaPage({ searchParams }: { searchParams: P
   // ---- Caja Local (una o varias sesiones) ----
   const local = sesiones.map((s) => {
     const porMedio: Record<string, number> = {};
-    for (const v of s.ventas) for (const p of v.pagos) porMedio[p.medio] = (porMedio[p.medio] ?? 0) + num(p.monto);
+    for (const v of s.ventas) for (const p of v.pagos) if (pagoDelTurno(p, s)) porMedio[p.medio] = (porMedio[p.medio] ?? 0) + num(p.monto);
     const efectivoVentas = porMedio["efectivo"] ?? 0;
     const fondo = num(s.fondoInicial);
     const ingresos = s.movimientos.filter((m) => m.tipo === "ingreso").reduce((a, m) => a + num(m.monto), 0);

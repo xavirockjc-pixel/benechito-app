@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { usuarioActual } from "@/lib/auth";
 import { TIPOS_CV } from "@/lib/dominio/caja-vecina";
+import { turnoCajaVecinaHoy } from "@/lib/dominio/caja-vecina-hoy";
 
 const val = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const numero = (s: string) => Number(s.replace(/[^\d]/g, ""));
@@ -13,6 +14,11 @@ const numero = (s: string) => Number(s.replace(/[^\d]/g, ""));
 export async function registrarMovCajaVecina(formData: FormData) {
   const tipoRaw = val(formData, "tipo");
   const tipo = (TIPOS_CV as readonly string[]).includes(tipoRaw) ? tipoRaw : "ajuste";
+  // Apertura y cierre tienen su propio botón; aquí solo movimientos del turno.
+  if (tipo === "apertura" || tipo === "cierre") return;
+  // Solo se registra con la Caja Vecina abierta y sin cerrar (así el cierre no se descuadra).
+  const turno = await turnoCajaVecinaHoy();
+  if (!turno.apertura || turno.cerrada) return;
   const monto = numero(val(formData, "monto"));
   if (!Number.isFinite(monto) || monto <= 0) return;
   const foto = val(formData, "foto");
@@ -34,6 +40,9 @@ export async function abrirCajaVecina(formData: FormData) {
   const efectivo = numero(val(formData, "efectivo"));
   const saldoMaquina = numero(val(formData, "saldoMaquina"));
   if ((!Number.isFinite(efectivo) || efectivo < 0) && (!Number.isFinite(saldoMaquina) || saldoMaquina < 0)) return;
+  // No abrir dos veces el mismo turno: si ya hay uno abierto (sin cerrar), no hace nada.
+  const turno = await turnoCajaVecinaHoy();
+  if (turno.apertura && !turno.cerrada) return;
   const desglose = val(formData, "efectivo_desglose");
   const fotoRaw = val(formData, "foto");
   const foto = fotoRaw.startsWith("data:image") ? fotoRaw : null;
@@ -58,6 +67,9 @@ export async function cerrarCajaVecina(formData: FormData) {
   const saldoMaquinaFinal = numero(val(formData, "saldoMaquinaFinal"));
   const notas = val(formData, "notas");
   const u = await usuarioActual();
+  // Solo se cierra un turno abierto, y una sola vez.
+  const turno = await turnoCajaVecinaHoy();
+  if (!turno.apertura || turno.cerrada) redirect("/caja/vecina");
 
   const detalle =
     `Efectivo contado: ${efectivoContado} · Saldo máquina final: ${saldoMaquinaFinal}` +
