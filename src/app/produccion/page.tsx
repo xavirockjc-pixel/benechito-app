@@ -4,7 +4,8 @@ import ProduccionForm from "./ProduccionForm";
 import HeladosProducidos from "./HeladosProducidos";
 import { crearNotaProduccion } from "./actions";
 import { inicioDelDia } from "@/lib/dominio/empresa";
-import { gananciasProduccion, resumenPorPersona, semanaDePago, CLP, fmtU } from "@/lib/dominio/pago-produccion";
+import { gananciasProduccion, resumenPorPersona, semanaDePago, pagoPorTurno, CLP, fmtU } from "@/lib/dominio/pago-produccion";
+import TarjetaTurnoPago from "@/app/_shared/TarjetaTurnoPago";
 
 export const dynamic = "force-dynamic";
 
@@ -73,12 +74,14 @@ export default async function ProduccionHome({ searchParams }: { searchParams: P
   const ganadoSemana = resumenPorPersona(lineasSemana);
   const claveHoy = `${medianoche.getFullYear()}-${String(medianoche.getMonth() + 1).padStart(2, "0")}-${String(medianoche.getDate()).padStart(2, "0")}`;
   const viernesTxt = semana.viernes.toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "short" });
-  // Resumen de hoy POR PERSONA (compacto, para no mostrar el listado largo).
-  const porPersonaHoy = new Map<string, number>();
-  for (const m of registroHoy) {
-    const quien = (m.detalle || "Sin nombre").trim();
-    porPersonaHoy.set(quien, (porPersonaHoy.get(quien) ?? 0) + m.cantidad);
-  }
+  // Hoy POR TURNO: lo fabricado y el pago de cada turno (día + turno + lugar).
+  const finHoy = new Date(medianoche); finHoy.setDate(medianoche.getDate() + 1);
+  const turnosHoy = await pagoPorTurno(medianoche, finHoy);
+  const pagoHoy = turnosHoy.reduce((s, t) => s + t.monto, 0);
+  const unidadesTurnosHoy = turnosHoy.reduce((s, t) => s + t.unidades, 0);
+  // Suma de la semana (sábado a viernes): lo fabricado y el pago.
+  const pagoSemana = ganadoSemana.reduce((s, p) => s + p.monto, 0);
+  const unidadesSemana = ganadoSemana.reduce((s, p) => s + p.unidades, 0);
 
   return (
     <div className="space-y-5">
@@ -146,16 +149,45 @@ export default async function ProduccionHome({ searchParams }: { searchParams: P
       <Link href="/produccion/pagos" className="flex items-center justify-between rounded-2xl bg-emerald-600 px-4 py-4 text-white shadow active:brightness-110">
         <span className="min-w-0">
           <span className="block text-sm font-extrabold">💵 Pago por producción</span>
-          <span className="block text-[11px] font-semibold text-emerald-100">Lo de cada uno, día a día · suma para el viernes</span>
+          <span className="block text-[11px] font-semibold text-emerald-100">Por turno y por día · suma de la semana para el viernes</span>
         </span>
         <span className="text-xl">›</span>
       </Link>
 
-      {/* Lo ganado: hoy y en la semana (se paga el viernes) */}
+      {/* Hoy por turno: lo fabricado y el pago de cada turno */}
+      <section className="space-y-2">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-extrabold text-slate-900">🧾 Hoy por turno</h2>
+          {turnosHoy.length > 0 && (
+            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-extrabold text-emerald-700">
+              {fmtU(unidadesTurnosHoy)} u. · {CLP(pagoHoy)}
+            </span>
+          )}
+        </div>
+        {turnosHoy.length === 0 ? (
+          <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-500 shadow-sm">
+            {totalHoy > 0 ? `Hoy van ${totalHoy} u. registradas, sin turnos de fabricación todavía.` : "Aún no registras producción hoy."}
+          </p>
+        ) : (
+          turnosHoy.map((t) => <TarjetaTurnoPago key={t.clave} t={t} />)
+        )}
+      </section>
+
+      {/* Semana de pago (sábado a viernes): lo fabricado y el pago, por persona */}
       {ganadoSemana.length > 0 && (
         <section className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 shadow-sm">
-          <h2 className="text-sm font-extrabold text-emerald-900">💵 Lo ganado</h2>
-          <p className="mb-2 text-[11px] text-emerald-700/80">Hoy y en la semana. Se paga el {viernesTxt}.</p>
+          <h2 className="text-sm font-extrabold text-emerald-900">💵 Pago por lo fabricado · semana</h2>
+          <p className="mb-2 text-[11px] text-emerald-700/80">De sábado a viernes. Se paga el {viernesTxt}.</p>
+          <div className="mb-2 grid grid-cols-2 gap-2 text-center">
+            <div className="rounded-lg bg-white px-2 py-2">
+              <p className="text-base font-extrabold tabular-nums text-slate-900">{fmtU(unidadesSemana)} u.</p>
+              <p className="text-[10px] font-bold uppercase text-slate-400">Fabricado</p>
+            </div>
+            <div className="rounded-lg bg-emerald-600 px-2 py-2 text-white">
+              <p className="text-base font-extrabold tabular-nums">{CLP(pagoSemana)}</p>
+              <p className="text-[10px] font-bold uppercase text-emerald-100">Pago de la semana</p>
+            </div>
+          </div>
           <ul className="space-y-1.5 text-sm">
             {ganadoSemana.map((p) => {
               const hoyP = p.porDia.get(claveHoy);
@@ -163,8 +195,8 @@ export default async function ProduccionHome({ searchParams }: { searchParams: P
                 <li key={p.persona} className="flex items-center justify-between gap-2 rounded-lg bg-white px-3 py-2">
                   <span className="min-w-0 truncate font-semibold text-slate-800">👤 {p.persona}</span>
                   <span className="shrink-0 text-right">
-                    <span className="block text-xs font-bold text-slate-500">Hoy {hoyP ? `${CLP(hoyP.monto)} · ${fmtU(hoyP.unidades)} u.` : "—"}</span>
-                    <span className="block font-extrabold text-emerald-700">Semana {CLP(p.monto)}</span>
+                    <span className="block text-xs font-bold text-slate-500">Hoy {hoyP ? `${fmtU(hoyP.unidades)} u. · ${CLP(hoyP.monto)}` : "—"}</span>
+                    <span className="block font-extrabold text-emerald-700">Semana {fmtU(p.unidades)} u. · {CLP(p.monto)}</span>
                   </span>
                 </li>
               );
@@ -172,26 +204,6 @@ export default async function ProduccionHome({ searchParams }: { searchParams: P
           </ul>
         </section>
       )}
-
-      {/* Producido hoy (resumen compacto por persona) */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-sm font-bold text-slate-900">🧾 Producido hoy</h2>
-          {totalHoy > 0 && <span className="rounded-full bg-teal-100 px-2.5 py-0.5 text-xs font-extrabold text-teal-700">{totalHoy} u.</span>}
-        </div>
-        {registroHoy.length === 0 ? (
-          <p className="text-sm text-slate-500">Aún no registras producción hoy.</p>
-        ) : (
-          <ul className="space-y-1.5 text-sm">
-            {[...porPersonaHoy.entries()].sort((a, b) => b[1] - a[1]).map(([quien, cant]) => (
-              <li key={quien} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2">
-                <span className="font-semibold text-slate-800">👤 {quien}</span>
-                <span className="font-extrabold text-teal-700">{cant} u.</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
 
       {/* Calendario / registro por día, semana y mes (quién fabricó cuántos) */}
       <Link href="/produccion/registro" className="flex items-center justify-between rounded-2xl bg-slate-900 px-4 py-4 text-white shadow active:brightness-110">
