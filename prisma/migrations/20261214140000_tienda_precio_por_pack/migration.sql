@@ -1,7 +1,8 @@
 -- Tienda: se vende solo por pack de fábrica y con la escala de precios nueva.
 --   Tú y Yo (tradicional y surtido): bolsa de 50 a $300 c/u ($15.000) y baja $10
 --     en 100, 200, 300, 500 y 1000 und. Ya no se vende de a 10 o 25.
---   Paletas de leche y agua: la misma escala, desde la bolsa de 50.
+--   Paleta de leche: la misma escala, desde la bolsa de 50.
+--   Paleta de agua: bolsa de 50 a $160 c/u; $150 desde 100, $140 desde 300, $130 desde 1000.
 --   Postre 500 ml: pack de 16 a $1.400 c/u ($22.400); desde 100 a $1.100 y desde 200 a $1.050.
 -- Solo toca las listas de la tienda (sala, web, negocio, sin zona). Idempotente.
 
@@ -27,8 +28,8 @@ CREATE TEMP TABLE _escala (grupo TEXT, cm INT, precio INT);
 INSERT INTO _escala VALUES
   ('tuyyo', 50, 300), ('tuyyo', 100, 290), ('tuyyo', 200, 280), ('tuyyo', 300, 270), ('tuyyo', 500, 260), ('tuyyo', 1000, 250),
   ('leche', 50, 220), ('leche', 100, 210), ('leche', 200, 200), ('leche', 300, 190), ('leche', 500, 180), ('leche', 1000, 170),
-  -- ⚠ Paleta de agua: valor de la bolsa a confirmar con Javier ($170 c/u).
-  ('agua', 50, 170), ('agua', 100, 160), ('agua', 200, 150), ('agua', 300, 140), ('agua', 500, 130), ('agua', 1000, 120),
+  -- Paleta de agua: bolsa de 50 a $8.000; sobre 100 $7.500, sobre 300 $7.000, sobre 1000 $6.500 la bolsa.
+  ('agua', 50, 160), ('agua', 100, 150), ('agua', 300, 140), ('agua', 1000, 130),
   ('postre', 16, 1400), ('postre', 100, 1100), ('postre', 200, 1050);
 
 CREATE TEMP TABLE _listas_tienda AS
