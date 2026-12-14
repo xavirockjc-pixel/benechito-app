@@ -57,9 +57,9 @@ export default async function ProduccionHome({ searchParams }: { searchParams: P
   const equipoTrato = equipoTratoRaw.map((t) => ({ id: t.id, nombre: t.nombre }));
   const totalHoy = registroHoy.reduce((s, m) => s + m.cantidad, 0);
 
-  // Helados (productos terminados) para registrar producción + pago.
+  // Helados que fabrica producción (sin reventa ni "solo local"), para registrar producción + pago.
   const heladosProd = await prisma.producto.findMany({
-    where: { activo: true, OR: [{ categoria: "Helados" }, { linea: "helado" }] },
+    where: { activo: true, tipo: "propio", soloLocal: false, OR: [{ categoria: "Helados" }, { linea: "helado" }] },
     orderBy: { nombre: "asc" }, select: { id: true, nombre: true },
   });
   // Nota obligatoria de lunes a viernes: ¿ya anotaron lo del día?

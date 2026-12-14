@@ -30,7 +30,7 @@ export default async function PagosProduccionPage({ searchParams }: { searchPara
 
   const [movs, productos] = await Promise.all([
     prisma.movimientoBodega.findMany({ where: { zona: "produccion", clase: "producto", fecha: { gte: desde, lt: hasta } }, orderBy: { fecha: "asc" } }),
-    prisma.producto.findMany({ where: { activo: true, OR: [{ categoria: "Helados" }, { linea: "helado" }] }, orderBy: { nombre: "asc" }, select: { id: true, nombre: true, precioTrato: true } }),
+    prisma.producto.findMany({ where: { activo: true, tipo: "propio", soloLocal: false, OR: [{ categoria: "Helados" }, { linea: "helado" }] }, orderBy: { nombre: "asc" }, select: { id: true, nombre: true, precioTrato: true } }),
   ]);
   const precioDe = new Map(productos.map((p) => [p.id, Number(p.precioTrato ?? 0)]));
 
