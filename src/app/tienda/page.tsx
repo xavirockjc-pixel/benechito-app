@@ -11,7 +11,7 @@ const TARIFAS_PRIVADAS = new Set(["distribuidor"]);
 
 // Tarifas que el cliente puede elegir en la tienda (cada una lee su lista de precios).
 export const TARIFAS_TIENDA = [
-  { codigo: "detalle", canal: "sala", label: "Consumidor / detalle", icono: "🧍", cond: "Precio por unidad" },
+  { codigo: "detalle", canal: "sala", label: "Consumidor / detalle", icono: "🧍", cond: "Precio por pack" },
   { codigo: "online", canal: "web", label: "Promocional online", icono: "💻", cond: "Ofertas de la tienda" },
   { codigo: "comerciante", canal: "negocio", label: "Mayorista / comerciante", icono: "🏪", cond: "Para negocios y repartos" },
   { codigo: "distribuidor", canal: "distribuidor", label: "Distribuidor", icono: "🚚", cond: "Compra por volumen" },
