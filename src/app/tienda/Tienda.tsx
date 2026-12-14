@@ -76,6 +76,11 @@ export default function Tienda({
   const maxOf = (id: string) => byId.get(id)?.max ?? 0;
   // Tramos por cantidad de la tarifa actual (para mostrar el descuento por bolsa).
   const tramosDe = (p: Prod) => p.tramos?.[tarifa] ?? [];
+  // Tamaño del pack de fábrica (bolsa de 50, pack de 16). Se vende de a pack, así que
+  // el precio grande que se muestra es el del pack, y el valor por unidad va aparte.
+  const packDe = (p: Prod) => Math.max(1, p.paso > 1 ? p.paso : p.min);
+  const precioPack = (p: Prod) => precioDe(p) * packDe(p);
+  const etiquetaPack = (p: Prod) => (packDe(p) > 1 ? ` · ${packDe(p)} und` : "");
   // Tarifa privada (distribución): no se muestran precios; se piden por correo.
   const tarifaActual = tarifas.find((t) => t.codigo === tarifa);
   const privada = !!tarifaActual?.privado;
@@ -148,7 +153,7 @@ export default function Tienda({
               <span className="px-2 text-center font-display text-sm font-bold leading-tight text-white/95">{p.nombre}</span>
             </div>
           )}
-          <span className="absolute bottom-2 left-2 rounded-full bg-white/95 px-2.5 py-1 text-sm font-extrabold text-tinta shadow">{privada ? "📧 por correo" : fmtCLP(precioDe(p))}</span>
+          <span className="absolute bottom-2 left-2 rounded-full bg-white/95 px-2.5 py-1 text-sm font-extrabold text-tinta shadow">{privada ? "📧 por correo" : `${fmtCLP(precioPack(p))}${etiquetaPack(p)}`}</span>
           <span className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-tinta/70 text-xs font-bold text-white shadow">ⓘ</span>
           {enCarro > 0 && <span className="absolute left-2 top-2 rounded-full bg-azul px-2 py-0.5 text-xs font-bold text-white shadow">🛒 {enCarro}</span>}
         </button>
@@ -156,8 +161,9 @@ export default function Tienda({
           <p className="font-bold leading-tight text-tinta">{p.nombre}</p>
           {(p.descripcion || p.formato) && <p className="mt-0.5 line-clamp-2 text-xs text-choco-2">{p.descripcion || p.formato}</p>}
           {p.sabores.length > 0 && <p className="mt-0.5 text-[11px] font-semibold text-naranja">{p.sabores.length} sabores</p>}
+          {!privada && packDe(p) > 1 && <p className="mt-0.5 text-[11px] font-semibold text-choco-2">Pack de {packDe(p)} und · {fmtCLP(precioDe(p))} c/u</p>}
           {!privada && tramosDe(p).length > 1 && <p className="mt-0.5 text-[11px] font-bold text-green-600">💰 Por mayor desde {fmtCLP(tramosDe(p)[tramosDe(p).length - 1].precio)} c/u</p>}
-          {p.min > 1 && <p className="text-[11px] text-choco-2">Mínimo {p.min}{p.max > 0 ? ` · máx ${p.max}` : ""}</p>}
+          {p.min > 1 && packDe(p) !== p.min && <p className="text-[11px] text-choco-2">Mínimo {p.min}{p.max > 0 ? ` · máx ${p.max}` : ""}</p>}
           <div className="mt-2 space-y-2">
             {p.sabores.length > 0 && (
               <div className="flex items-center gap-1.5">
@@ -477,19 +483,19 @@ export default function Tienda({
             <div className="p-5">
               <div className="flex items-start justify-between gap-2">
                 <h3 className="font-display text-2xl font-extrabold text-tinta">{detalleProd.nombre}</h3>
-                <span className="shrink-0 rounded-full bg-azul px-3 py-1 text-sm font-extrabold text-white">{privada ? "📧 por correo" : fmtCLP(precioDe(detalleProd))}</span>
+                <span className="shrink-0 rounded-full bg-azul px-3 py-1 text-sm font-extrabold text-white">{privada ? "📧 por correo" : `${fmtCLP(precioPack(detalleProd))}${etiquetaPack(detalleProd)}`}</span>
               </div>
               {detalleProd.formato && <p className="mt-0.5 text-sm font-semibold text-naranja">{detalleProd.formato}</p>}
               <p className="mt-2 text-sm text-choco-2">{detalleProd.descripcion || "Producto artesanal Benechito, hecho con ingredientes reales. 🍫"}</p>
-              {detalleProd.min > 1 && <p className="mt-2 text-xs font-bold text-choco-2">Pedido mínimo: {detalleProd.min}{detalleProd.max > 0 ? ` · máximo ${detalleProd.max}` : ""}</p>}
+              {detalleProd.min > 1 && <p className="mt-2 text-xs font-bold text-choco-2">{packDe(detalleProd) > 1 ? `Se vende por pack de ${packDe(detalleProd)} und (${fmtCLP(precioDe(detalleProd))} c/u).` : `Pedido mínimo: ${detalleProd.min}`}{detalleProd.max > 0 ? ` · máximo ${detalleProd.max}` : ""}</p>}
               {tramosDe(detalleProd).length > 1 && (
                 <div className="mt-3 overflow-hidden rounded-xl border border-crema-2">
-                  <p className="bg-crema/60 px-3 py-1.5 text-xs font-bold text-tinta">💰 Precio por cantidad (c/u)</p>
+                  <p className="bg-crema/60 px-3 py-1.5 text-xs font-bold text-tinta">💰 Valor por unidad según la cantidad</p>
                   <div className="grid grid-cols-3 gap-px bg-crema-2 text-center text-xs sm:grid-cols-4">
                     {tramosDe(detalleProd).map((t) => (
                       <div key={t.desde} className="bg-white px-2 py-1.5">
-                        <span className="block font-semibold text-choco-2">{t.desde === 1 ? "1 u" : `${t.desde}+`}</span>
-                        <span className="block font-extrabold text-azul">{fmtCLP(t.precio)}</span>
+                        <span className="block font-semibold text-choco-2">{t.desde === 1 ? "1 und" : `${t.desde === Math.max(1, detalleProd.min) ? "" : "desde "}${t.desde} und`}</span>
+                        <span className="block font-extrabold text-azul">{fmtCLP(t.precio)} c/u</span>
                       </div>
                     ))}
                   </div>
@@ -518,7 +524,7 @@ export default function Tienda({
                 <button
                   onClick={() => { agregar(detalleProd.id, sel[detalleProd.id] ?? (detalleProd.sabores[0]?.nombre ?? "")); setDetalleProd(null); }}
                   className="mt-4 w-full rounded-xl bg-azul py-3 text-sm font-extrabold text-white active:scale-95 hover:bg-azul-2">
-                  Agregar al pedido{detalleProd.min > 1 ? ` (${detalleProd.min})` : ""} · {fmtCLP(precioDe(detalleProd))}
+                  Agregar al pedido{detalleProd.min > 1 ? ` (${detalleProd.min} und)` : ""} · {fmtCLP(precioDe(detalleProd) * Math.max(1, detalleProd.min))}
                 </button>
               )}
             </div>
