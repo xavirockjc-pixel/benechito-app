@@ -3,7 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { medioPagoLabel } from "@/lib/dominio/ventas";
 import CorregirVenta from "@/app/_shared/CorregirVenta";
-import { abrirCaja, sesionAbierta } from "./actions";
+import { abrirCaja, sesionAbierta, otrasCajasAbiertas } from "./actions";
+import { pagoDelTurno } from "@/lib/dominio/caja-turno";
+import BotonEnviar from "@/app/_shared/BotonEnviar";
 import { ESCALONES_LOCAL } from "@/lib/dominio/precios";
 import CajaPOS from "./CajaPOS";
 import AbrirCajaEfectivo from "./AbrirCajaEfectivo";
@@ -55,9 +57,9 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
           <p className="mt-2 text-xs text-slate-600">Pon el <b>monto que está apartado para la caja</b> (el efectivo de cambio con el que partes).</p>
           <form action={abrirCaja} className="mt-3">
             <AbrirCajaEfectivo />
-            <button className="mt-4 w-full rounded-xl bg-[#0f7a44] py-3 text-base font-extrabold text-white shadow-sm active:brightness-110">
+            <BotonEnviar className="mt-4 w-full rounded-xl bg-[#0f7a44] py-3 text-base font-extrabold text-white shadow-sm active:brightness-110 disabled:opacity-60" enviando="Abriendo…">
               Abrir caja del local
-            </button>
+            </BotonEnviar>
           </form>
           {!vecinaAbierta && <p className="mt-2 text-center text-[11px] text-amber-600">💡 Mejor abre primero la Caja Vecina (paso 1).</p>}
         </div>
@@ -72,7 +74,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
   // Caja abierta → resumen + POS.
   const salaUbic = (await prisma.ubicacion.findFirst({ where: { tipo: "sala" } })) ?? (await prisma.ubicacion.findFirst());
 
-  const [prods, precios, stockSala, ventas, clientes, movsCaja] = await Promise.all([
+  const [prods, precios, stockSala, ventas, clientes, movsCaja, nOtrasAbiertas] = await Promise.all([
     // Catálogo del LOCAL: todo lo activo salvo los productos de la sección ruta (del vendedor).
     prisma.producto.findMany({ where: { activo: true, seccion: { not: "ruta" } }, orderBy: { nombre: "asc" } }),
     prisma.precioProducto.findMany({ include: { lista: { select: { canal: true } } } }),
@@ -88,6 +90,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
       orderBy: { nombreNegocio: "asc" },
     }),
     prisma.movimientoCaja.findMany({ where: { sesionCajaId: sesion.id }, orderBy: { fecha: "desc" } }),
+    otrasCajasAbiertas(sesion.id),
   ]);
 
   // Precio neto por producto → canal → { base (cantMin 1) y tramos por volumen }.
@@ -129,9 +132,11 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
   const conFoto = prods.filter((p) => p.fotoUrl).length;
 
   // Totales por medio de pago (lo que se va sumando solo): efectivo / transferencia / débito / otros.
+  // Solo la plata que entró en ESTE turno (un fiado pagado otro día no es de este cajón).
   const porMedio: Record<string, number> = {};
   for (const v of ventas) {
     for (const p of v.pagos) {
+      if (!pagoDelTurno(p, sesion)) continue;
       porMedio[p.medio] = (porMedio[p.medio] ?? 0) + Number(p.monto);
     }
   }
@@ -163,6 +168,11 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
 
   return (
     <div>
+      {nOtrasAbiertas > 0 && (
+        <div className="mb-4 rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm font-bold text-rose-800">
+          ⚠️ Quedó {nOtrasAbiertas === 1 ? "otra caja abierta" : `${nOtrasAbiertas} cajas más abiertas`} (se abrió dos veces). Estás viendo la más antigua: ciérrala y después cierra la otra, para que los montos no se mezclen.
+        </div>
+      )}
       {abiertaDiaAnterior && (
         <div className="mb-4 flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm font-bold text-amber-800">⚠️ Esta caja quedó abierta desde el <span className="capitalize">{diaApertura}</span>. Ciérrala para empezar el día de hoy.</p>

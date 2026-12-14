@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
+import { turnoCajaVecinaHoy } from "@/lib/dominio/caja-vecina-hoy";
 import { signoCV, signoCupo, cvLabel, cvIcono } from "@/lib/dominio/caja-vecina";
 import { eliminarMovCajaVecina } from "./actions";
 import MovCajaVecinaForm from "./MovCajaVecinaForm";
@@ -13,12 +13,13 @@ const num = (v: unknown) => Number(v ?? 0);
 const hora = (d: Date) => new Date(d).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
 
 export default async function CajaVecinaPage() {
-  const hoy0 = new Date(); hoy0.setHours(0, 0, 0, 0);
-  const movs = await prisma.movimientoCajaVecina.findMany({ where: { fecha: { gte: hoy0 } }, orderBy: { fecha: "desc" } });
-
-  const apertura = movs.find((m) => m.tipo === "apertura");
+  // Turno actual: desde la última apertura. Al cerrar, los números quedan congelados
+  // en lo que se cerró y no se registran más movimientos hasta abrir otra vez.
+  const turno = await turnoCajaVecinaHoy();
+  const movs = turno.movs;
+  const apertura = turno.apertura;
   const abierta = Boolean(apertura);
-  const cerrada = movs.some((m) => m.tipo === "cierre");
+  const cerrada = turno.cerrada;
   const efectivo = movs.reduce((s, m) => s + signoCV(m.tipo) * num(m.monto), 0);
   // Cupo de la máquina: parte del cupo de apertura y se mueve solo con los movimientos
   // (baja al recibir depósitos/cobros, sube al hacer giros).
@@ -55,8 +56,11 @@ export default async function CajaVecinaPage() {
       </div>
 
       {/* Apertura del día: primero se abre con efectivo + saldo de la máquina */}
-      {!abierta ? (
-        <div className="mt-4"><AbrirCajaVecinaForm /></div>
+      {!abierta || cerrada ? (
+        <div className="mt-4">
+          {cerrada && <p className="mb-2 text-center text-xs font-bold text-slate-500">🔒 Esta caja ya se cerró. Los números de arriba son del turno cerrado. Si vuelves a atender, ábrela de nuevo.</p>}
+          <AbrirCajaVecinaForm />
+        </div>
       ) : (
         <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm">
           <span className="font-extrabold text-emerald-700">🔓 Caja abierta hoy</span>
@@ -67,7 +71,7 @@ export default async function CajaVecinaPage() {
           {apertura!.nombreUsuario && <span className="text-slate-400">· abrió {apertura!.nombreUsuario}</span>}
           <div className="ml-auto">
             {cerrada ? (
-              <span className="rounded-lg bg-slate-200 px-3 py-1.5 text-xs font-extrabold text-slate-600">🔒 Caja cerrada</span>
+              <span className="rounded-lg bg-slate-200 px-3 py-1.5 text-xs font-extrabold text-slate-600">🔒 Caja cerrada · números del turno cerrado</span>
             ) : (
               <Link href="/caja/vecina/cierre" className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-extrabold text-white active:brightness-110">🔒 Cerrar caja</Link>
             )}
@@ -76,7 +80,7 @@ export default async function CajaVecinaPage() {
       )}
 
       {/* El registro de movimientos solo aparece con la caja abierta (abrir primero). */}
-      {abierta ? (
+      {abierta && !cerrada ? (
         <div className="mt-4"><MovCajaVecinaForm /></div>
       ) : (
         <div className="mt-4 rounded-2xl border border-dashed border-violet-300 bg-violet-50/50 p-4 text-center text-sm text-violet-700">
@@ -89,7 +93,7 @@ export default async function CajaVecinaPage() {
 
       {/* Movimientos de hoy */}
       <div className="mt-5">
-        <h2 className="mb-2 text-sm font-extrabold uppercase tracking-wide text-slate-500">Movimientos de hoy ({movs.length})</h2>
+        <h2 className="mb-2 text-sm font-extrabold uppercase tracking-wide text-slate-500">Movimientos del turno ({movs.length})</h2>
         {movs.length === 0 ? (
           <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-400">Sin movimientos hoy.</p>
         ) : (

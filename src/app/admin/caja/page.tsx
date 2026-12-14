@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { pagoDelTurno } from "@/lib/dominio/caja-turno";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ export default async function AdminCajaPage() {
 
   const filas = sesiones.map((s) => {
     const porMedio: Record<string, number> = {};
-    for (const v of s.ventas) for (const p of v.pagos) porMedio[p.medio] = (porMedio[p.medio] ?? 0) + Number(p.monto);
+    for (const v of s.ventas) for (const p of v.pagos) if (pagoDelTurno(p, s)) porMedio[p.medio] = (porMedio[p.medio] ?? 0) + Number(p.monto);
     const efectivoVentas = porMedio["efectivo"] ?? 0;
     const otros = Object.entries(porMedio).filter(([m]) => m !== "efectivo").reduce((a, [, v]) => a + v, 0);
     const fondo = Number(s.fondoInicial);

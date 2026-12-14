@@ -240,10 +240,16 @@ export default async function CajaPOSPage() {
             <button type="button" className="posx-x" id="posxCerrarCierre">✕</button>
           </div>
           <form action={cerrarCajaPOS}>
+            <input type="hidden" name="sesionId" value={sesion.id} />
             <label className="posx-lbl" htmlFor="efectivoContado">Efectivo contado en el cajón</label>
             <div className="posx-money">
               <span>$</span>
               <input id="efectivoContado" name="efectivoContado" type="number" inputMode="numeric" min="0" step="1" defaultValue="0" />
+            </div>
+            <label className="posx-lbl" htmlFor="efectivoApartado">Dinero apartado (guardado aparte, opcional)</label>
+            <div className="posx-money">
+              <span>$</span>
+              <input id="efectivoApartado" name="efectivoApartado" type="number" inputMode="numeric" min="0" step="1" defaultValue="0" />
             </div>
             <label className="posx-lbl" htmlFor="notas">Notas (opcional)</label>
             <textarea id="notas" name="notas" className="posx-textarea" rows={2} placeholder="Observaciones del cierre…" />

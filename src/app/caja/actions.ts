@@ -38,11 +38,22 @@ async function salaId(): Promise<string | null> {
   return s?.id ?? null;
 }
 
-/** Sesión de caja abierta de la sala (o null). */
+/**
+ * Sesión de caja abierta de la sala (o null). Si por error quedaron dos abiertas,
+ * devuelve SIEMPRE la más antigua, para que se cierre primero esa y no "aparezca"
+ * otra con sus montos sin aviso (ver `otrasCajasAbiertas`).
+ */
 export async function sesionAbierta() {
   const sala = await salaId();
   if (!sala) return null;
-  return prisma.sesionCaja.findFirst({ where: { ubicacionId: sala, estado: "abierta" } });
+  return prisma.sesionCaja.findFirst({ where: { ubicacionId: sala, estado: "abierta" }, orderBy: { fechaApertura: "asc" } });
+}
+
+/** Cuántas cajas abiertas hay además de la que se está usando (debería ser 0). */
+export async function otrasCajasAbiertas(sesionId: string): Promise<number> {
+  const sala = await salaId();
+  if (!sala) return 0;
+  return prisma.sesionCaja.count({ where: { ubicacionId: sala, estado: "abierta", id: { not: sesionId } } });
 }
 
 /** Cliente genérico de mostrador (walk-in). */
@@ -67,8 +78,16 @@ export async function abrirCaja(formData: FormData) {
   const u = await usuarioActual();
 
   const desglose = String(formData.get("fondo_desglose") ?? "").trim() || null;
-  await prisma.sesionCaja.create({
-    data: { ubicacionId: sala, usuarioId: u?.sub ?? null, fondoInicial: fondo, estado: "abierta", desgloseApertura: desglose },
+  // Candado: si se toca "Abrir" dos veces (o desde dos equipos a la vez), solo se
+  // abre UNA caja. Antes quedaban dos abiertas y, al cerrar una, la otra volvía a
+  // mostrar su monto.
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('benechito_abrir_caja_local'))`;
+    const yaAbierta = await tx.sesionCaja.findFirst({ where: { ubicacionId: sala, estado: "abierta" }, select: { id: true } });
+    if (yaAbierta) return;
+    await tx.sesionCaja.create({
+      data: { ubicacionId: sala, usuarioId: u?.sub ?? null, fondoInicial: fondo, estado: "abierta", desgloseApertura: desglose },
+    });
   });
   revalidatePath("/caja");
 }
@@ -192,9 +211,12 @@ export async function movimientoCaja(formData: FormData) {
   revalidatePath("/caja");
 }
 
-/** Cierra la caja: guarda el efectivo contado (arqueo) y finaliza la sesión. */
+/**
+ * Cierra la caja: guarda el efectivo contado (arqueo) y finaliza la sesión.
+ * Cierra exactamente la caja que se estaba mirando (campo oculto `sesionId`).
+ */
 export async function cerrarCaja(formData: FormData) {
-  const sesion = await sesionAbierta();
+  const sesion = await sesionParaCerrar(formData);
   if (!sesion) return;
   const contado = Number(String(formData.get("efectivoContado") ?? "").trim().replace(",", "."));
   if (!Number.isFinite(contado) || contado < 0) return;
@@ -202,8 +224,9 @@ export async function cerrarCaja(formData: FormData) {
   const apartadoRaw = Number(String(formData.get("efectivoApartado") ?? "").trim().replace(/[^\d.-]/g, ""));
   const apartado = Number.isFinite(apartadoRaw) && apartadoRaw > 0 ? apartadoRaw : null;
 
-  await prisma.sesionCaja.update({
-    where: { id: sesion.id },
+  // Solo cierra si sigue abierta (si se tocó "Cerrar" dos veces, no pisa el primer arqueo).
+  await prisma.sesionCaja.updateMany({
+    where: { id: sesion.id, estado: "abierta" },
     data: {
       estado: "cerrada",
       efectivoContado: contado,
@@ -214,12 +237,27 @@ export async function cerrarCaja(formData: FormData) {
     },
   });
   revalidatePath("/caja");
+  revalidatePath("/admin/caja");
+  revalidatePath("/admin/cuadratura");
   redirect("/caja");
+}
+
+/** La caja que el formulario de cierre pidió cerrar (o, si no viene, la abierta). */
+export async function sesionParaCerrar(formData: FormData) {
+  const id = String(formData.get("sesionId") ?? "").trim();
+  if (id) {
+    const s = await prisma.sesionCaja.findUnique({ where: { id } });
+    return s && s.estado === "abierta" ? s : null;
+  }
+  return sesionAbierta();
 }
 
 /** Cuenta los pedidos que faltan por preparar/entregar (para el aviso en vivo del local). */
 export async function contarPedidosPendientes(): Promise<number> {
-  return prisma.pedido.count({ where: { estado: { notIn: ["entregado", "finalizado"] } } });
+  // Mismo filtro que la lista de Pedidos del local: el reparto de ruta es del vendedor.
+  return prisma.pedido.count({
+    where: { estado: { notIn: ["entregado", "finalizado"] }, OR: [{ destino: { not: "reparto" } }, { destino: null }] },
+  });
 }
 
 /**

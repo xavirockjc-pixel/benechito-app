@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { medioPagoLabel } from "@/lib/dominio/ventas";
 import { signoCV } from "@/lib/dominio/caja-vecina";
+import { pagoDelTurno, turnoCajaVecina } from "@/lib/dominio/caja-turno";
 import { movimientoCaja, sesionAbierta } from "../actions";
 import CierreCajaForm from "./CierreCajaForm";
 import EnviarWhatsApp from "@/components/EnviarWhatsApp";
@@ -22,14 +23,16 @@ export default async function CierreCajaPage() {
   }
 
   const hoy0 = new Date(); hoy0.setHours(0, 0, 0, 0);
-  const [ventas, movimientos, movsCV] = await Promise.all([
+  const [ventas, movimientos, movsCVDia] = await Promise.all([
     prisma.venta.findMany({ where: { sesionCajaId: sesion.id }, include: { pagos: true } }),
     prisma.movimientoCaja.findMany({ where: { sesionCajaId: sesion.id }, orderBy: { fecha: "desc" } }),
     prisma.movimientoCajaVecina.findMany({ where: { fecha: { gte: hoy0 } }, orderBy: { fecha: "desc" } }),
   ]);
 
-  // Caja Vecina del día (para el cierre combinado).
-  const cvAbierta = movsCV.some((m) => m.tipo === "apertura");
+  // Caja Vecina: solo su turno actual (desde la última apertura), para el cierre combinado.
+  const turnoCV = turnoCajaVecina(movsCVDia);
+  const movsCV = turnoCV.movs;
+  const cvAbierta = Boolean(turnoCV.apertura);
   const cvEfectivo = movsCV.reduce((s, m) => s + signoCV(m.tipo) * Number(m.monto), 0);
   const cvGiros = movsCV.filter((m) => m.tipo === "giro").reduce((s, m) => s + Number(m.monto), 0);
   const cvDepositar = movsCV.filter((m) => m.tipo === "deposito" || m.tipo === "pago").reduce((s, m) => s + Number(m.monto), 0);
@@ -37,7 +40,10 @@ export default async function CierreCajaPage() {
 
   // Dinero por medio
   const porMedio: Record<string, number> = {};
-  for (const v of ventas) for (const p of v.pagos) porMedio[p.medio] = (porMedio[p.medio] ?? 0) + Number(p.monto);
+  for (const v of ventas) for (const p of v.pagos) {
+    if (!pagoDelTurno(p, sesion)) continue; // fiados pagados otro día no son de este cajón
+    porMedio[p.medio] = (porMedio[p.medio] ?? 0) + Number(p.monto);
+  }
   const efectivoVentas = porMedio["efectivo"] ?? 0;
   const transferVentas = porMedio["transferencia"] ?? 0;
   const debitoVentas = porMedio["debito"] ?? 0;
@@ -110,7 +116,11 @@ export default async function CierreCajaPage() {
         <section className="mt-3 rounded-xl border border-sky-200 bg-sky-50/60 p-4 text-sm">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="font-bold text-sky-800">🏧 Caja Vecina</h2>
-            <Link href="/caja/vecina/cierre" className="text-xs font-bold text-sky-700">Cerrar caja vecina →</Link>
+            {turnoCV.cerrada ? (
+              <span className="text-xs font-bold text-slate-500">🔒 Ya cerrada</span>
+            ) : (
+              <Link href="/caja/vecina/cierre" className="text-xs font-bold text-sky-700">Cerrar caja vecina →</Link>
+            )}
           </div>
           <Row label="Efectivo disponible" valor={fmtCLP(cvEfectivo)} />
           <Row label="Giros (salió)" valor={fmtCLP(cvGiros)} />
@@ -137,7 +147,7 @@ export default async function CierreCajaPage() {
       {/* Arqueo */}
       <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <h2 className="mb-2 font-bold text-slate-900">Arqueo</h2>
-        <CierreCajaForm esperado={esperado} />
+        <CierreCajaForm esperado={esperado} sesionId={sesion.id} />
       </section>
 
       {/* Enviar cierre por WhatsApp (queda registrado al cerrar) */}

@@ -4,8 +4,9 @@ import { useState } from "react";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { cerrarCaja } from "../actions";
 import ContadorEfectivo from "../ContadorEfectivo";
+import BotonEnviar from "@/app/_shared/BotonEnviar";
 
-export default function CierreCajaForm({ esperado }: { esperado: number }) {
+export default function CierreCajaForm({ esperado, sesionId }: { esperado: number; sesionId: string }) {
   const [contado, setContado] = useState(0);
   const [apartado, setApartado] = useState("");
   const apartadoN = Number(apartado.replace(/[^\d]/g, "")) || 0;
@@ -15,6 +16,7 @@ export default function CierreCajaForm({ esperado }: { esperado: number }) {
 
   return (
     <form action={cerrarCaja} className="space-y-3">
+      <input type="hidden" name="sesionId" value={sesionId} />
       <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm">
         <span className="font-semibold text-slate-600">Efectivo esperado en caja</span>
         <span className="font-extrabold text-slate-900">{fmtCLP(esperado)}</span>
@@ -44,9 +46,9 @@ export default function CierreCajaForm({ esperado }: { esperado: number }) {
       <label className="block text-sm font-bold text-slate-700">Notas (opcional)
         <input name="notas" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800 outline-none focus:border-[#0f7a44]" />
       </label>
-      <button className="w-full rounded-xl bg-slate-900 py-3 text-base font-extrabold text-white active:brightness-110">
+      <BotonEnviar className="w-full rounded-xl bg-slate-900 py-3 text-base font-extrabold text-white active:brightness-110 disabled:opacity-60" enviando="Cerrando…">
         Cerrar caja
-      </button>
+      </BotonEnviar>
     </form>
   );
 }
