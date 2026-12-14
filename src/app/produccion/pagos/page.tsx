@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { setPrecioTrato } from "../actions";
+import PagoSemanalProduccion from "@/app/_shared/PagoSemanalProduccion";
 
 export const dynamic = "force-dynamic";
 
@@ -22,8 +23,8 @@ const isoMas = (iso: string, n: number) => { const d = new Date(iso + "T00:00:00
  * helado × su precio de pago (editable) = total del turno. La repartición entre
  * los del turno la hacen ellos; aquí ven cuánto generó el turno.
  */
-export default async function PagosProduccionPage({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
-  const { d } = await searchParams;
+export default async function PagosProduccionPage({ searchParams }: { searchParams: Promise<{ d?: string; s?: string }> }) {
+  const { d, s: semana } = await searchParams;
   const { desde, hasta, iso } = diaDesde(d);
   const label = desde.toLocaleDateString("es-CL", { weekday: "long", day: "2-digit", month: "long" });
 
@@ -54,8 +55,12 @@ export default async function PagosProduccionPage({ searchParams }: { searchPara
       <div>
         <Link href="/produccion" className="text-sm font-semibold text-[#1479c4]">← Producción</Link>
         <h1 className="mt-1 text-2xl font-extrabold text-slate-900">💵 Pago por producción</h1>
-        <p className="text-sm text-slate-500">Lo producido en el día × el precio de pago = lo que generó cada turno.</p>
+        <p className="text-sm text-slate-500">Lo que ganó cada uno, día a día. Se paga el viernes con la suma de la semana.</p>
       </div>
+
+      <PagoSemanalProduccion semana={semana} baseHref="/produccion/pagos" />
+
+      <h2 className="pt-2 text-sm font-extrabold uppercase tracking-wide text-slate-500">🍦 Helados por turno (detalle del día)</h2>
 
       {/* Calendario simple: día anterior / siguiente + selector */}
       <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2">

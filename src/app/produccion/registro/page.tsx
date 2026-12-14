@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { registrarAcceso } from "@/lib/dominio/accesos";
 import { editarRegistroProduccion, borrarRegistroProduccion } from "../actions";
+import { gananciasProduccion, CLP } from "@/lib/dominio/pago-produccion";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,19 @@ export default async function RegistroProduccion({ searchParams }: { searchParam
     orderBy: { fecha: "asc" },
     select: { id: true, nombre: true, cantidad: true, detalle: true, fecha: true },
   });
+
+  // Lo ganado (precio de pago) por día y por persona en el mes.
+  const lineasMes = await gananciasProduccion(mesIni, mesFin);
+  const montoDia = new Map<string, number>();
+  const montoPersonaDia = new Map<string, number>(); // "dia|persona"
+  for (const l of lineasMes) {
+    montoDia.set(l.dia, (montoDia.get(l.dia) ?? 0) + l.monto);
+    montoPersonaDia.set(`${l.dia}|${l.persona}`, (montoPersonaDia.get(`${l.dia}|${l.persona}`) ?? 0) + l.monto);
+  }
+  const montoMes = lineasMes.reduce((a, l) => a + l.monto, 0);
+  const ganadoDiaSel = diaSel
+    ? [...lineasMes.filter((l) => l.dia === diaSel).reduce((m, l) => m.set(l.persona, (m.get(l.persona) ?? 0) + l.monto), new Map<string, number>())].sort((a, b) => b[1] - a[1])
+    : [];
 
   // Totales por día del mes.
   const porDia = new Map<string, { total: number; trabaj: Set<string> }>();
@@ -87,7 +101,7 @@ export default async function RegistroProduccion({ searchParams }: { searchParam
         <Link href={qMes(mesPrev)} className="rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-bold text-slate-600">‹</Link>
         <div className="text-center">
           <p className="text-sm font-extrabold text-slate-900">{MESES[am - 1]} {ay}</p>
-          <p className="text-[11px] font-semibold text-[#0f766e]">{totalMes} u. en el mes</p>
+          <p className="text-[11px] font-semibold text-[#0f766e]">{totalMes} u. en el mes{montoMes > 0 ? ` · ${CLP(montoMes)}` : ""}</p>
         </div>
         <Link href={qMes(mesNext)} className="rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-bold text-slate-600">›</Link>
       </div>
@@ -110,6 +124,7 @@ export default async function RegistroProduccion({ searchParams }: { searchParam
                 <span className={`text-[11px] font-bold ${esHoy ? "text-[#b45309]" : "text-slate-600"}`}>{n}{esHoy ? "•" : ""}</span>
                 {e && <span className="mt-0.5 text-[11px] font-extrabold text-teal-700">{e.total}</span>}
                 {e && <span className="text-[9px] text-slate-400">{e.trabaj.size}👤</span>}
+                {(montoDia.get(k) ?? 0) > 0 && <span className="text-[9px] font-bold text-emerald-700">{CLP(montoDia.get(k)!)}</span>}
               </Link>
             );
           })}
@@ -121,9 +136,18 @@ export default async function RegistroProduccion({ searchParams }: { searchParam
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-extrabold text-slate-900">👤 {new Date(diaSel + "T12:00:00").toLocaleDateString("es-CL", { weekday: "long", day: "2-digit", month: "long" })}</h2>
-            <span className="text-xs font-bold text-teal-700">{totalDia} u.</span>
+            <span className="text-xs font-bold text-teal-700">{totalDia} u.{(montoDia.get(diaSel) ?? 0) > 0 ? ` · ${CLP(montoDia.get(diaSel)!)}` : ""}</span>
           </div>
           {totalSemana > 0 && <p className="text-[11px] text-slate-400">Semana ({rangoSemana}): <b className="text-slate-600">{totalSemana} u.</b></p>}
+
+          {ganadoDiaSel.some(([, m]) => m > 0) && (
+            <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5">
+              <p className="mb-1 text-[11px] font-extrabold uppercase tracking-wide text-emerald-800">💵 Ganado este día</p>
+              <ul className="flex flex-wrap gap-x-4 gap-y-0.5 text-sm">
+                {ganadoDiaSel.map(([q, m]) => <li key={q}><span className="text-slate-700">{q}</span> <b className="text-emerald-700">{CLP(m)}</b></li>)}
+              </ul>
+            </div>
+          )}
 
           {porTrab.size === 0 ? (
             <p className="mt-2 text-sm text-slate-500">Sin producción registrada este día.</p>
