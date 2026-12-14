@@ -8,6 +8,7 @@ import { borrarCookieSesion, usuarioActual } from "@/lib/auth";
 import { marcarAsistenciaAuto } from "@/lib/asistencia";
 import { rendimientoAprendido, resumenTurnoProduccion } from "@/lib/dominio/fabricacion";
 import { inicioDelDia } from "@/lib/dominio/empresa";
+import { tarifaDeLinea } from "@/lib/dominio/pago-produccion";
 import { ubicacionProduccionId } from "@/lib/dominio/ubicaciones";
 import { normalizaTexto, detectaTipoNota, detectaPrioridadNota, detectaAccionNota, detectaCantidad } from "@/lib/dominio/notas";
 
@@ -190,9 +191,12 @@ export async function registrarHeladosProducidos(formData: FormData) {
   const maquina = String(formData.get("maquina") ?? "").trim() || null;
   const quien = String(formData.get("nombres") ?? "").trim() || (u?.nombre ?? null);
 
+  let unidades = 0, ganado = 0;
   for (const it of items) {
-    const p = await prisma.producto.findUnique({ where: { id: it.productoId }, select: { nombre: true } });
+    const p = await prisma.producto.findUnique({ where: { id: it.productoId }, select: { nombre: true, precioTrato: true } });
     if (!p) continue;
+    unidades += Math.floor(it.cantidad);
+    ganado += Math.floor(it.cantidad) * Number(p.precioTrato ?? 0);
     await prisma.movimientoBodega.create({
       data: {
         zona: "produccion", ubicacionId: bod, tipo: "entrada", clase: "producto",
@@ -204,7 +208,9 @@ export async function registrarHeladosProducidos(formData: FormData) {
   }
   revalidatePath("/produccion");
   revalidatePath("/produccion/pagos");
-  redirect("/produccion?ok=1");
+  revalidatePath("/admin/pago-produccion");
+  const nPers = Math.max(1, String(quien ?? "").split(/[,·]/).map((x) => x.trim()).filter(Boolean).length);
+  redirect(`/produccion?ok=1&u=${unidades}&g=${Math.round(ganado)}&n=${nPers}`);
 }
 
 /** Fija el precio de pago por unidad producida (trato) de un helado. */
@@ -340,7 +346,14 @@ export async function registrarProduccion(formData: FormData) {
 
   await marcarAsistenciaAuto(u?.sub, "Producción registrada"); // asistencia automática
   revalidatePath("/produccion");
-  redirect("/produccion?ok=1");
+  revalidatePath("/produccion/pagos");
+  revalidatePath("/admin/pago-produccion");
+  // Lo que ganó el turno con este registro (se muestra al guardar).
+  const tarifas = (await prisma.tarifaTrato.findMany({ where: { activo: true }, select: { nombre: true, valorUnit: true } }))
+    .map((t) => ({ nombre: t.nombre, valorUnit: Number(t.valorUnit) }));
+  const precio = tarifaDeLinea(linea, tarifas)?.valorUnit ?? 0;
+  const nPers = Math.max(1, nombresLibres.length || trabajadores.length || 1);
+  redirect(`/produccion?ok=1&u=${total}&g=${Math.round(total * precio)}&n=${nPers}`);
 }
 
 /**

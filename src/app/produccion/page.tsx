@@ -4,13 +4,15 @@ import ProduccionForm from "./ProduccionForm";
 import HeladosProducidos from "./HeladosProducidos";
 import { crearNotaProduccion } from "./actions";
 import { inicioDelDia } from "@/lib/dominio/empresa";
+import { gananciasProduccion, resumenPorPersona, semanaDePago, CLP, fmtU } from "@/lib/dominio/pago-produccion";
 
 export const dynamic = "force-dynamic";
 
 const fmtHora = (d: Date) => new Date(d).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
 
-export default async function ProduccionHome({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
-  const { ok } = await searchParams;
+export default async function ProduccionHome({ searchParams }: { searchParams: Promise<{ ok?: string; u?: string; g?: string; n?: string }> }) {
+  const { ok, u: uOk, g: gOk, n: nOk } = await searchParams;
+  const unidadesOk = Number(uOk) || 0, ganadoOk = Number(gOk) || 0, personasOk = Math.max(1, Number(nOk) || 1);
 
   const bodega = await prisma.ubicacion.findFirst({ where: { tipo: "bodega" } });
   if (!bodega) {
@@ -64,6 +66,13 @@ export default async function ProduccionHome({ searchParams }: { searchParams: P
   const diaSemana = new Date().getDay(); // 0 dom … 6 sáb
   const notaHoy = await prisma.nota.findFirst({ where: { area: "produccion", createdAt: { gte: hoy } }, select: { id: true } });
   const faltaNota = diaSemana >= 1 && diaSemana <= 5 && !notaHoy;
+  // Lo ganado HOY y en la SEMANA de pago (sábado a viernes), por persona.
+  const medianoche = new Date(); medianoche.setHours(0, 0, 0, 0);
+  const semana = semanaDePago(new Date());
+  const lineasSemana = await gananciasProduccion(semana.desde, semana.hasta);
+  const ganadoSemana = resumenPorPersona(lineasSemana);
+  const claveHoy = `${medianoche.getFullYear()}-${String(medianoche.getMonth() + 1).padStart(2, "0")}-${String(medianoche.getDate()).padStart(2, "0")}`;
+  const viernesTxt = semana.viernes.toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "short" });
   // Resumen de hoy POR PERSONA (compacto, para no mostrar el listado largo).
   const porPersonaHoy = new Map<string, number>();
   for (const m of registroHoy) {
@@ -110,7 +119,16 @@ export default async function ProduccionHome({ searchParams }: { searchParams: P
         </Link>
       </div>
 
-      {ok && <p className="rounded-xl bg-green-100 px-4 py-3 text-center text-sm font-bold text-green-700">✓ Guardado. ¡Gracias! Toca otro producto para seguir.</p>}
+      {ok && (
+        <div className="rounded-xl bg-green-100 px-4 py-3 text-center text-sm font-bold text-green-700">
+          <p>✓ Guardado. ¡Gracias! Toca otro producto para seguir.</p>
+          {unidadesOk > 0 && ganadoOk > 0 && (
+            <p className="mt-1 text-base font-extrabold text-green-800">
+              💵 {unidadesOk} u. = {CLP(ganadoOk)}{personasOk > 1 ? ` · ${CLP(ganadoOk / personasOk)} cada uno` : ""}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Reporte por producto (elige → ventana del producto → guarda → ← Volver) */}
       <ProduccionForm saboresPorLinea={saboresProd} equipo={equipoTrato} recomendaciones={recomendaciones} pines={pines} />
@@ -128,10 +146,32 @@ export default async function ProduccionHome({ searchParams }: { searchParams: P
       <Link href="/produccion/pagos" className="flex items-center justify-between rounded-2xl bg-emerald-600 px-4 py-4 text-white shadow active:brightness-110">
         <span className="min-w-0">
           <span className="block text-sm font-extrabold">💵 Pago por producción</span>
-          <span className="block text-[11px] font-semibold text-emerald-100">Por día y turno · helados × precio = total</span>
+          <span className="block text-[11px] font-semibold text-emerald-100">Lo de cada uno, día a día · suma para el viernes</span>
         </span>
         <span className="text-xl">›</span>
       </Link>
+
+      {/* Lo ganado: hoy y en la semana (se paga el viernes) */}
+      {ganadoSemana.length > 0 && (
+        <section className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 shadow-sm">
+          <h2 className="text-sm font-extrabold text-emerald-900">💵 Lo ganado</h2>
+          <p className="mb-2 text-[11px] text-emerald-700/80">Hoy y en la semana. Se paga el {viernesTxt}.</p>
+          <ul className="space-y-1.5 text-sm">
+            {ganadoSemana.map((p) => {
+              const hoyP = p.porDia.get(claveHoy);
+              return (
+                <li key={p.persona} className="flex items-center justify-between gap-2 rounded-lg bg-white px-3 py-2">
+                  <span className="min-w-0 truncate font-semibold text-slate-800">👤 {p.persona}</span>
+                  <span className="shrink-0 text-right">
+                    <span className="block text-xs font-bold text-slate-500">Hoy {hoyP ? `${CLP(hoyP.monto)} · ${fmtU(hoyP.unidades)} u.` : "—"}</span>
+                    <span className="block font-extrabold text-emerald-700">Semana {CLP(p.monto)}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {/* Producido hoy (resumen compacto por persona) */}
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
