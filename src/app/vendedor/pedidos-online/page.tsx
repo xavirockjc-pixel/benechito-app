@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { inicioDelDia } from "@/lib/dominio/empresa";
+import { medianocheHoy } from "@/lib/dominio/empresa";
 import { estadoPedidoLabel } from "@/lib/dominio/pedidos";
 import { entregarPedidoReparto, borrarPedidoReparto, resolverPedidoWeb, pagoPedidoReparto, editarPedidoReparto } from "../actions";
 import CapturaPedido from "../pedidos/CapturaPedido";
@@ -34,7 +34,8 @@ type Fila = {
 
 export default async function PedidosOnline({ searchParams }: { searchParams: Promise<{ venta?: string }> }) {
   const { venta } = await searchParams;
-  const hoy = await inicioDelDia();
+  // El vendedor cuenta su propio día (no lo mueve el "nuevo día" de bodega).
+  const hoy = medianocheHoy();
   const hace7 = new Date(); hace7.setDate(hace7.getDate() - 7); hace7.setHours(0, 0, 0, 0);
 
   const [reparto, web, repEntregado, webEntregado, negocios, entregadosHoy] = await Promise.all([

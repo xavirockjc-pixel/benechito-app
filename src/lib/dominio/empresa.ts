@@ -12,7 +12,17 @@ export async function empresaActual() {
 }
 
 /**
- * Inicio del "día / cómputo" actual para los conteos del día. Es `periodoDesde`
+ * Medianoche de hoy. Para las apps que NO dependen del "Empezar nuevo día" de
+ * Bodega/Producción (local y vendedor): cada una cuenta su propio día.
+ */
+export function medianocheHoy(): Date {
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+  return hoy;
+}
+
+/**
+ * Inicio del "día / cómputo" de Bodega y Producción. Es `periodoDesde`
  * si el admin/bodeguero apretó "Empezar nuevo día"; si no, la medianoche de hoy.
  * Lo anterior a esta fecha queda fuera del conteo del día (pero sigue en la base).
  */

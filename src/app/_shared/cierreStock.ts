@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { inicioDelDia } from "@/lib/dominio/empresa";
+import { inicioDelDia, medianocheHoy } from "@/lib/dominio/empresa";
 
 export type FilaCierre = {
   id: string;       // "prod:<id>"
@@ -12,7 +12,7 @@ export type FilaCierre = {
 /**
  * Filas para el cierre guiado de mercadería de una zona (bodega o sala/local).
  * "Debería quedar" = stock teórico actual; entró/salió = movimientos del período
- * (desde el último "empezar nuevo día"). Sirve para contar lo real y ver la diferencia.
+ * (bodega: desde el último "empezar nuevo día"; local: desde medianoche). Sirve para contar lo real y ver la diferencia.
  */
 export async function filasCierreStock(zona: "bodega" | "sala"): Promise<FilaCierre[]> {
   const tipo = zona === "sala" ? "sala" : "bodega";
@@ -20,7 +20,8 @@ export async function filasCierreStock(zona: "bodega" | "sala"): Promise<FilaCie
     (await prisma.ubicacion.findFirst({ where: { tipo } })) ??
     (await prisma.ubicacion.findFirst({ where: { tipo: "bodega" } }));
   if (!ubic) return [];
-  const desde = await inicioDelDia();
+  // El local cuenta su propio día; el "Empezar nuevo día" de bodega no lo mueve.
+  const desde = zona === "sala" ? medianocheHoy() : await inicioDelDia();
 
   const [productos, stock, entradas, salidas] = await Promise.all([
     prisma.producto.findMany({

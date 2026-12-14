@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { usuarioActual } from "@/lib/auth";
-import { inicioDelDia } from "@/lib/dominio/empresa";
+import { medianocheHoy } from "@/lib/dominio/empresa";
 import TrabajoVarioForm from "./TrabajoVarioForm";
 import { borrarTrabajoVario } from "../actions";
 
@@ -12,7 +12,8 @@ const fmtCLP = (n: number) => "$" + n.toLocaleString("es-CL");
 
 export default async function TrabajosVendedor() {
   const u = await usuarioActual();
-  const hoy = await inicioDelDia();
+  // El vendedor cuenta su propio día (no lo mueve el "nuevo día" de bodega).
+  const hoy = medianocheHoy();
 
   const trabajos = await prisma.trabajoVario.findMany({
     where: { fecha: { gte: hoy }, ...(u?.sub ? { usuarioId: u.sub } : {}) },
