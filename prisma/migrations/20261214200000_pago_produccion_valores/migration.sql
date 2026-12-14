@@ -34,6 +34,12 @@ INSERT INTO "TarifaTrato" ("id", "nombre", "valorUnit", "activo")
   SELECT 'tarifa_postre', 'Postre', 80, true
   WHERE NOT EXISTS (SELECT 1 FROM "TarifaTrato" WHERE pg_temp.norm_nombre("nombre") IN ('postre', 'postres', 'postre500', 'postres500', 'postre500ml', 'postres500ml'));
 
+UPDATE "TarifaTrato" SET "valorUnit" = 55, "activo" = true
+  WHERE pg_temp.norm_nombre("nombre") IN ('paletapremium', 'paletaspremium');
+INSERT INTO "TarifaTrato" ("id", "nombre", "valorUnit", "activo")
+  SELECT 'tarifa_paleta_premium', 'Paleta premium', 55, true
+  WHERE NOT EXISTS (SELECT 1 FROM "TarifaTrato" WHERE pg_temp.norm_nombre("nombre") IN ('paletapremium', 'paletaspremium'));
+
 UPDATE "TarifaTrato" SET "valorUnit" = 800, "activo" = true
   WHERE pg_temp.norm_nombre("nombre") LIKE ANY (ARRAY['balde5%', 'bacha5%', 'baldede5%', 'bachade5%']);
 
@@ -43,7 +49,7 @@ UPDATE "Producto" SET "precioTrato" = 22
   WHERE pg_temp.norm_nombre("nombre") LIKE ANY (ARRAY['tuyyo%', 'tuyoyo%']) AND pg_temp.norm_nombre("nombre") LIKE '%agua%';
 UPDATE "Producto" SET "precioTrato" = 25
   WHERE pg_temp.norm_nombre("nombre") LIKE ANY (ARRAY['tuyyo%', 'tuyoyo%']) AND pg_temp.norm_nombre("nombre") NOT LIKE '%agua%';
--- Paletas de leche y de agua: $22 (la premium no se toca).
+-- Paletas de leche y de agua: $22.
 UPDATE "Producto" SET "precioTrato" = 22
   WHERE pg_temp.norm_nombre("nombre") LIKE ANY (ARRAY['paleta%leche%', 'paleta%agua%', 'paletas%leche%', 'paletas%agua%']);
 -- Postres de 300 ml y de 500 ml: $80.
@@ -54,3 +60,6 @@ UPDATE "Producto" SET "precioTrato" = 80
 -- Bacha / balde de 5 litros: $800.
 UPDATE "Producto" SET "precioTrato" = 800
   WHERE pg_temp.norm_nombre("nombre") LIKE ANY (ARRAY['balde%5%', 'bacha%5%']);
+-- Paleta premium: $55 (va al final para que gane si el nombre dice también leche o agua).
+UPDATE "Producto" SET "precioTrato" = 55
+  WHERE pg_temp.norm_nombre("nombre") LIKE ANY (ARRAY['paleta%premium%', 'paletas%premium%']);
