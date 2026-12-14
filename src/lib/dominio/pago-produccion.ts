@@ -62,6 +62,7 @@ export function nombresDe(detalle: string | null | undefined): string[] {
 export type RegistroPago = {
   id: string; fecha: Date; nombre: string; cantidad: number; detalle: string | null;
   clase: string; refId: string; nombreUsuario?: string | null;
+  turno?: string | null; maquina?: string | null;
 };
 
 /** Registros que NO son fabricación de un turno (cuadres y devoluciones): no se pagan. */
@@ -98,15 +99,76 @@ async function preciosDe(regs: RegistroPago[]) {
   };
 }
 
-/** Lo que ganó cada persona por cada registro de producción del rango. */
-export async function gananciasProduccion(desde: Date, hasta: Date): Promise<LineaGanancia[]> {
+/** Registros de fabricación de los turnos en el rango (sin cuadres ni devoluciones). */
+async function registrosDeTurno(desde: Date, hasta: Date): Promise<RegistroPago[]> {
   const regs: RegistroPago[] = await prisma.movimientoBodega.findMany({
     where: { zona: "produccion", tipo: "entrada", fecha: { gte: desde, lt: hasta } },
     orderBy: { fecha: "asc" },
-    select: { id: true, fecha: true, nombre: true, cantidad: true, detalle: true, clase: true, refId: true, nombreUsuario: true },
+    select: { id: true, fecha: true, nombre: true, cantidad: true, detalle: true, clase: true, refId: true, nombreUsuario: true, turno: true, maquina: true },
   });
-  const deTurno = regs.filter((r) => !esAjusteInterno(r));
+  return regs.filter((r) => !esAjusteInterno(r));
+}
+
+/** Lo que ganó cada persona por cada registro de producción del rango. */
+export async function gananciasProduccion(desde: Date, hasta: Date): Promise<LineaGanancia[]> {
+  const deTurno = await registrosDeTurno(desde, hasta);
   return repartirGanancias(deTurno, await preciosDe(deTurno));
+}
+
+export const NOMBRE_TURNO: Record<string, string> = { "1": "1er turno", "2": "2do turno", "3": "3er turno" };
+export const NOMBRE_LUGAR: Record<string, string> = { yobilo: "🏭 Yobilo", villamora: "🏪 Villamora" };
+
+export type FilaTurno = { producto: string; unidades: number; precio: number; monto: number };
+export type PagoTurno = {
+  clave: string; dia: string; turno: string | null; maquina: string | null;
+  filas: FilaTurno[];          // lo fabricado, sumado por producto
+  unidades: number;            // total fabricado en el turno
+  monto: number;               // pago total del turno
+  porPersona: { persona: string; unidades: number; monto: number }[];
+  sinPrecio: boolean;          // algún producto del turno no tiene precio de pago
+};
+
+/**
+ * Lo fabricado y el pago de cada TURNO (día + turno + lugar), con el detalle por
+ * producto y la parte de cada persona. Mismos precios y reglas que el pago semanal.
+ */
+export async function pagoPorTurno(desde: Date, hasta: Date): Promise<PagoTurno[]> {
+  const regs = await registrosDeTurno(desde, hasta);
+  const precio = await preciosDe(regs);
+  type Acc = PagoTurno & { filasM: Map<string, FilaTurno>; personasM: Map<string, { persona: string; unidades: number; monto: number }> };
+  const grupos = new Map<string, Acc>();
+  for (const r of regs) {
+    const dia = ymd(new Date(r.fecha));
+    const clave = `${dia}|${r.turno ?? "-"}|${r.maquina ?? "-"}`;
+    let g = grupos.get(clave);
+    if (!g) {
+      g = { clave, dia, turno: r.turno ?? null, maquina: r.maquina ?? null, filas: [], unidades: 0, monto: 0, porPersona: [], sinPrecio: false, filasM: new Map(), personasM: new Map() };
+      grupos.set(clave, g);
+    }
+    const p = precio(r);
+    const monto = Math.round(r.cantidad * p);
+    const f = g.filasM.get(r.nombre) ?? { producto: r.nombre, unidades: 0, precio: p, monto: 0 };
+    f.unidades += r.cantidad; f.monto += monto;
+    g.filasM.set(r.nombre, f);
+    g.unidades += r.cantidad; g.monto += monto;
+    if (p <= 0) g.sinPrecio = true;
+    const personas = nombresDe(r.detalle?.trim() ? r.detalle : r.nombreUsuario);
+    for (const persona of personas) {
+      const e = g.personasM.get(persona) ?? { persona, unidades: 0, monto: 0 };
+      e.unidades += r.cantidad / personas.length;
+      e.monto += monto / personas.length;
+      g.personasM.set(persona, e);
+    }
+  }
+  const orden = (g: PagoTurno) => `${g.dia}|${g.turno ?? "9"}|${g.maquina ?? "~"}`;
+  return [...grupos.values()]
+    .map((g): PagoTurno => ({
+      clave: g.clave, dia: g.dia, turno: g.turno, maquina: g.maquina,
+      unidades: g.unidades, monto: g.monto, sinPrecio: g.sinPrecio,
+      filas: [...g.filasM.values()].sort((a, b) => b.unidades - a.unidades),
+      porPersona: [...g.personasM.values()].sort((a, b) => b.monto - a.monto),
+    }))
+    .sort((a, b) => orden(a).localeCompare(orden(b)));
 }
 
 /** Reparte cada registro entre las personas que lo hicieron (en partes iguales). */

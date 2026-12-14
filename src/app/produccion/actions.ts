@@ -220,6 +220,7 @@ export async function setPrecioTrato(formData: FormData) {
   if (!productoId) return;
   await prisma.producto.update({ where: { id: productoId }, data: { precioTrato: precio } });
   revalidatePath("/produccion/pagos");
+  revalidatePath("/produccion");
 }
 
 export async function registrarProduccion(formData: FormData) {
