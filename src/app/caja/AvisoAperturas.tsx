@@ -1,19 +1,21 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { sesionAbierta } from "./actions";
+import { turnoCajaVecinaHoy } from "@/lib/dominio/caja-vecina-hoy";
 
 // Recuerda abrir la Caja Local y la Caja Vecina al empezar el día.
 export default async function AvisoAperturas() {
   const hoy0 = new Date(); hoy0.setHours(0, 0, 0, 0);
-  const [sesionLocal, aperturaCV, usaCV] = await Promise.all([
+  const [sesionLocal, turnoCV, usaCV] = await Promise.all([
     sesionAbierta(),
-    prisma.movimientoCajaVecina.findFirst({ where: { tipo: "apertura", fecha: { gte: hoy0 } } }),
+    turnoCajaVecinaHoy(),
     // ¿Usan Caja Vecina? Solo recordamos abrirla si hay historial (si nunca la usan, no molesta).
     prisma.movimientoCajaVecina.findFirst({ where: { fecha: { lt: hoy0 } }, select: { id: true } }),
   ]);
 
   const faltaLocal = !sesionLocal;
-  const faltaCV = !aperturaCV && !!usaCV;
+  // Falta abrirla si no hay un turno abierto (aunque sea de otro día) ni se abrió hoy.
+  const faltaCV = !turnoCV.abiertaAhora && !turnoCV.aperturaHoy && !!usaCV;
   if (!faltaLocal && !faltaCV) return null;
 
   return (

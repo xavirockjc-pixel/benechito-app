@@ -4,6 +4,8 @@ import { MEDIOS_PAGO, medioPagoLabel } from "@/lib/dominio/ventas";
 import { sesionAbierta } from "../actions";
 import { abrirCajaPOS, venderCajaPOS, cerrarCajaPOS } from "./actions";
 import { POS_CSS } from "./estilos";
+import { quedoUltimoCierre, ultimaSesionCerrada } from "@/lib/dominio/caja-local";
+import { resumenCajaLocal, mensajeCierreLocal } from "@/lib/dominio/caja-local-resumen";
 
 // Siempre datos frescos: al recargar tras vender/abrir/cerrar se ven stock y totales al día.
 export const dynamic = "force-dynamic";
@@ -41,6 +43,12 @@ export default async function CajaPOSPage() {
 
   // ----- Sin caja abierta: pantalla de APERTURA -----
   if (!sesion) {
+    // Parte de lo que quedó en el cajón al último cierre, y muestra ese cierre para enviarlo.
+    const [quedo, ultima] = await Promise.all([quedoUltimoCierre(), ultimaSesionCerrada()]);
+    const fechaUlt = ultima?.sesion.fechaCierre ? new Date(ultima.sesion.fechaCierre) : null;
+    const diaTxt = (d: Date) => d.toLocaleDateString("es-CL", { weekday: "long", day: "2-digit", month: "long" });
+    const rUlt = ultima ? resumenCajaLocal(ultima.sesion, ultima.ventas, ultima.movimientos) : null;
+    const waUlt = rUlt && fechaUlt ? "https://wa.me/?text=" + encodeURIComponent(mensajeCierreLocal(rUlt, diaTxt(fechaUlt))) : null;
     return (
       <div className="posx-root">
         <StyleTag />
@@ -48,12 +56,20 @@ export default async function CajaPOSPage() {
           <div className="posx-abrir-card">
             <div className="posx-logo">B</div>
             <h1>Abrir caja</h1>
-            <p>¿Con cuánto efectivo de cambio partes hoy?</p>
+            {rUlt && fechaUlt && (
+              <div className="posx-card" style={{ textAlign: "left" }}>
+                <p className="posx-hint"><b>Último cierre ({diaTxt(fechaUlt)})</b></p>
+                <p className="posx-hint">Ventas {fmtCLP(rUlt.totalVentas)} · Débito {fmtCLP(rUlt.debito)}</p>
+                {rUlt.contado != null && <p className="posx-hint">Contado {fmtCLP(rUlt.contado + rUlt.apartado)} · Se sacó {fmtCLP(rUlt.sacado ?? 0)} · Quedó {fmtCLP(rUlt.queda ?? 0)}</p>}
+                {waUlt && <a href={waUlt} target="_blank" rel="noreferrer" className="posx-btn-primary" style={{ display: "block", textAlign: "center", textDecoration: "none" }}>📲 Enviar resumen por WhatsApp</a>}
+              </div>
+            )}
+            <p>{quedo ? <>Al último cierre quedaron <b>{fmtCLP(quedo.monto)}</b> en la caja. Ya está escrito abajo: confírmalo o corrígelo si no coincide.</> : "¿Con cuánto efectivo de cambio partes hoy?"}</p>
             <form action={abrirCajaPOS}>
-              <label className="posx-lbl" htmlFor="fondo">Efectivo de cambio</label>
+              <label className="posx-lbl" htmlFor="fondo">Efectivo en la caja</label>
               <div className="posx-money">
                 <span>$</span>
-                <input id="fondo" name="fondo" type="number" inputMode="numeric" min="0" step="1" defaultValue="0" />
+                <input id="fondo" name="fondo" type="number" inputMode="numeric" min="0" step="1" defaultValue={String(quedo ? Math.round(quedo.monto) : 0)} />
               </div>
               <button type="submit" className="posx-btn-primary">Abrir caja</button>
             </form>
@@ -68,14 +84,17 @@ export default async function CajaPOSPage() {
     (await prisma.ubicacion.findFirst({ where: { tipo: "sala" } })) ??
     (await prisma.ubicacion.findFirst());
 
-  const [listas, prods, precios, stockSala, ventas] = await Promise.all([
+  const [listas, prods, precios, stockSala, ventas, movsCaja] = await Promise.all([
     prisma.listaPrecio.findMany({ where: { activo: true }, orderBy: { nombre: "asc" } }),
     // Catálogo del LOCAL: sin productos de la sección ruta (del vendedor).
     prisma.producto.findMany({ where: { activo: true, seccion: { not: "ruta" } }, orderBy: { nombre: "asc" } }),
     prisma.precioProducto.findMany({ where: { cantidadMinima: 1 } }),
     salaUbic ? prisma.stock.findMany({ where: { ubicacionId: salaUbic.id } }) : Promise.resolve([]),
     prisma.venta.findMany({ where: { sesionCajaId: sesion.id }, include: { pagos: true } }),
+    prisma.movimientoCaja.findMany({ where: { sesionCajaId: sesion.id } }),
   ]);
+  // Lo que debería haber en el cajón y lo vendido con débito (para el cierre).
+  const rCaja = resumenCajaLocal(sesion, ventas, movsCaja);
 
   const preciosDe: Record<string, Record<string, number>> = {};
   for (const p of precios) {
@@ -241,10 +260,16 @@ export default async function CajaPOSPage() {
           </div>
           <form action={cerrarCajaPOS}>
             <input type="hidden" name="sesionId" value={sesion.id} />
+            <p className="posx-hint">Debería haber <b>{fmtCLP(rCaja.esperado)}</b> en efectivo. Débito del día: <b>{fmtCLP(rCaja.debito)}</b> (revisa que coincida con la máquina).</p>
             <label className="posx-lbl" htmlFor="efectivoContado">Efectivo contado en el cajón</label>
             <div className="posx-money">
               <span>$</span>
-              <input id="efectivoContado" name="efectivoContado" type="number" inputMode="numeric" min="0" step="1" defaultValue="0" />
+              <input id="efectivoContado" name="efectivoContado" type="number" inputMode="numeric" min="0" step="1" placeholder="0" required />
+            </div>
+            <label className="posx-lbl" htmlFor="efectivoQueda">¿Cuánto dejas en la caja para mañana? (si lo dejas vacío, queda todo)</label>
+            <div className="posx-money">
+              <span>$</span>
+              <input id="efectivoQueda" name="efectivoQueda" type="number" inputMode="numeric" min="0" step="1" placeholder="todo lo contado" />
             </div>
             <label className="posx-lbl" htmlFor="efectivoApartado">Dinero apartado (guardado aparte, opcional)</label>
             <div className="posx-money">

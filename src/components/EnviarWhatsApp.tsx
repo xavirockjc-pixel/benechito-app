@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 /**
  * Muestra un resumen editable y permite enviarlo por WhatsApp (elige el contacto)
@@ -8,6 +8,8 @@ import { useState } from "react";
  */
 export default function EnviarWhatsApp({ texto, telefono }: { texto: string; telefono?: string }) {
   const [valor, setValor] = useState(texto);
+  // Si el resumen cambia (por ejemplo, al escribir lo contado), se actualiza el mensaje.
+  useEffect(() => { setValor(texto); }, [texto]);
   const [ok, setOk] = useState(false);
   const base = telefono ? `https://wa.me/${telefono.replace(/[^\d]/g, "")}` : "https://wa.me/";
   const href = `${base}?text=${encodeURIComponent(valor)}`;

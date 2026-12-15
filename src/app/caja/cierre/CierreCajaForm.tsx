@@ -6,13 +6,17 @@ import { cerrarCaja } from "../actions";
 import ContadorEfectivo from "../ContadorEfectivo";
 import BotonEnviar from "@/app/_shared/BotonEnviar";
 
-export default function CierreCajaForm({ esperado, sesionId }: { esperado: number; sesionId: string }) {
+export default function CierreCajaForm({ esperado, sesionId, debito }: { esperado: number; sesionId: string; debito: number }) {
   const [contado, setContado] = useState(0);
   const [apartado, setApartado] = useState("");
+  const [queda, setQueda] = useState("");
   const apartadoN = Number(apartado.replace(/[^\d]/g, "")) || 0;
   const hay = contado > 0 || apartadoN > 0;
   // El dinero apartado también es plata del día: cuadra sumándolo al contado en caja.
   const dif = contado + apartadoN - esperado;
+  // Lo que se deja en el cajón para mañana (si no se escribe, queda todo lo contado).
+  const quedaN = queda.trim() === "" ? contado : Math.min(Number(queda.replace(/[^\d]/g, "")) || 0, contado);
+  const sacado = contado - quedaN + apartadoN;
 
   return (
     <form action={cerrarCaja} className="space-y-3">
@@ -21,7 +25,7 @@ export default function CierreCajaForm({ esperado, sesionId }: { esperado: numbe
         <span className="font-semibold text-slate-600">Efectivo esperado en caja</span>
         <span className="font-extrabold text-slate-900">{fmtCLP(esperado)}</span>
       </div>
-      <p className="text-sm font-bold text-slate-700">Cuenta el efectivo real (billetes y monedas):</p>
+      <p className="text-sm font-bold text-slate-700">1. Cuenta el efectivo real (billetes y monedas):</p>
       <ContadorEfectivo name="efectivoContado" onChange={setContado} />
 
       {/* Dinero apartado: lo que guardaste aparte (no está en el cajón) */}
@@ -29,7 +33,7 @@ export default function CierreCajaForm({ esperado, sesionId }: { esperado: numbe
         💰 Dinero apartado (guardado aparte)
         <input name="efectivoApartado" value={apartado} onChange={(e) => setApartado(e.target.value)} inputMode="numeric" placeholder="0"
           className="mt-1 w-full rounded-lg border border-amber-300 bg-white px-3 py-2 font-normal text-slate-800 outline-none focus:border-amber-500" />
-        <span className="mt-1 block text-[11px] font-normal text-amber-700">Plata que sacaste y guardaste aparte (para depósito, reserva, etc.). No está en la caja, pero es del día.</span>
+        <span className="mt-1 block text-[11px] font-normal text-amber-700">Plata que sacaste y guardaste aparte durante el día (para depósito, reserva, etc.). No está en la caja, pero es del día.</span>
       </label>
 
       {(contado > 0 || apartadoN > 0) && (
@@ -43,6 +47,33 @@ export default function CierreCajaForm({ esperado, sesionId }: { esperado: numbe
           {dif === 0 ? "Cuadra exacto ✓" : dif > 0 ? `Sobran ${fmtCLP(dif)}` : `Faltan ${fmtCLP(-dif)}`}
         </div>
       )}
+
+      {/* Débito: no está en el cajón, se compara con el total de la máquina de tarjetas */}
+      <div className="flex items-center justify-between rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm">
+        <span className="font-semibold text-violet-800">💳 Débito del día <span className="font-normal text-violet-600">(revisa que coincida con la máquina)</span></span>
+        <span className="font-extrabold text-violet-900">{fmtCLP(debito)}</span>
+      </div>
+
+      {/* Lo que se deja en la caja para mañana; el resto se saca */}
+      <label className="block rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800">
+        2. 🔐 ¿Cuánto efectivo dejas en la caja para mañana?
+        <input name="efectivoQueda" value={queda} onChange={(e) => setQueda(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" placeholder={String(contado)}
+          className="mt-1 w-full rounded-lg border border-emerald-300 bg-white px-3 py-2 text-base text-slate-800 outline-none focus:border-emerald-500" />
+        <span className="mt-1 block text-[11px] font-normal text-emerald-700">Mañana la caja se abre con este monto. Si lo dejas vacío, queda todo lo contado ({fmtCLP(contado)}).</span>
+      </label>
+      {hay && (
+        <div className="grid grid-cols-2 gap-2 text-center">
+          <div className="rounded-xl bg-white p-2 shadow-sm ring-1 ring-slate-200">
+            <p className="text-base font-extrabold text-slate-900 tabular-nums">{fmtCLP(sacado)}</p>
+            <p className="text-[10px] font-bold uppercase text-slate-400">Se saca</p>
+          </div>
+          <div className="rounded-xl bg-white p-2 shadow-sm ring-1 ring-slate-200">
+            <p className="text-base font-extrabold text-emerald-700 tabular-nums">{fmtCLP(quedaN)}</p>
+            <p className="text-[10px] font-bold uppercase text-slate-400">Queda en caja</p>
+          </div>
+        </div>
+      )}
+
       <label className="block text-sm font-bold text-slate-700">Notas (opcional)
         <input name="notas" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800 outline-none focus:border-[#0f7a44]" />
       </label>
