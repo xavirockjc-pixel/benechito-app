@@ -9,6 +9,16 @@ import { turnoCajaVecinaHoy } from "@/lib/dominio/caja-vecina-hoy";
 
 const val = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const numero = (s: string) => Number(s.replace(/[^\d]/g, ""));
+const CLP = (n: number) => "$" + Math.round(n).toLocaleString("es-CL");
+
+function refrescar() {
+  revalidatePath("/caja/vecina");
+  revalidatePath("/caja/pos/vecina");
+  revalidatePath("/caja");
+  revalidatePath("/caja/cierre");
+  revalidatePath("/admin/caja-vecina");
+  revalidatePath("/admin/cuadratura");
+}
 
 /** Registra un movimiento de Caja Vecina (separado de las ventas). */
 export async function registrarMovCajaVecina(formData: FormData) {
@@ -18,7 +28,7 @@ export async function registrarMovCajaVecina(formData: FormData) {
   if (tipo === "apertura" || tipo === "cierre") return;
   // Solo se registra con la Caja Vecina abierta y sin cerrar (así el cierre no se descuadra).
   const turno = await turnoCajaVecinaHoy();
-  if (!turno.apertura || turno.cerrada) return;
+  if (!turno.abiertaAhora) return;
   const monto = numero(val(formData, "monto"));
   if (!Number.isFinite(monto) || monto <= 0) return;
   const foto = val(formData, "foto");
@@ -31,69 +41,99 @@ export async function registrarMovCajaVecina(formData: FormData) {
       usuarioId: u?.sub ?? null, nombreUsuario: u?.nombre ?? null,
     },
   });
-  revalidatePath("/caja/vecina");
-  revalidatePath("/admin/caja-vecina");
+  refrescar();
 }
 
-/** Abre la Caja Vecina del día: efectivo disponible + saldo/cupo de la máquina. */
+/**
+ * Abre la Caja Vecina: efectivo disponible + cupo de la máquina. La pantalla trae
+ * escrito lo que quedó al último cierre, para confirmarlo; si se abre con otros
+ * montos, queda anotada la diferencia.
+ */
 export async function abrirCajaVecina(formData: FormData) {
-  const efectivo = numero(val(formData, "efectivo"));
-  const saldoMaquina = numero(val(formData, "saldoMaquina"));
-  if ((!Number.isFinite(efectivo) || efectivo < 0) && (!Number.isFinite(saldoMaquina) || saldoMaquina < 0)) return;
-  // No abrir dos veces el mismo turno: si ya hay uno abierto (sin cerrar), no hace nada.
+  const efectivoTxt = val(formData, "efectivo");
+  const cupoTxt = val(formData, "saldoMaquina");
+  if (!efectivoTxt && !cupoTxt) return;
+  const efectivo = numero(efectivoTxt) || 0;
+  const saldoMaquina = numero(cupoTxt) || 0;
+  // No abrir dos veces: si hay un turno abierto (aunque sea de otro día), primero se cierra.
   const turno = await turnoCajaVecinaHoy();
-  if (turno.apertura && !turno.cerrada) return;
+  if (turno.abiertaAhora) return;
+  const notas: string[] = [];
   const desglose = val(formData, "efectivo_desglose");
+  if (desglose) notas.push(`Billetes/monedas: ${desglose}`);
+  const q = turno.quedo;
+  if (q && q.efectivo != null && q.efectivo !== efectivo) notas.push(`Al cierre anterior quedó efectivo ${CLP(q.efectivo)}; se abrió con ${CLP(efectivo)}`);
+  if (q && q.cupo != null && q.cupo !== saldoMaquina) notas.push(`Al cierre anterior quedó cupo ${CLP(q.cupo)}; se abrió con ${CLP(saldoMaquina)}`);
   const fotoRaw = val(formData, "foto");
-  const foto = fotoRaw.startsWith("data:image") ? fotoRaw : null;
   const u = await usuarioActual();
   await prisma.movimientoCajaVecina.create({
     data: {
       tipo: "apertura",
-      monto: efectivo || 0,
-      saldoMaquina: Number.isFinite(saldoMaquina) ? saldoMaquina : null,
-      detalle: desglose ? `Billetes/monedas: ${desglose}` : null,
-      foto,
+      monto: efectivo,
+      saldoMaquina,
+      detalle: notas.length ? notas.join(" · ") : null,
+      foto: fotoRaw.startsWith("data:image") ? fotoRaw : null,
       usuarioId: u?.sub ?? null, nombreUsuario: u?.nombre ?? null,
     },
   });
-  revalidatePath("/caja/vecina");
-  revalidatePath("/admin/caja-vecina");
+  refrescar();
 }
 
-/** Cierra la Caja Vecina del día: cuadra efectivo (contado vs esperado) y máquina (final vs apertura). */
-export async function cerrarCajaVecina(formData: FormData) {
-  const efectivoContado = numero(val(formData, "efectivoContado"));
-  const saldoMaquinaFinal = numero(val(formData, "saldoMaquinaFinal"));
+/**
+ * Guarda el cierre del turno abierto: efectivo contado y cupo leído en la máquina.
+ * Devuelve false si no había turno abierto (ya se cerró): así un segundo toque no
+ * crea otro cierre.
+ */
+async function guardarCierre(formData: FormData): Promise<boolean> {
+  const efectivoContado = numero(val(formData, "efectivoContado")) || 0;
+  const saldoMaquinaFinal = numero(val(formData, "saldoMaquinaFinal")) || 0;
   const notas = val(formData, "notas");
-  const u = await usuarioActual();
-  // Solo se cierra un turno abierto, y una sola vez.
   const turno = await turnoCajaVecinaHoy();
-  if (!turno.apertura || turno.cerrada) redirect("/caja/vecina");
-
+  if (!turno.abiertaAhora) return false;
+  const u = await usuarioActual();
+  const r = turno.resumen;
   const detalle =
     `Efectivo contado: ${efectivoContado} · Saldo máquina final: ${saldoMaquinaFinal}` +
+    ` · Esperado: efectivo ${r.efectivoEsperado}, cupo ${r.cupoEsperado}` +
     (notas ? ` · ${notas}` : "");
-
   await prisma.movimientoCajaVecina.create({
     data: {
       tipo: "cierre",
       monto: 0, // el cierre no mueve el efectivo, solo deja registro
-      saldoMaquina: Number.isFinite(saldoMaquinaFinal) ? saldoMaquinaFinal : null,
+      saldoMaquina: saldoMaquinaFinal,
       detalle,
       usuarioId: u?.sub ?? null, nombreUsuario: u?.nombre ?? null,
     },
   });
-  revalidatePath("/caja/vecina");
-  revalidatePath("/admin/caja-vecina");
-  redirect("/caja/vecina");
+  refrescar();
+  return true;
 }
 
-/** Borra un movimiento de Caja Vecina. */
+/** Cierra la Caja Vecina y vuelve a la pantalla, que muestra el resumen para enviar. */
+export async function cerrarCajaVecina(formData: FormData) {
+  await guardarCierre(formData);
+  redirect("/caja/vecina?cerrada=1");
+}
+
+/** Igual que `cerrarCajaVecina`, pero vuelve a la Caja Vecina del POS (TUU). */
+export async function cerrarCajaVecinaPOS(formData: FormData) {
+  await guardarCierre(formData);
+  redirect("/caja/pos/vecina");
+}
+
+/**
+ * Borra un movimiento de Caja Vecina. Solo del turno abierto, y nunca el cierre:
+ * si se borraba el cierre, la caja volvía a quedar abierta y pedía cerrar otra vez.
+ * La apertura solo se puede anular si todavía no hay movimientos.
+ */
 export async function eliminarMovCajaVecina(formData: FormData) {
   const id = val(formData, "id");
   if (!id) return;
+  const turno = await turnoCajaVecinaHoy();
+  if (!turno.abiertaAhora) return;
+  const mov = turno.movs.find((m) => m.id === id);
+  if (!mov || mov.tipo === "cierre") return;
+  if (mov.tipo === "apertura" && turno.movs.length > 1) return;
   await prisma.movimientoCajaVecina.delete({ where: { id } });
-  revalidatePath("/caja/vecina");
-  revalidatePath("/admin/caja-vecina");
+  refrescar();
 }

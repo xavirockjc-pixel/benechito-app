@@ -11,8 +11,9 @@ export const cvLabel: Record<string, string> = {
   pago: "Cobro de cuenta (agua/luz) — entra",
   comision: "Comisión ganada",
   giro: "Giro (sale efectivo)",
-  retiro: "Retiro a banco (sale efectivo)",
-  ajuste: "Ajuste",
+  retiro: "Sacar efectivo (banco u otro)",
+  // "Ajuste" suma efectivo a la caja (se mantiene la clave por los registros antiguos).
+  ajuste: "Agregar efectivo a la caja",
   cierre: "Cierre del día",
 };
 export const cvIcono: Record<string, string> = {
@@ -58,4 +59,75 @@ export function detectaMontoCV(t: string): number | null {
 
 export function normalizaCV(s: string) {
   return s.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
+}
+
+const CLP = (n: number) => "$" + Math.round(n).toLocaleString("es-CL");
+const n = (v: unknown) => Number(v ?? 0);
+
+type MovCVDatos = { tipo: string; monto: unknown; saldoMaquina?: unknown; detalle?: string | null; fecha: Date | string };
+
+/** Efectivo contado que quedó guardado en un cierre (va en el detalle: "Efectivo contado: N"). */
+export function efectivoDeCierre(cierre: { detalle?: string | null }): number | null {
+  const m = cierre.detalle?.match(/Efectivo contado:\s*(\d+)/);
+  return m ? Number(m[1]) : null;
+}
+
+/** Lo que quedó al cerrar: efectivo contado y cupo leído en la máquina. */
+export function quedoDeCierre(cierre: MovCVDatos | null) {
+  if (!cierre) return null;
+  return {
+    efectivo: efectivoDeCierre(cierre),
+    cupo: cierre.saldoMaquina == null ? null : n(cierre.saldoMaquina),
+    fecha: new Date(cierre.fecha),
+  };
+}
+
+/**
+ * Totales de un turno de Caja Vecina (desde la apertura hasta ahora o hasta el cierre):
+ * giros, depósitos, cobros de cuenta, comisión, efectivo agregado y sacado, efectivo
+ * esperado y cupo esperado en la máquina; y si está cerrado, lo contado y lo leído.
+ */
+export function resumenTurnoCV(movs: MovCVDatos[], apertura: MovCVDatos | null, cierre: MovCVDatos | null) {
+  const suma = (t: string) => movs.filter((m) => m.tipo === t).reduce((s, m) => s + n(m.monto), 0);
+  const efectivoInicial = apertura ? n(apertura.monto) : 0;
+  const cupoInicial = apertura ? n(apertura.saldoMaquina) : 0;
+  const efectivoEsperado = movs.reduce((s, m) => s + signoCV(m.tipo) * n(m.monto), 0);
+  const cupoEsperado = cupoInicial + movs.reduce((s, m) => s + signoCupo(m.tipo) * n(m.monto), 0);
+  const quedo = quedoDeCierre(cierre);
+  return {
+    efectivoInicial, cupoInicial,
+    giros: suma("giro"), depositos: suma("deposito"), pagos: suma("pago"), comision: suma("comision"),
+    agregado: suma("ajuste"), sacado: suma("retiro"),
+    efectivoEsperado, cupoEsperado,
+    efectivoContado: quedo?.efectivo ?? null,
+    cupoFinal: quedo?.cupo ?? null,
+    nMovs: movs.filter((m) => m.tipo !== "apertura" && m.tipo !== "cierre").length,
+  };
+}
+
+/** Texto de diferencia: "✓ Cuadra", "Sobran $X" o "Faltan $X". */
+export function difTexto(real: number, esperado: number) {
+  const d = real - esperado;
+  return d === 0 ? "✓ Cuadra" : d > 0 ? `⚠️ Sobran ${CLP(d)}` : `⚠️ Faltan ${CLP(-d)}`;
+}
+
+/** Mensaje de cierre de Caja Vecina (para WhatsApp), armado con lo que se guardó al cerrar. */
+export function mensajeCierreCV(r: ReturnType<typeof resumenTurnoCV>, fechaTxt: string) {
+  const lineas: (string | null)[] = [
+    `🏧 *Cierre Caja Vecina* — ${fechaTxt}`,
+    "",
+    `📤 Total giros: ${CLP(r.giros)}`,
+    `📥 Total depósitos: ${CLP(r.depositos)}`,
+    `💵 Total pagos de cuentas: ${CLP(r.pagos)}`,
+    r.comision ? `🎁 Comisión: ${CLP(r.comision)}` : null,
+    r.agregado ? `➕ Efectivo agregado: ${CLP(r.agregado)}` : null,
+    r.sacado ? `➖ Efectivo sacado: ${CLP(r.sacado)}` : null,
+    "",
+    `Partió con: efectivo ${CLP(r.efectivoInicial)} · cupo máquina ${CLP(r.cupoInicial)}`,
+    `💵 Efectivo esperado: ${CLP(r.efectivoEsperado)}`,
+    r.efectivoContado != null ? `💵 Cerró con efectivo: ${CLP(r.efectivoContado)} (${difTexto(r.efectivoContado, r.efectivoEsperado)})` : null,
+    `🏧 Cupo esperado en máquina: ${CLP(r.cupoEsperado)}`,
+    r.cupoFinal != null ? `🏧 Cerró con cupo en máquina: ${CLP(r.cupoFinal)} (${difTexto(r.cupoFinal, r.cupoEsperado)})` : null,
+  ];
+  return lineas.filter((l): l is string => l !== null).join("\n").trim();
 }

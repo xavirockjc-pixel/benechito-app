@@ -1190,6 +1190,8 @@ model SesionCaja {
   efectivoContado Decimal? @db.Decimal(12, 2)
   // Efectivo guardado APARTE del cajón (no es parte de lo que debe quedar en caja).
   efectivoApartado Decimal? @db.Decimal(12, 2)
+  // Efectivo que se DEJA en el cajón al cerrar (fondo para el día siguiente). El resto se sacó.
+  efectivoQueda    Decimal? @db.Decimal(12, 2)
   desgloseApertura String? // JSON: conteo de billetes/monedas al abrir
   desgloseCierre   String? // JSON: conteo de billetes/monedas al cerrar
   fechaApertura DateTime @default(now())

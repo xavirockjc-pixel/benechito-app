@@ -6,6 +6,9 @@ import { prisma } from "@/lib/prisma";
 import { crearDocumentoVenta } from "@/lib/facturacion";
 import { borrarCookieSesion, usuarioActual } from "@/lib/auth";
 import { MEDIOS_PAGO, faltaParaFactura, documentoLegacy } from "@/lib/dominio/ventas";
+import { datosCierre, guardarCierreSesion, quedoUltimoCierre } from "@/lib/dominio/caja-local";
+
+const fmt = (n: number) => "$" + Math.round(n).toLocaleString("es-CL");
 
 type LineaPOS = { productoId: string; cantidad: number; precioUnit: number };
 
@@ -81,12 +84,18 @@ export async function abrirCaja(formData: FormData) {
   // Candado: si se toca "Abrir" dos veces (o desde dos equipos a la vez), solo se
   // abre UNA caja. Antes quedaban dos abiertas y, al cerrar una, la otra volvía a
   // mostrar su monto.
+  // Si se abre con un monto distinto a lo que quedó en el cajón al último cierre, se anota.
+  const quedo = await quedoUltimoCierre();
+  const notaApertura =
+    quedo && quedo.monto !== fondo
+      ? `Apertura: al cierre anterior quedó ${fmt(quedo.monto)} en caja; se abrió con ${fmt(fondo)}`
+      : null;
   await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('benechito_abrir_caja_local'))`;
     const yaAbierta = await tx.sesionCaja.findFirst({ where: { ubicacionId: sala, estado: "abierta" }, select: { id: true } });
     if (yaAbierta) return;
     await tx.sesionCaja.create({
-      data: { ubicacionId: sala, usuarioId: u?.sub ?? null, fondoInicial: fondo, estado: "abierta", desgloseApertura: desglose },
+      data: { ubicacionId: sala, usuarioId: u?.sub ?? null, fondoInicial: fondo, estado: "abierta", desgloseApertura: desglose, notas: notaApertura },
     });
   });
   revalidatePath("/caja");
@@ -212,34 +221,19 @@ export async function movimientoCaja(formData: FormData) {
 }
 
 /**
- * Cierra la caja: guarda el efectivo contado (arqueo) y finaliza la sesión.
- * Cierra exactamente la caja que se estaba mirando (campo oculto `sesionId`).
+ * Cierra la caja: guarda el arqueo, cuánto queda en el cajón y finaliza la sesión.
+ * Cierra exactamente la caja que se estaba mirando (campo oculto `sesionId`) y
+ * SIEMPRE sale de la pantalla de cierre: antes, si la caja ya estaba cerrada (doble
+ * toque, o se cerró desde otro equipo), se quedaba en la misma pantalla mostrando el
+ * monto y pidiendo cerrar otra vez.
  */
 export async function cerrarCaja(formData: FormData) {
+  const id = String(formData.get("sesionId") ?? "").trim();
   const sesion = await sesionParaCerrar(formData);
-  if (!sesion) return;
-  const contado = Number(String(formData.get("efectivoContado") ?? "").trim().replace(",", "."));
-  if (!Number.isFinite(contado) || contado < 0) return;
-  // Dinero guardado APARTE del cajón (no es parte de lo que debe quedar en caja).
-  const apartadoRaw = Number(String(formData.get("efectivoApartado") ?? "").trim().replace(/[^\d.-]/g, ""));
-  const apartado = Number.isFinite(apartadoRaw) && apartadoRaw > 0 ? apartadoRaw : null;
-
-  // Solo cierra si sigue abierta (si se tocó "Cerrar" dos veces, no pisa el primer arqueo).
-  await prisma.sesionCaja.updateMany({
-    where: { id: sesion.id, estado: "abierta" },
-    data: {
-      estado: "cerrada",
-      efectivoContado: contado,
-      efectivoApartado: apartado,
-      desgloseCierre: String(formData.get("efectivoContado_desglose") ?? "").trim() || null,
-      fechaCierre: new Date(),
-      notas: String(formData.get("notas") ?? "").trim() || null,
-    },
-  });
-  revalidatePath("/caja");
-  revalidatePath("/admin/caja");
-  revalidatePath("/admin/cuadratura");
-  redirect("/caja");
+  if (!sesion) redirect(id ? `/caja/cierre/listo?id=${encodeURIComponent(id)}` : "/caja");
+  if (!(await datosCierre(formData))) redirect("/caja/cierre?error=contado");
+  await guardarCierreSesion(sesion, formData);
+  redirect(`/caja/cierre/listo?id=${encodeURIComponent(sesion.id)}`);
 }
 
 /** La caja que el formulario de cierre pidió cerrar (o, si no viene, la abierta). */

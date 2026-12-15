@@ -1,16 +1,15 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { fmtCLP } from "@/lib/dominio/pedidos";
-import { medioPagoLabel } from "@/lib/dominio/ventas";
-import { signoCV } from "@/lib/dominio/caja-vecina";
-import { pagoDelTurno, turnoCajaVecina } from "@/lib/dominio/caja-turno";
+import { turnoCajaVecinaHoy } from "@/lib/dominio/caja-vecina-hoy";
+import { resumenCajaLocal } from "@/lib/dominio/caja-local-resumen";
 import { movimientoCaja, sesionAbierta } from "../actions";
 import CierreCajaForm from "./CierreCajaForm";
-import EnviarWhatsApp from "@/components/EnviarWhatsApp";
 
 export const dynamic = "force-dynamic";
 
-export default async function CierreCajaPage() {
+export default async function CierreCajaPage({ searchParams }: { searchParams?: Promise<{ error?: string }> }) {
+  const sp = (await searchParams) ?? {};
   const sesion = await sesionAbierta();
   if (!sesion) {
     return (
@@ -22,56 +21,19 @@ export default async function CierreCajaPage() {
     );
   }
 
-  const hoy0 = new Date(); hoy0.setHours(0, 0, 0, 0);
-  const [ventas, movimientos, movsCVDia] = await Promise.all([
+  const [ventas, movimientos, turnoCV] = await Promise.all([
     prisma.venta.findMany({ where: { sesionCajaId: sesion.id }, include: { pagos: true } }),
     prisma.movimientoCaja.findMany({ where: { sesionCajaId: sesion.id }, orderBy: { fecha: "desc" } }),
-    prisma.movimientoCajaVecina.findMany({ where: { fecha: { gte: hoy0 } }, orderBy: { fecha: "desc" } }),
+    turnoCajaVecinaHoy(),
   ]);
 
-  // Caja Vecina: solo su turno actual (desde la última apertura), para el cierre combinado.
-  const turnoCV = turnoCajaVecina(movsCVDia);
-  const movsCV = turnoCV.movs;
+  // Caja Vecina: su turno actual (desde la última apertura), para mostrarla junto al cierre.
   const cvAbierta = Boolean(turnoCV.apertura);
-  const cvEfectivo = movsCV.reduce((s, m) => s + signoCV(m.tipo) * Number(m.monto), 0);
-  const cvGiros = movsCV.filter((m) => m.tipo === "giro").reduce((s, m) => s + Number(m.monto), 0);
-  const cvDepositar = movsCV.filter((m) => m.tipo === "deposito" || m.tipo === "pago").reduce((s, m) => s + Number(m.monto), 0);
-  const cvComision = movsCV.filter((m) => m.tipo === "comision").reduce((s, m) => s + Number(m.monto), 0);
+  const cv = turnoCV.resumen;
 
-  // Dinero por medio
-  const porMedio: Record<string, number> = {};
-  for (const v of ventas) for (const p of v.pagos) {
-    if (!pagoDelTurno(p, sesion)) continue; // fiados pagados otro día no son de este cajón
-    porMedio[p.medio] = (porMedio[p.medio] ?? 0) + Number(p.monto);
-  }
-  const efectivoVentas = porMedio["efectivo"] ?? 0;
-  const transferVentas = porMedio["transferencia"] ?? 0;
-  const debitoVentas = porMedio["debito"] ?? 0;
-  const otrosVentas = Object.entries(porMedio).reduce((s, [m, n]) => (m === "efectivo" || m === "transferencia" || m === "debito" ? s : s + n), 0);
-  const fondo = Number(sesion.fondoInicial);
-  const ingresos = movimientos.filter((m) => m.tipo === "ingreso").reduce((s, m) => s + Number(m.monto), 0);
-  const egresos = movimientos.filter((m) => m.tipo === "egreso").reduce((s, m) => s + Number(m.monto), 0);
-  const esperado = fondo + efectivoVentas + ingresos - egresos;
-  const otrosMedios = Object.entries(porMedio).filter(([m]) => m !== "efectivo");
-  const totalVentas = ventas.reduce((s, v) => s + Number(v.total), 0);
-
-  const hoyTxt = new Date().toLocaleDateString("es-CL", { weekday: "long", day: "2-digit", month: "long" });
-  const resumenCierre =
-    `🧾 Cierre de caja — ${hoyTxt}\n\n` +
-    `Ventas del día: ${fmtCLP(totalVentas)} (${ventas.length})\n` +
-    `Fondo inicial: ${fmtCLP(fondo)}\n` +
-    `Ventas efectivo: ${fmtCLP(efectivoVentas)}\n` +
-    otrosMedios.map(([m, v]) => `Ventas ${medioPagoLabel[m] ?? m}: ${fmtCLP(v)}`).join("\n") + (otrosMedios.length ? "\n" : "") +
-    (ingresos > 0 ? `Ingresos: ${fmtCLP(ingresos)}\n` : "") +
-    (egresos > 0 ? `Egresos: ${fmtCLP(egresos)}\n` : "") +
-    `\n💵 Efectivo esperado en caja: ${fmtCLP(esperado)}` +
-    (cvAbierta
-      ? `\n\n🏧 *Caja Vecina*\n` +
-        `Efectivo disponible: ${fmtCLP(cvEfectivo)}\n` +
-        `Giros (salió): ${fmtCLP(cvGiros)}\n` +
-        `Para depositar (entró): ${fmtCLP(cvDepositar)}\n` +
-        `Comisión: ${fmtCLP(cvComision)}`
-      : "");
+  const r = resumenCajaLocal(sesion, ventas, movimientos);
+  const { efectivoVentas, debito: debitoVentas, transferencia: transferVentas, fondo, ingresos, egresos, esperado, totalVentas } = r;
+  const otrosVentas = r.otros.reduce((s, [, v]) => s + v, 0);
 
   return (
     <div className="mx-auto max-w-md">
@@ -122,10 +84,12 @@ export default async function CierreCajaPage() {
               <Link href="/caja/vecina/cierre" className="text-xs font-bold text-sky-700">Cerrar caja vecina →</Link>
             )}
           </div>
-          <Row label="Efectivo disponible" valor={fmtCLP(cvEfectivo)} />
-          <Row label="Giros (salió)" valor={fmtCLP(cvGiros)} />
-          <Row label="Para depositar (entró)" valor={fmtCLP(cvDepositar)} />
-          <Row label="Comisión" valor={fmtCLP(cvComision)} />
+          <Row label="Efectivo esperado" valor={fmtCLP(cv.efectivoEsperado)} />
+          <Row label="Cupo esperado en máquina" valor={fmtCLP(cv.cupoEsperado)} />
+          <Row label="Giros (salió)" valor={fmtCLP(cv.giros)} />
+          <Row label="Depósitos (entró)" valor={fmtCLP(cv.depositos)} />
+          <Row label="Pagos de cuentas (entró)" valor={fmtCLP(cv.pagos)} />
+          {cv.comision > 0 && <Row label="Comisión" valor={fmtCLP(cv.comision)} />}
         </section>
       )}
 
@@ -147,12 +111,11 @@ export default async function CierreCajaPage() {
       {/* Arqueo */}
       <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <h2 className="mb-2 font-bold text-slate-900">Arqueo</h2>
-        <CierreCajaForm esperado={esperado} sesionId={sesion.id} />
-      </section>
-
-      {/* Enviar cierre por WhatsApp (queda registrado al cerrar) */}
-      <section className="mt-4">
-        <EnviarWhatsApp texto={resumenCierre} />
+        {sp.error === "contado" && (
+          <p className="mb-2 rounded-lg bg-red-100 px-3 py-2 text-center text-sm font-bold text-red-700">Falta contar el efectivo para cerrar.</p>
+        )}
+        <CierreCajaForm esperado={esperado} sesionId={sesion.id} debito={debitoVentas} />
+        <p className="mt-2 text-center text-[11px] text-slate-400">Al cerrar verás el resumen listo para enviar por WhatsApp.</p>
       </section>
     </div>
   );

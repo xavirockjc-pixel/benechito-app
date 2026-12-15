@@ -4,6 +4,8 @@ import { fmtCLP } from "@/lib/dominio/pedidos";
 import { medioPagoLabel } from "@/lib/dominio/ventas";
 import CorregirVenta from "@/app/_shared/CorregirVenta";
 import { abrirCaja, sesionAbierta, otrasCajasAbiertas } from "./actions";
+import { quedoUltimoCierre } from "@/lib/dominio/caja-local";
+import { turnoCajaVecinaHoy } from "@/lib/dominio/caja-vecina-hoy";
 import { pagoDelTurno } from "@/lib/dominio/caja-turno";
 import BotonEnviar from "@/app/_shared/BotonEnviar";
 import { ESCALONES_LOCAL } from "@/lib/dominio/precios";
@@ -20,10 +22,10 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
 
   // Sin caja abierta → flujo guiado de apertura: 1) Caja Vecina, 2) Caja del local.
   if (!sesion) {
-    const hoy0cv = new Date(); hoy0cv.setHours(0, 0, 0, 0);
-    const vecinaAbierta = Boolean(
-      await prisma.movimientoCajaVecina.findFirst({ where: { tipo: "apertura", fecha: { gte: hoy0cv } }, select: { id: true } })
-    );
+    // Caja Vecina lista si su turno está abierto (aunque venga de otro día) o si hoy ya se abrió.
+    const [turnoCV, quedo] = await Promise.all([turnoCajaVecinaHoy(), quedoUltimoCierre()]);
+    const vecinaAbierta = turnoCV.abiertaAhora || turnoCV.aperturaHoy;
+    const quedoFecha = quedo?.fecha ? new Date(quedo.fecha).toLocaleDateString("es-CL", { weekday: "long", day: "2-digit", month: "long" }) : null;
 
     return (
       <div className="mx-auto max-w-sm">
@@ -37,7 +39,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
             🏧 Caja Vecina
           </p>
           {vecinaAbierta ? (
-            <p className="mt-2 text-sm font-bold text-emerald-700">Ya abriste la Caja Vecina hoy. 👍</p>
+            <p className="mt-2 text-sm font-bold text-emerald-700">{turnoCV.abiertaDesdeAntes ? "La Caja Vecina quedó abierta de un día anterior: ciérrala en Caja Vecina." : "Ya abriste la Caja Vecina hoy. 👍"}</p>
           ) : (
             <>
               <p className="mt-2 text-xs text-slate-600">Primero abre la Caja Vecina: anota el <b>cupo disponible en la máquina</b> y el <b>efectivo que tienes para girar</b>, y saca la foto del cupo.</p>
@@ -54,9 +56,9 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
             <span className="grid h-6 w-6 place-items-center rounded-full bg-[#0f7a44] text-xs text-white">2</span>
             🧾 Caja del local
           </p>
-          <p className="mt-2 text-xs text-slate-600">Pon el <b>monto que está apartado para la caja</b> (el efectivo de cambio con el que partes).</p>
+          <p className="mt-2 text-xs text-slate-600">Confirma el <b>efectivo que quedó en la caja</b> al último cierre (el efectivo de cambio con el que partes). Si después agregas o sacas plata, regístralo como movimiento.</p>
           <form action={abrirCaja} className="mt-3">
-            <AbrirCajaEfectivo />
+            <AbrirCajaEfectivo quedo={quedo ? { monto: quedo.monto, exacto: quedo.exacto, fecha: quedoFecha } : null} />
             <BotonEnviar className="mt-4 w-full rounded-xl bg-[#0f7a44] py-3 text-base font-extrabold text-white shadow-sm active:brightness-110 disabled:opacity-60" enviando="Abriendo…">
               Abrir caja del local
             </BotonEnviar>
