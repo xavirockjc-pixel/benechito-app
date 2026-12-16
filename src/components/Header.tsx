@@ -9,6 +9,7 @@ export default function Header() {
         </a>
         <nav className="hidden items-center gap-6 text-sm font-bold text-tinta md:flex">
           <a href="/tienda" className="hover:text-azul transition">🛒 Tienda</a>
+          <a href="/mayoristas" className="hover:text-azul transition">🏪 Por mayor</a>
           <a href="#helados" className="hover:text-azul transition">Helados</a>
           <a href="#dulces" className="hover:text-azul transition">Dulces</a>
           <a href="#promociones" className="hover:text-azul transition">Promos</a>

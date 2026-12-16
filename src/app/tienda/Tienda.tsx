@@ -1,5 +1,6 @@
 "use client";
 
+import { ETIQUETA_DISP, type Disponibilidad } from "@/lib/disponibilidad-ui";
 import { useMemo, useState } from "react";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { whatsappLink } from "@/lib/config";
@@ -10,7 +11,7 @@ import ComoPedir from "@/app/_shared/ComoPedir";
 
 type SaborInfo = { nombre: string; desc: string | null; foto: string | null };
 type Tramo = { desde: number; precio: number };
-type Prod = { id: string; nombre: string; descripcion: string | null; formato: string | null; seccion: string; fotoUrl: string | null; fotos?: string[]; precios: Record<string, number>; tramos?: Record<string, Tramo[]>; sabores: SaborInfo[]; grupo: string; min: number; max: number; paso: number; minReparto: number };
+type Prod = { id: string; nombre: string; descripcion: string | null; formato: string | null; seccion: string; fotoUrl: string | null; fotos?: string[]; precios: Record<string, number>; tramos?: Record<string, Tramo[]>; sabores: SaborInfo[]; grupo: string; min: number; max: number; paso: number; minReparto: number; disponible?: Disponibilidad };
 type Tarifa = { codigo: string; label: string; icono: string; cond: string; privado?: boolean };
 
 const GRUPOS = [
@@ -159,6 +160,7 @@ export default function Tienda({
         </button>
         <div className="flex flex-1 flex-col p-3">
           <p className="font-bold leading-tight text-tinta">{p.nombre}</p>
+          {p.disponible && <span className={`mt-1 inline-block w-fit rounded-full px-2 py-0.5 text-[11px] font-bold ${ETIQUETA_DISP[p.disponible].clase}`}>{ETIQUETA_DISP[p.disponible].txt}</span>}
           {(p.descripcion || p.formato) && <p className="mt-0.5 line-clamp-2 text-xs text-choco-2">{p.descripcion || p.formato}</p>}
           {p.sabores.length > 0 && <p className="mt-0.5 text-[11px] font-semibold text-naranja">{p.sabores.length} sabores</p>}
           {!privada && packDe(p) > 1 && <p className="mt-0.5 text-[11px] font-semibold text-choco-2">Pack de {packDe(p)} und · {fmtCLP(precioDe(p))} c/u</p>}

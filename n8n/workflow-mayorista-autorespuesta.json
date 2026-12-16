@@ -1,0 +1,128 @@
+{
+ "name": "Benechito · Respuesta automática mayoristas (WhatsApp)",
+ "nodes": [
+  {
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "whatsapp-entrante",
+    "responseMode": "onReceived",
+    "options": {}
+   },
+   "id": "a1000000-0000-4000-8000-000000000001",
+   "name": "Mensaje entrante (Evolution)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    300,
+    300
+   ],
+   "webhookId": "whatsapp-entrante"
+  },
+  {
+   "parameters": {
+    "jsCode": "// Responde UNA vez al día por número a quien pregunta por mayor/catálogo.\n// Ignora grupos, mensajes propios y estados. No responde a nada más.\nconst PALABRAS = /(por mayor|mayorista|al por mayor|catalogo|catálogo|lista de precios|precio.*bolsa|bolsa.*precio|para mi negocio|para revender|distribu)/i;\nconst memoria = $getWorkflowStaticData('global');\nmemoria.vistos = memoria.vistos || {};\nconst hoy = new Date().toISOString().slice(0, 10);\nconst salida = [];\nfor (const item of $input.all()) {\n  const b = item.json.body || item.json;\n  const d = b.data || {};\n  const key = d.key || {};\n  const jid = key.remoteJid || '';\n  if (key.fromMe || !jid.endsWith('@s.whatsapp.net')) continue;\n  const m = d.message || {};\n  const texto = m.conversation || (m.extendedTextMessage && m.extendedTextMessage.text) || '';\n  if (!PALABRAS.test(texto)) continue;\n  const numero = jid.split('@')[0];\n  if (memoria.vistos[numero] === hoy) continue;\n  memoria.vistos[numero] = hoy;\n  const nombre = (d.pushName || '').split(' ')[0];\n  salida.push({ json: { numero, nombre } });\n}\nreturn salida;"
+   },
+   "id": "a1000000-0000-4000-8000-000000000002",
+   "name": "¿Pregunta por mayor?",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    560,
+    300
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "REEMPLAZAR_URL_EVOLUTION/message/sendText/benechito",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "apikey",
+       "value": "REEMPLAZAR_API_KEY"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ number: $json.numero, text: \"\\u00a1Hola\" + ($json.nombre ? ' ' + $json.nombre : '') + \"! \\ud83d\\udc1d Gracias por escribir a Benechito.\\n\\nTe dejo nuestro cat\\u00e1logo por mayor \\ud83d\\udc47 Mientras m\\u00e1s llevas, m\\u00e1s barato:\\n\\u2022 T\\u00fa y Yo: bolsa de 50 a $15.000 ($300 c/u), hasta $230 c/u desde 1.000\\n\\u2022 Paleta de leche: bolsa de 50 a $11.000, hasta $160 c/u\\n\\u2022 Paleta de agua: bolsa de 50 a $8.000, hasta $120 c/u\\n\\u2022 Postre 500 ml: $1.400 desde 10 und, hasta $1.000 c/u\\n\\u2022 Bacha 5 litros: $16.000, $12.000 desde 10\\n\\nPrecios, sabores y disponibilidad: https://benechito.com/mayoristas\\nPide con precio mayorista en https://benechito.com/tienda?t=comerciante\\n\\nSi prefieres, resp\\u00f3ndeme con tu negocio, comuna y qu\\u00e9 necesitas, y te confirmo el pedido \\ud83d\\ude4c\" }) }}",
+    "options": {}
+   },
+   "id": "a1000000-0000-4000-8000-000000000003",
+   "name": "Responder con catálogo",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    820,
+    300
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "REEMPLAZAR_URL_EVOLUTION/message/sendMedia/benechito",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "apikey",
+       "value": "REEMPLAZAR_API_KEY"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ number: $('¿Pregunta por mayor?').item.json.numero, mediatype: 'document', mimetype: 'application/pdf', media: 'https://benechito.com/catalogo/benechito-mayorista.pdf', fileName: 'Catalogo-Benechito-mayorista.pdf', caption: '' }) }}",
+    "options": {}
+   },
+   "id": "a1000000-0000-4000-8000-000000000004",
+   "name": "Enviar PDF del catálogo",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1080,
+    300
+   ]
+  }
+ ],
+ "connections": {
+  "Mensaje entrante (Evolution)": {
+   "main": [
+    [
+     {
+      "node": "¿Pregunta por mayor?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "¿Pregunta por mayor?": {
+   "main": [
+    [
+     {
+      "node": "Responder con catálogo",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Responder con catálogo": {
+   "main": [
+    [
+     {
+      "node": "Enviar PDF del catálogo",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "active": false,
+ "settings": {
+  "executionOrder": "v1"
+ }
+}

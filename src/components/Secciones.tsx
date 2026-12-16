@@ -308,10 +308,10 @@ export function ListaPrecios() {
               { emoji: "💙", nombre: "Tú y Yo", formato: "125 ml", detalle: "desde $300 c/u · hasta $230 por mayor (1.000 u)" },
               { emoji: "🥛", nombre: "Paletas de Leche", formato: "80 ml", detalle: "desde $220 c/u · hasta $160 por mayor (1.000 u)" },
               { emoji: "🍓", nombre: "Paletas de Agua", formato: "80 ml", detalle: "desde $160 c/u · hasta $120 por mayor (1.000 u)" },
-              { emoji: "🍨", nombre: "Postres", formato: "500 ml", detalle: "desde $1.700 c/u · hasta $1.050 por mayor (200 u)" },
+              { emoji: "🍨", nombre: "Postres", formato: "500 ml", detalle: "$1.400 c/u desde 10 · hasta $1.000 por mayor (200 u)" },
               { emoji: "⭐", nombre: "Paleta Premium", formato: "unidad", detalle: "desde $1.200 c/u · hasta $800 por mayor (200 u)" },
               { emoji: "🥤", nombre: "Vaso veneciano", formato: "300 ml", detalle: "desde $1.000 c/u · $800 sobre 10 unidades" },
-              { emoji: "🪣", nombre: "Bote 5 litros", formato: "5 L", detalle: "desde $14.000 c/u · $12.000 sobre 10 botes" },
+              { emoji: "🪣", nombre: "Bote 5 litros", formato: "5 L", detalle: "$16.000 c/u · $14.000 desde 5 · $12.000 desde 10" },
             ].map((p) => (
               <div key={p.nombre} className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-crema-2">
                 <span className="text-3xl">{p.emoji}</span>
@@ -326,6 +326,12 @@ export function ListaPrecios() {
               className="mt-1 inline-flex items-center justify-center gap-2 rounded-full bg-azul px-6 py-3.5 text-base font-bold text-white shadow-lg transition hover:-translate-y-0.5"
             >
               🛒 Pedir en la tienda
+            </a>
+            <a
+              href="/mayoristas"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-tinta shadow ring-1 ring-crema-2"
+            >
+              🏪 Precios por mayor y catálogo
             </a>
             <p className="text-center text-xs text-tinta/60">Precios referenciales. Pueden variar según temporada y disponibilidad.</p>
         </div>

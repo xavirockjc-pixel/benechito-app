@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { site } from "@/lib/config";
 import { mpConfigurado } from "@/lib/mercadopago";
 import Tienda from "./Tienda";
+import { stockBodegaPorProducto, estadoDisponible } from "@/lib/disponibilidad";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,7 @@ export function imagenDefault(nombre: string): string | null {
   if (n.includes("premi")) return "/productos/paletas-premium.jpg";
   if (n.includes("tu y yo")) return "/productos/tu-y-yo.jpg";
   if (n.includes("postre")) return "/productos/postres.jpg";
+  if (n.includes("bacha") || n.includes("balde")) return "/productos/bacha-5l.jpg";
   if (n.includes("cuchufli") && n.includes("banad")) return "/productos/cuchufli-b.jpg";
   if (n.includes("cuchufli")) return "/productos/cuchufli-a.jpg";
   if (n.includes("cocada")) return "/productos/cocadas.jpg";
@@ -105,6 +107,9 @@ export default async function TiendaPage({ searchParams }: { searchParams: Promi
     }
   }
 
+  // Disponibilidad según el stock que registra Bodega (solo productos que bodega cuenta).
+  const stockBodega = await stockBodegaPorProducto([...porProd.keys()]);
+
   const productos = [...porProd.values()]
     .map(({ producto, precios, tramos }) => ({
       id: producto.id,
@@ -122,6 +127,7 @@ export default async function TiendaPage({ searchParams }: { searchParams: Promi
       max: producto.maxTienda ?? 0,
       paso: Math.max(1, producto.pasoTienda ?? 1), // de a cuánto se suma (bolsa de 50 → 50)
       minReparto: producto.minReparto ?? 0, // desde cuántas und hay reparto (solo negocios)
+      disponible: estadoDisponible(stockBodega.get(producto.id), producto.minTienda ?? 1),
     }))
     .sort((a, b) => a.nombre.localeCompare(b.nombre));
 
