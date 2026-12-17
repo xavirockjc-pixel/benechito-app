@@ -272,7 +272,7 @@ export default function Tienda({
             {/* Selector de tarifa (tipo de cliente) — los precios cambian solos */}
             {tarifas.length > 1 && (
               <div className="mt-5 rounded-2xl border border-crema-2 bg-white p-3 shadow-sm">
-                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-choco-2">Ver precios como:</p>
+                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-choco-2">¿Quién eres? Elige tu perfil y verás tus precios:</p>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {tarifas.map((t) => {
                     const activo = tarifa === t.codigo;

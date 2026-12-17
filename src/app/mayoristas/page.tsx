@@ -113,7 +113,7 @@ export default async function MayoristasPage() {
           <div className="rounded-2xl bg-white p-5 text-sm text-tinta/80 shadow-sm ring-1 ring-crema-2">
             <h2 className="mb-2 font-display text-lg font-bold text-tinta">Cómo pedir</h2>
             <ol className="list-decimal space-y-1 pl-5">
-              <li>Elige productos y cantidades en la tienda con la tarifa <b>Mayorista / comerciante</b>, o escríbenos por WhatsApp.</li>
+              <li>Elige productos y cantidades en la tienda con el perfil <b>Mayorista / negocio</b>, o escríbenos por WhatsApp.</li>
               <li>Te confirmamos el pedido y el pago por WhatsApp.</li>
               <li>Retiro en {site.salaVentas.replace(/^Sala de ventas:\s*/i, "")}, Coronel ({site.horarioRetiro}).</li>
               <li>Reparto solo a negocios: en ruta entre San Pedro y Lota. Chiguayante, Hualpén, Talcahuano y otras comunas van un día a la semana, agendado, cuando juntamos 6 pedidos o más, o si tu pedido pasa de 500 unidades.</li>
