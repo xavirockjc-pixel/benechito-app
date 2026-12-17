@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { distribuidorPorCodigo } from "@/lib/codigo-distribuidor";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
@@ -54,7 +55,11 @@ export async function crearPedidoTienda(formData: FormData) {
   const tarifa = String(formData.get("tarifa") ?? "detalle").trim();
   // Distribución es un mercado privado: sus precios se entregan por correo, no se
   // pide por la tienda pública (así nadie ve esos precios ni ordena con ellos).
-  if (tarifa === "distribuidor") redirect("/tienda?error=distribucion");
+  // Con código de distribuidor válido sí se puede pedir a precio de distribución.
+  const distrib = tarifa === "distribuidor" ? await distribuidorPorCodigo(formData.get("codigo")) : null;
+  if (tarifa === "distribuidor" && !distrib) {
+    redirect(`/tienda?t=distribuidor&cod=${encodeURIComponent(String(formData.get("codigo") ?? "x"))}`);
+  }
   const canalTarifa = TARIFA_CANAL[tarifa] ?? "web";
   const lista =
     (await prisma.listaPrecio.findFirst({ where: { canal: canalTarifa, activo: true } })) ??
@@ -76,6 +81,18 @@ export async function crearPedidoTienda(formData: FormData) {
     const arr = tramosDe.get(p.productoId) ?? [];
     arr.push({ desde: p.cantidadMinima, precio: Number(p.precio) });
     tramosDe.set(p.productoId, arr);
+  }
+  // Distribuidor: si un producto aún no tiene precio de distribuidor, va al de Negocio.
+  if (tarifa === "distribuidor") {
+    const faltan = ids.filter((id) => !tramosDe.has(id));
+    const listaNeg = faltan.length ? await prisma.listaPrecio.findFirst({ where: { canal: "negocio", activo: true } }) : null;
+    if (listaNeg) {
+      const extra = await prisma.precioProducto.findMany({
+        where: { listaId: listaNeg.id, productoId: { in: faltan }, producto: { publicarTienda: true, activo: true, tiendaPronto: false } },
+        select: { productoId: true, precio: true, cantidadMinima: true },
+      });
+      for (const p of extra) tramosDe.set(p.productoId, [...(tramosDe.get(p.productoId) ?? []), { desde: p.cantidadMinima, precio: Number(p.precio) }]);
+    }
   }
   for (const arr of tramosDe.values()) arr.sort((a, b) => a.desde - b.desde);
   // Reglas de cantidad (mín/máx) por producto — se validan en el servidor.
@@ -158,9 +175,9 @@ export async function crearPedidoTienda(formData: FormData) {
   if (entrega === "despacho" && !tieneUbic) redirect("/tienda?error=ubicacion");
 
   // Cliente: calza por teléfono o se crea uno nuevo (consumidor web).
-  let negocioId: string | null = null;
+  let negocioId: string | null = distrib?.id ?? null;
   const cola = colaTelefono(telefono);
-  if (cola.length >= 6) {
+  if (!negocioId && cola.length >= 6) {
     const ex = await prisma.negocio.findFirst({ where: { whatsapp: { contains: cola } }, select: { id: true } });
     negocioId = ex?.id ?? null;
   }

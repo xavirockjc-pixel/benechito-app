@@ -48,10 +48,12 @@ const KEY = (id: string, sabor: string) => `${id}::${sabor}`;
 
 export default function Tienda({
   negocio, logoUrl, productos, tarifas = [], email, sinConfig, tarifaInicial, clientePrefill, mpActivo = false, retiroTxt, horarioRetiro,
+  codigoDistribuidor, distribuidorNombre, codigoMalo = false,
 }: {
   negocio: string; logoUrl?: string; productos: Prod[]; tarifas?: Tarifa[]; email?: string; sinConfig: boolean;
   tarifaInicial?: string; clientePrefill?: { nombre: string; telefono: string } | null;
   mpActivo?: boolean; retiroTxt?: string; horarioRetiro?: string;
+  codigoDistribuidor?: string; distribuidorNombre?: string; codigoMalo?: boolean;
 }) {
   const byId = useMemo(() => new Map(productos.map((p) => [p.id, p])), [productos]);
   const [cart, setCart] = useState<Record<string, number>>({}); // key = id::sabor -> cantidad
@@ -85,6 +87,18 @@ export default function Tienda({
   const packDe = (p: Prod) => Math.max(1, p.paso > 1 ? p.paso : p.min);
   const precioPack = (p: Prod) => precioDe(p) * packDe(p);
   const etiquetaPack = (p: Prod) => (packDe(p) > 1 ? ` · ${packDe(p)} und` : "");
+  // Precio más bajo de una tarifa comprando más (su último tramo). Para la línea suave
+  // "comprando más cantidad queda a X" en particular y promociones (hasta Negocio).
+  const masBajoDe = (p: Prod, tar: string) => {
+    const tr = p.tramos?.[tar] ?? [];
+    return tr.length > 0 ? Math.min(...tr.map((t) => t.precio)) : p.precios[tar];
+  };
+  const pistaNegocio = (p: Prod) => {
+    if (tarifa !== "detalle" && tarifa !== "online") return null;
+    if (p.seccion === "promo" || !tarifas.some((t) => t.codigo === "comerciante")) return null;
+    const neg = masBajoDe(p, "comerciante");
+    return neg != null && neg < precioDe(p) ? neg : null;
+  };
   // Tarifa privada (distribución): no se muestran precios; se piden por correo.
   const tarifaActual = tarifas.find((t) => t.codigo === tarifa);
   const privada = !!tarifaActual?.privado;
@@ -187,7 +201,7 @@ export default function Tienda({
               <span className="px-2 text-center font-display text-sm font-bold leading-tight text-white/95">{p.nombre}</span>
             </div>
           )}
-          <span className="absolute bottom-2 left-2 rounded-full bg-white/95 px-2.5 py-1 text-sm font-extrabold text-tinta shadow">{privada ? "📧 por correo" : `${fmtCLP(precioPack(p))}${etiquetaPack(p)}`}</span>
+          <span className="absolute bottom-2 left-2 rounded-full bg-white/95 px-2.5 py-1 text-sm font-extrabold text-tinta shadow">{privada ? "🔒 con código" : `${fmtCLP(precioPack(p))}${etiquetaPack(p)}`}</span>
           <span className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-tinta/70 text-xs font-bold text-white shadow">ⓘ</span>
           {enCarro > 0 && <span className="absolute left-2 top-2 rounded-full bg-azul px-2 py-0.5 text-xs font-bold text-white shadow">🛒 {enCarro}</span>}
         </button>
@@ -199,6 +213,11 @@ export default function Tienda({
           {p.sabores.length > 0 && <p className="mt-0.5 text-[11px] font-semibold text-naranja">{hayDisp === p.sabores.length ? `${p.sabores.length} sabores` : `${hayDisp} de ${p.sabores.length} sabores hoy`}</p>}
           {!privada && packDe(p) > 1 && <p className="mt-0.5 text-[11px] font-semibold text-choco-2">Pack de {packDe(p)} und · {fmtCLP(precioDe(p))} c/u</p>}
           {!privada && tramosDe(p).length > 1 && <p className="mt-0.5 text-[11px] font-bold text-green-600">💰 Por mayor desde {fmtCLP(tramosDe(p)[tramosDe(p).length - 1].precio)} c/u</p>}
+          {pistaNegocio(p) != null && (
+            <button type="button" onClick={() => setTarifa("comerciante")} className="mt-0.5 block text-left text-[11px] font-semibold text-azul underline-offset-2 hover:underline">
+              🏪 Comprando más cantidad: desde {fmtCLP(pistaNegocio(p)!)} c/u · ver perfil Negocio
+            </button>
+          )}
           {p.min > 1 && packDe(p) !== p.min && <p className="text-[11px] text-choco-2">Mínimo {p.min}{p.max > 0 ? ` · máx ${p.max}` : ""}</p>}
           <div className="mt-2 space-y-2">
             {p.sabores.length > 0 && (
@@ -317,6 +336,14 @@ export default function Tienda({
                     );
                   })}
                 </div>
+                {tarifa === "comerciante" && !codigoDistribuidor && tarifas.some((t) => t.codigo === "distribuidor") && (
+                  <button type="button" onClick={() => setTarifa("distribuidor")} className="mt-3 text-left text-xs font-semibold text-azul hover:underline">
+                    🚚 ¿Eres distribuidor? Tienes un precio especial con tu código.
+                  </button>
+                )}
+                {codigoDistribuidor && (
+                  <p className="mt-3 rounded-xl bg-green-50 px-3 py-2 text-xs font-bold text-green-700">✅ Precios de distribuidor activos{distribuidorNombre ? ` para ${distribuidorNombre}` : ""}.</p>
+                )}
               </div>
             )}
 
@@ -338,13 +365,20 @@ export default function Tienda({
               <p><b className="text-tinta">💳 Pago</b><br />{mpActivo ? "En línea con Mercado Pago al enviar tu pedido." : "Te contactamos por WhatsApp para confirmar el pago."}</p>
             </div>
 
-            {/* Distribución: precios privados, se entregan por correo */}
+            {/* Distribución: precios privados; se ven con el código que entrega Benechito */}
             {privada && (
               <div className="mt-4 rounded-2xl border-2 border-[#6b3f1d]/25 bg-[#6b3f1d]/5 p-4">
-                <p className="font-display text-base font-extrabold text-[#6b3f1d]">🔒 Precios de distribución privados</p>
-                <p className="mt-1 text-sm text-choco-2">Para cuidar este mercado, los precios de distribución los entregamos por <b>correo electrónico</b>. Escríbenos y te enviamos la lista completa.</p>
-                <a href={mailtoDistrib} className="mt-3 inline-block rounded-full bg-[#6b3f1d] px-5 py-2.5 text-sm font-extrabold text-white active:scale-95">📧 Pedir lista por correo</a>
-                {email && <p className="mt-2 text-xs font-semibold text-choco-2">{email}</p>}
+                <p className="font-display text-base font-extrabold text-[#6b3f1d]">🔒 Precios de distribuidor</p>
+                <p className="mt-1 text-sm text-choco-2">Para cuidar a nuestros distribuidores, estos precios se ven con tu <b>código de distribuidor</b>. Escríbelo aquí:</p>
+                <form action="/tienda" method="get" className="mt-3 flex gap-2">
+                  <input type="hidden" name="t" value="distribuidor" />
+                  <input name="cod" required autoCapitalize="characters" placeholder="DIST-XXXXXX" className="min-w-0 flex-1 rounded-xl border border-crema-2 bg-white px-4 py-2.5 text-sm font-bold uppercase outline-none focus:border-naranja" />
+                  <button className="rounded-full bg-[#6b3f1d] px-5 py-2.5 text-sm font-extrabold text-white active:scale-95">Ver precios</button>
+                </form>
+                {codigoMalo && <p className="mt-2 text-xs font-bold text-red-600">Ese código no está activo. Revísalo o pídenos uno nuevo.</p>}
+                <a href={whatsappLink("Hola, soy distribuidor y quiero mi código para ver los precios de distribución.\n\nNegocio: \nComuna: \nCuánto compro al mes: ")} target="_blank" rel="noopener noreferrer"
+                  className="mt-3 inline-block rounded-full bg-[#25d366] px-5 py-2.5 text-sm font-extrabold text-white active:scale-95">💬 Pedir mi código por WhatsApp</a>
+                <p className="mt-2 text-xs text-choco-2">Revisamos tu negocio y te enviamos tu código.{email ? <> También puedes escribir a {email}.</> : null}</p>
               </div>
             )}
 
@@ -453,6 +487,7 @@ export default function Tienda({
             <form action={crearPedidoTienda} className="mt-4 space-y-2.5">
               <input type="hidden" name="carro" value={carroJSON} />
               <input type="hidden" name="tarifa" value={tarifa} />
+              {codigoDistribuidor && <input type="hidden" name="codigo" value={codigoDistribuidor} />}
               <input name="nombre" required defaultValue={clientePrefill?.nombre ?? ""} placeholder={tipoCliente === "negocio" ? "Nombre del negocio" : "Tu nombre"} className="w-full rounded-xl border border-crema-2 bg-crema/40 px-4 py-3 text-sm outline-none focus:border-naranja" />
               <input name="telefono" required inputMode="tel" defaultValue={clientePrefill?.telefono ?? ""} placeholder="Tu WhatsApp / teléfono" className="w-full rounded-xl border border-crema-2 bg-crema/40 px-4 py-3 text-sm outline-none focus:border-naranja" />
               {/* ¿Para quién es? El reparto es solo para negocios; particulares solo retiran. */}
@@ -543,7 +578,7 @@ export default function Tienda({
             <div className="p-5">
               <div className="flex items-start justify-between gap-2">
                 <h3 className="font-display text-2xl font-extrabold text-tinta">{detalleProd.nombre}</h3>
-                <span className="shrink-0 rounded-full bg-azul px-3 py-1 text-sm font-extrabold text-white">{privada ? "📧 por correo" : `${fmtCLP(precioPack(detalleProd))}${etiquetaPack(detalleProd)}`}</span>
+                <span className="shrink-0 rounded-full bg-azul px-3 py-1 text-sm font-extrabold text-white">{privada ? "🔒 con código" : `${fmtCLP(precioPack(detalleProd))}${etiquetaPack(detalleProd)}`}</span>
               </div>
               {detalleProd.formato && <p className="mt-0.5 text-sm font-semibold text-naranja">{detalleProd.formato}</p>}
               <p className="mt-2 text-sm text-choco-2">{detalleProd.descripcion || "Producto artesanal Benechito, hecho con ingredientes reales. 🍫"}</p>

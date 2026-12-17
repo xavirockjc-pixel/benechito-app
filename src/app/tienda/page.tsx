@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { distribuidorPorCodigo, normCodigoDistribuidor } from "@/lib/codigo-distribuidor";
 import { site } from "@/lib/config";
 import { mpConfigurado } from "@/lib/mercadopago";
 import Tienda from "./Tienda";
@@ -36,12 +37,14 @@ export function imagenDefault(nombre: string): string | null {
   return null;
 }
 
-export default async function TiendaPage({ searchParams }: { searchParams: Promise<{ t?: string; c?: string }> }) {
-  const { t, c } = await searchParams;
+export default async function TiendaPage({ searchParams }: { searchParams: Promise<{ t?: string; c?: string; cod?: string }> }) {
+  const { t, c, cod } = await searchParams;
+  // Código de distribuidor (lo entrega el dueño): con él se ven los precios de distribución.
+  const distrib = cod ? await distribuidorPorCodigo(cod) : null;
   const empresa = await prisma.empresa.findFirst();
 
   // Si llega desde el portal del cliente (?t=tarifa&c=token): precio y datos precargados.
-  const tarifaInicial = TARIFAS_TIENDA.some((x) => x.codigo === t) ? t : undefined;
+  const tarifaInicial = distrib ? "distribuidor" : TARIFAS_TIENDA.some((x) => x.codigo === t) ? t : undefined;
   const clientePrefill = c
     ? await prisma.negocio.findUnique({ where: { portalToken: c }, select: { nombreNegocio: true, whatsapp: true } })
     : null;
@@ -95,7 +98,7 @@ export default async function TiendaPage({ searchParams }: { searchParams: Promi
     const tar = tarifaDeLista[p.listaId];
     if (!tar) continue;
     // Privacidad: los precios de distribución nunca viajan al navegador.
-    if (TARIFAS_PRIVADAS.has(tar)) continue;
+    if (TARIFAS_PRIVADAS.has(tar) && !distrib) continue;
     if (!porProd.has(p.producto.id)) porProd.set(p.producto.id, { producto: p.producto, precios: {}, tramos: {} });
     const reg = porProd.get(p.producto.id)!;
     (reg.tramos[tar] ??= []).push({ desde: p.cantidadMinima, precio: Number(p.precio) });
@@ -106,6 +109,11 @@ export default async function TiendaPage({ searchParams }: { searchParams: Promi
     for (const [tar, tramos] of Object.entries(reg.tramos)) {
       tramos.sort((a, b) => a.desde - b.desde);
       if (reg.precios[tar] == null && tramos[0]) reg.precios[tar] = tramos[0].precio;
+    }
+    // Distribuidor con código: si un producto aún no tiene precio de distribuidor, ve el de Negocio.
+    if (distrib && !reg.tramos.distribuidor && reg.tramos.comerciante) {
+      reg.tramos.distribuidor = reg.tramos.comerciante;
+      reg.precios.distribuidor = reg.precios.comerciante;
     }
   }
 
@@ -154,7 +162,7 @@ export default async function TiendaPage({ searchParams }: { searchParams: Promi
     }))
     .sort((a, b) => a.nombre.localeCompare(b.nombre));
 
-  const tarifas = TARIFAS_TIENDA.map((t) => ({ codigo: t.codigo, label: t.label, icono: t.icono, cond: t.cond, privado: TARIFAS_PRIVADAS.has(t.codigo) }));
+  const tarifas = TARIFAS_TIENDA.map((t) => ({ codigo: t.codigo, label: t.label, icono: t.icono, cond: t.cond, privado: TARIFAS_PRIVADAS.has(t.codigo) && !distrib }));
 
   return (
     <Tienda
@@ -168,7 +176,10 @@ export default async function TiendaPage({ searchParams }: { searchParams: Promi
       retiroTxt={site.salaVentas.replace(/^Sala de ventas:\s*/i, "")}
       horarioRetiro={site.horarioRetiro}
       tarifaInicial={tarifaInicial}
-      clientePrefill={clientePrefill ? { nombre: clientePrefill.nombreNegocio, telefono: clientePrefill.whatsapp } : null}
+      clientePrefill={distrib ? { nombre: distrib.nombreNegocio, telefono: distrib.whatsapp } : clientePrefill ? { nombre: clientePrefill.nombreNegocio, telefono: clientePrefill.whatsapp } : null}
+      codigoDistribuidor={distrib ? normCodigoDistribuidor(cod) : undefined}
+      distribuidorNombre={distrib?.nombreNegocio}
+      codigoMalo={!!cod && !distrib}
     />
   );
 }

@@ -5,6 +5,39 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { esEstado, estadoMeta, type Estado } from "@/lib/estados";
+import { usuarioActual } from "@/lib/auth";
+import { ROLES_FULL } from "@/lib/dominio/permisos";
+import { nuevoCodigoDistribuidor } from "@/lib/codigo-distribuidor";
+
+/** Solo el dueño/admin entrega o apaga códigos de distribuidor. */
+async function esDueno() {
+  const u = await usuarioActual();
+  return !!u && (ROLES_FULL as readonly string[]).includes(u.rol);
+}
+
+/**
+ * Crea (o cambia) el código de distribuidor de este negocio y lo marca como
+ * distribuidor. Con el código, la tienda le muestra los precios de distribución.
+ */
+export async function generarCodigoDistribuidor(formData: FormData) {
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id || !(await esDueno())) return;
+  for (let i = 0; i < 5; i++) {
+    try {
+      await prisma.negocio.update({ where: { id }, data: { codigoDistribuidor: nuevoCodigoDistribuidor(), tipoCliente: "distribuidor" } });
+      break;
+    } catch { /* código repetido: prueba otro */ }
+  }
+  revalidatePath(`/admin/negocios/${id}`);
+}
+
+/** Apaga el código: ese negocio deja de ver los precios de distribución. */
+export async function apagarCodigoDistribuidor(formData: FormData) {
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id || !(await esDueno())) return;
+  await prisma.negocio.update({ where: { id }, data: { codigoDistribuidor: null } });
+  revalidatePath(`/admin/negocios/${id}`);
+}
 
 /**
  * Genera (si no existe) el token del Portal del Cliente para este negocio.

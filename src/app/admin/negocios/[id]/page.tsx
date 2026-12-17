@@ -10,7 +10,7 @@ import {
   actualizarClasificacion,
 } from "../actions";
 import { registrarDeuda, abonarCuenta, registrarVentaSimple, registrarCobro } from "@/app/vendedor/actions";
-import { generarLinkPortal } from "../actions";
+import { generarLinkPortal, generarCodigoDistribuidor, apagarCodigoDistribuidor } from "../actions";
 import { MEDIOS_PAGO, medioPagoLabel } from "@/lib/dominio/ventas";
 import { TIPOS_CLIENTE, tipoClienteLabel, canalLabel, COMPRA_TIPOS, compraLabel } from "@/lib/dominio/precios";
 import { fmtCLP } from "@/lib/dominio/pedidos";
@@ -451,6 +451,41 @@ export default async function FichaNegocio({
 
         {/* Columna derecha: historial + nota */}
         <div className="space-y-5">
+          {/* Código de distribuidor: con él ve los precios de distribución en la tienda */}
+          <Card titulo="Código de distribuidor">
+            {negocio.codigoDistribuidor ? (
+              (() => {
+                const base = process.env.APP_URL || "https://benechito.com";
+                const url = `${base}/tienda?t=distribuidor&cod=${negocio.codigoDistribuidor}`;
+                const waMsg = `¡Hola ${negocio.nombreContacto}! 🐝 Tu código de distribuidor Benechito es ${negocio.codigoDistribuidor}. Con él ves tus precios y haces tu pedido aquí:\n${url}`;
+                const waShare = `https://wa.me/${negocio.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(waMsg)}`;
+                return (
+                  <div className="space-y-2">
+                    <p className="text-sm text-choco-2">Con este código ve los precios de distribuidor en la tienda.</p>
+                    <p className="rounded-lg bg-crema/50 px-3 py-2 text-center font-mono text-lg font-extrabold tracking-wider text-navy ring-1 ring-crema-2">{negocio.codigoDistribuidor}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <a href={waShare} target="_blank" rel="noopener noreferrer" className="rounded-full bg-[#25d366] px-4 py-2 text-sm font-bold text-white active:scale-95">💬 Enviar por WhatsApp</a>
+                      <form action={generarCodigoDistribuidor}>
+                        <input type="hidden" name="id" value={negocio.id} />
+                        <button className="rounded-full bg-navy px-4 py-2 text-sm font-bold text-white active:scale-95">🔄 Cambiar código</button>
+                      </form>
+                      <form action={apagarCodigoDistribuidor}>
+                        <input type="hidden" name="id" value={negocio.id} />
+                        <button className="rounded-full bg-red-600 px-4 py-2 text-sm font-bold text-white active:scale-95">⛔ Apagar código</button>
+                      </form>
+                    </div>
+                  </div>
+                );
+              })()
+            ) : (
+              <form action={generarCodigoDistribuidor}>
+                <input type="hidden" name="id" value={negocio.id} />
+                <p className="mb-2 text-sm text-choco-2">Si revisaste que este negocio es distribuidor, dale su código para que vea los precios de distribución en la tienda.</p>
+                <button className="rounded-full bg-[#6b3f1d] px-4 py-2 text-sm font-bold text-white active:scale-95">🚚 Dar código de distribuidor</button>
+              </form>
+            )}
+          </Card>
+
           {/* Portal del cliente */}
           <Card titulo="Portal del cliente">
             {negocio.portalToken ? (
