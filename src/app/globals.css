@@ -317,6 +317,9 @@ button:not(:disabled) { min-height: 40px; }
   animation: latido 2.6s ease-in-out infinite;
 }
 @keyframes latido { 0%,100% { transform: translateZ(90px) rotate(12deg) scale(1); } 50% { transform: translateZ(90px) rotate(8deg) scale(1.07); } }
+/* Escena más chica en la portada de la tienda; se mece sola siempre (no sigue el mouse) */
+.escena--tienda { width: min(76vw, 380px); }
+.escena--tienda .escena__mundo { animation: vaiven 10s ease-in-out infinite; }
 /* En el teléfono (sin mouse) la escena se mece sola */
 @media (hover: none) {
   .escena__mundo { animation: vaiven 10s ease-in-out infinite; }

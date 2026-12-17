@@ -1,7 +1,7 @@
 "use client";
 
 import { ETIQUETA_DISP, type Disponibilidad } from "@/lib/disponibilidad-ui";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { whatsappLink } from "@/lib/config";
 import { crearPedidoTienda } from "./actions";
@@ -43,6 +43,38 @@ function emojiProd(nombre: string): string {
   if (n.includes("cocada")) return "🥥";
   return "🍦";
 }
+
+type Var = CSSProperties & Record<`--${string}`, string>;
+
+// Productos de hoy que flotan en la portada de la tienda (los mismos recortes de la portada de benechito.com).
+const VITRINA: { src: string; alt: string; w: number; h: number; s: Var }[] = [
+  { src: "/flotantes/tuyyo-grande.webp", alt: "Tú y Yo Benechito", w: 463, h: 520,
+    s: { left: "14%", top: "4%", width: "48%", "--z": "40px", "--r": "-6deg", "--t": "6.5s" } },
+  { src: "/flotantes/bacha.webp", alt: "Bachas de helado de 5 litros", w: 440, h: 367,
+    s: { right: "0%", top: "8%", width: "42%", "--z": "-20px", "--r": "9deg", "--t": "7.6s", "--dl": "-2s" } },
+  { src: "/flotantes/leche.webp", alt: "Paletas de leche Benechito", w: 352, h: 394,
+    s: { left: "-2%", top: "44%", width: "31%", "--z": "120px", "--r": "-16deg", "--t": "7s", "--dl": "-1s" } },
+  { src: "/flotantes/agua.webp", alt: "Paletas de agua Benechito", w: 283, h: 340,
+    s: { right: "2%", top: "44%", width: "22%", "--z": "90px", "--r": "15deg", "--t": "5.6s", "--dl": "-3s" } },
+  { src: "/flotantes/postres.webp", alt: "Postres helados Benechito de 500 ml", w: 435, h: 319,
+    s: { right: "10%", bottom: "0%", width: "46%", "--z": "150px", "--r": "4deg", "--t": "6.8s", "--dl": "-4s" } },
+];
+
+// Páginas del catálogo por mayor (precios por cantidad), al final de la tienda.
+const CATALOGO = [
+  { src: "/catalogo/paginas/resumen.webp", alt: "Resumen de precios por mayor Benechito" },
+  { src: "/catalogo/paginas/tu-y-yo.webp", alt: "Tú y Yo: precios por cantidad" },
+  { src: "/catalogo/paginas/paleta-leche.webp", alt: "Paleta de leche: precios por cantidad" },
+  { src: "/catalogo/paginas/paleta-agua.webp", alt: "Paleta de agua: precios por cantidad" },
+  { src: "/catalogo/paginas/postres.webp", alt: "Postres de 500 ml: precios por cantidad" },
+  { src: "/catalogo/paginas/bacha-5l.webp", alt: "Bacha de 5 litros: precios por cantidad" },
+];
+
+// Granas de colores que caen sobre la portada azul.
+const CHISPAS = [
+  [6, "#f28a1e", 8, 0], [18, "#ffffff", 11, -4], [31, "#e23b2c", 9, -7], [44, "#eccb78", 12, -2],
+  [57, "#2f9e44", 10, -6], [70, "#ffffff", 13, -3], [83, "#f28a1e", 9.5, -8], [94, "#eccb78", 11.5, -5],
+] as const;
 
 const KEY = (id: string, sabor: string) => `${id}::${sabor}`;
 
@@ -285,6 +317,12 @@ export default function Tienda({
           {/* rayos + sellos de marca de fondo */}
           <div className="pointer-events-none absolute inset-0" style={{ background: "repeating-conic-gradient(from 0deg at 50% 18%, rgba(255,255,255,0.10) 0deg 7deg, transparent 7deg 15deg)" }} />
           <div className="bg-sellos pointer-events-none absolute inset-0 opacity-[0.06]" />
+          <div className="aurora" aria-hidden><span className="a1" /><span className="a2" /><span className="a3" /></div>
+          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+            {CHISPAS.map(([x, c, t, dl], i) => (
+              <span key={i} className="chispa" style={{ left: `${x}%`, background: c, "--t": `${t}s`, "--dl": `${dl}s` } as Var} />
+            ))}
+          </div>
           <div className="relative grid items-center gap-4 p-6 sm:grid-cols-2 sm:p-8">
             {/* Texto + logo */}
             <div className="text-center sm:text-left">
@@ -296,19 +334,26 @@ export default function Tienda({
               )}
               <p className="script mt-1 text-2xl text-white drop-shadow-sm">Hecho a lo Benechito ♥</p>
               <p className="mt-1 text-sm font-bold uppercase tracking-wider text-white/85">Productos Artesanales Helados</p>
-              <p className="mt-3 font-display text-3xl font-extrabold leading-tight text-white drop-shadow sm:text-4xl">Irresistible <span className="text-dorado-2">Sabor Artesanal</span></p>
+              <p className="mt-3 font-display text-3xl font-extrabold leading-tight text-white drop-shadow sm:text-4xl">Irresistible <span className="texto-brillo">Sabor Artesanal</span></p>
               <div className="mt-4 flex flex-wrap justify-center gap-2 text-xs font-bold text-azul sm:justify-start">
                 <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">🏪 Retiro en local</span>
                 <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">🚚 Reparto a negocios</span>
                 {mpActivo && <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">💳 Pago en línea</span>}
               </div>
             </div>
-            {/* Vitrina de productos actuales (paletas premium, postres redondos, bandejas de cuchuflís) */}
-            <div className="grid grid-cols-3 gap-2 sm:gap-3">
-              {["/catalogo/paletas-premium-coleccion.jpg", "/catalogo/postre-kiss-chocolate.jpg", "/catalogo/postre-frutos-rojos.jpg", "/catalogo/cuchufli-bandeja-frambuesa.jpg", "/catalogo/cuchufli-bandeja-manjar.jpg", "/catalogo/paletas-surtidas.jpg"].map((src) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={src} src={src} alt="Producto Benechito" className="aspect-square w-full rounded-2xl object-cover shadow-lg ring-2 ring-white/70" />
-              ))}
+            {/* Vitrina: los productos de hoy flotando en 3D (mismas piezas que la portada) */}
+            <div className="flex justify-center" data-entra="giro">
+              <div className="escena escena--tienda">
+                <div className="escena__mundo">
+                  <div className="escena__anillo" />
+                  <div className="escena__anillo escena__anillo--2" />
+                  <div className="escena__disco" />
+                  {VITRINA.map((p) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={p.src} src={p.src} alt={p.alt} width={p.w} height={p.h} className="pieza" style={p.s} />
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -408,6 +453,28 @@ export default function Tienda({
                 </div>
               </section>
             ))}
+
+            {/* Catálogo por mayor: las páginas con precios por cantidad (se deslizan hacia el lado) */}
+            <section id="catalogo" className="mt-10 scroll-mt-24">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <span className="script text-xl text-naranja">Mientras más llevas, más barato</span>
+                  <h2 className="font-display text-2xl font-extrabold text-tinta sm:text-3xl">Catálogo por mayor 📒</h2>
+                  <p className="text-sm text-choco-2">Así te sale cada producto según la cantidad. Desliza para ver todos.</p>
+                </div>
+                <a href="/catalogo/benechito-mayorista.pdf" target="_blank" rel="noopener noreferrer"
+                  className="btn-luz rounded-full bg-azul px-5 py-2.5 text-sm font-extrabold text-white shadow-md active:scale-95">📄 Descargar catálogo</a>
+              </div>
+              <div className="-mx-4 mt-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 [scrollbar-width:none]">
+                {CATALOGO.map((c) => (
+                  <a key={c.src} href={c.src} target="_blank" rel="noopener noreferrer"
+                    className="w-[78%] shrink-0 snap-center overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-crema-2 transition hover:-translate-y-1 sm:w-[42%]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={c.src} alt={c.alt} width={900} height={1125} loading="lazy" className="h-auto w-full" />
+                  </a>
+                ))}
+              </div>
+            </section>
 
             {/* Publicidad: reparto / Punto Benechito (con góndola de dulces) */}
             <section className="relative mt-10 overflow-hidden rounded-3xl bg-gradient-to-br from-[#1e6b3a] to-[#0f4d28] p-6 text-white shadow-xl sm:p-8">

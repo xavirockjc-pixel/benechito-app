@@ -6,8 +6,8 @@ type Var = CSSProperties & Record<`--${string}`, string>;
 
 // Productos recortados que flotan en la escena 3D (posición en % de la escena, profundidad en px).
 const PIEZAS: { src: string; alt: string; w: number; h: number; s: Var }[] = [
-  { src: "/flotantes/premium.webp", alt: "Paletas premium Benechito", w: 444, h: 520,
-    s: { left: "4%", top: "2%", width: "27%", "--z": "-30px", "--r": "-12deg", "--t": "8s", "--dl": "-2s" } },
+  { src: "/flotantes/bacha.webp", alt: "Bachas de helado Benechito de 5 litros", w: 440, h: 367,
+    s: { left: "0%", top: "6%", width: "36%", "--z": "-30px", "--r": "-10deg", "--t": "8s", "--dl": "-2s" } },
   { src: "/flotantes/tuyyo-grande.webp", alt: "Paletas Tú y Yo Benechito", w: 463, h: 520,
     s: { left: "24%", top: "12%", width: "50%", "--z": "40px", "--r": "-6deg", "--t": "6.5s" } },
   { src: "/flotantes/leche.webp", alt: "Paletas de leche Benechito", w: 352, h: 394,
