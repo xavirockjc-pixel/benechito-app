@@ -149,9 +149,11 @@ export async function crearPedidoTienda(formData: FormData) {
   // vendedor; el retiro y el despacho con moto (en zona) los gestiona el LOCAL.
   const destino = tipoEntrega === "reparto" ? "reparto" : "local";
   const TARIFA_LABEL: Record<string, string> = { detalle: "Consumidor/detalle", online: "Promocional online", comerciante: "Mayorista/comerciante", distribuidor: "Distribuidor" };
+  // Ruta fija entre San Pedro y Lota; el resto de las comunas va agendado (un día a la semana).
+  const tipoReparto = ["Coronel", "Lota", "San Pedro"].includes(comuna) ? "Reparto de ruta" : "Reparto agendado";
   const entregaTxt = entrega !== "despacho"
     ? "Retira en local"
-    : `Reparto de ruta · ${comuna || "comuna sin indicar"}${direccion ? ` · ${direccion}` : ""}`;
+    : `${tipoReparto} · ${comuna || "comuna sin indicar"}${direccion ? ` · ${direccion}` : ""}`;
   const notas = [
     esNegocio ? "Cliente: Negocio" : "Cliente: Particular",
     `Tarifa: ${TARIFA_LABEL[tarifa] ?? tarifa}`,
@@ -197,7 +199,7 @@ export async function crearPedidoTienda(formData: FormData) {
     const destinoNum = paraVendedor ? process.env.NOTIF_VENDEDOR_WHATSAPP : process.env.NOTIF_LOCAL_WHATSAPP;
     if (destinoNum) {
       const quien = paraVendedor ? "🚚 RUTA (vendedor)" : "🏪 LOCAL";
-      const entregaMsg = tipoEntrega === "retiro" ? "🏪 Retiro en local" : `🚚 Reparto de ruta · ${comuna}`;
+      const entregaMsg = tipoEntrega === "retiro" ? "🏪 Retiro en local" : `🚚 ${tipoReparto} · ${comuna}`;
       await enviarWhatsApp({
         telefono: destinoNum,
         mensaje: `🔔 *NUEVO PEDIDO WEB* — ${quien}\n👤 ${nombre}${telefono ? ` · ${telefono}` : ""}\n${entregaMsg}${direccion ? `\n🏠 ${direccion}` : ""}\n\n${lineasMsg}\n💰 $${totalMsg.toLocaleString("es-CL")} ${pedido.pagado ? "(pagado)" : "(por cobrar)"}\n\n→ Confírmalo en la app.`,
