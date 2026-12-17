@@ -3,6 +3,7 @@ import { site } from "@/lib/config";
 import { mpConfigurado } from "@/lib/mercadopago";
 import Tienda from "./Tienda";
 import { stockBodegaPorProducto, estadoDisponible } from "@/lib/disponibilidad";
+import { MIXTO, leerComponentes, listaSabores, type CompSpec } from "@/lib/sabores-eleccion";
 
 export const dynamic = "force-dynamic";
 
@@ -72,13 +73,14 @@ export default async function TiendaPage({ searchParams }: { searchParams: Promi
     (saboresPorLinea[s.linea] ??= []).push(s.nombre);
     if (s.descripcion || s.fotoUrl) infoSabor[norm(s.nombre)] = { desc: s.descripcion, foto: s.fotoUrl };
   }
-  // Sabores del producto (con info): propios (saboresTienda) o los de su línea; sin los agotados; + mixto.
+  // Sabores del producto (con info): propios (saboresTienda) o los de su línea; + mixto.
+  // Los agotados (bodega los marca) se muestran tachados y no se pueden elegir.
   const saboresDe = (prod: { saboresTienda: string | null; saboresNoDisp: string | null; permiteMixto: boolean; linea: string }) => {
-    const propios = (prod.saboresTienda ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+    const propios = listaSabores(prod.saboresTienda);
     const base = propios.length > 0 ? propios : (saboresPorLinea[prod.linea] ?? []);
-    const noDisp = new Set((prod.saboresNoDisp ?? "").split(",").map((x) => x.trim()).filter(Boolean));
-    const nombres = [...(prod.permiteMixto ? ["🎲 Mixto al azar"] : []), ...base.filter((s) => !noDisp.has(s))];
-    return nombres.map((nombre) => ({ nombre, ...(infoSabor[norm(nombre)] ?? { desc: null, foto: null }) }));
+    const noDisp = new Set(listaSabores(prod.saboresNoDisp));
+    const nombres = [...(prod.permiteMixto ? [MIXTO] : []), ...base];
+    return nombres.map((nombre) => ({ nombre, agotado: noDisp.has(nombre), ...(infoSabor[norm(nombre)] ?? { desc: null, foto: null }) }));
   };
 
   // Grupo Helados / Dulces por línea (o por nombre, para combos con línea "otro").
@@ -107,6 +109,23 @@ export default async function TiendaPage({ searchParams }: { searchParams: Promi
     }
   }
 
+  // Promos y box: los sabores de cada producto que traen (Tú y Yo, paletas, postres...).
+  const specs = new Map<string, CompSpec[]>();
+  for (const { producto } of porProd.values()) {
+    const c = leerComponentes(producto.componentesPromo);
+    if (c.length > 0) specs.set(producto.id, c);
+  }
+  const skus = [...new Set([...specs.values()].flat().map((c) => c.sku).filter((s): s is string => !!s))];
+  const compProds = skus.length
+    ? await prisma.producto.findMany({ where: { sku: { in: skus } }, select: { sku: true, saboresTienda: true, saboresNoDisp: true, linea: true } })
+    : [];
+  const compPorSku = new Map(compProds.map((p) => [p.sku!, p]));
+  const componentesDe = (id: string) =>
+    (specs.get(id) ?? []).map((c) => {
+      const cp = c.sku ? compPorSku.get(c.sku) : undefined;
+      return { nombre: c.nombre, und: c.und, max: c.sabores, sabores: cp ? saboresDe({ ...cp, permiteMixto: false }) : [] };
+    });
+
   // Disponibilidad según el stock que registra Bodega (solo productos que bodega cuenta).
   const stockBodega = await stockBodegaPorProducto([...porProd.keys()]);
 
@@ -129,6 +148,9 @@ export default async function TiendaPage({ searchParams }: { searchParams: Promi
       minReparto: producto.minReparto ?? 0, // desde cuántas und hay reparto (solo negocios)
       disponible: estadoDisponible(stockBodega.get(producto.id), producto.minTienda ?? 1),
       pronto: producto.tiendaPronto,
+      // Recargo por elegir sabor: productos con "al azar" (por unidad) y promos/box (por box).
+      recargo: producto.seccion === "promo" || producto.permiteMixto ? producto.recargoSabor : 0,
+      componentes: componentesDe(producto.id),
     }))
     .sort((a, b) => a.nombre.localeCompare(b.nombre));
 

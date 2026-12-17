@@ -134,6 +134,11 @@ model Producto {
   // "Pronto" en la tienda: se muestra pero no se puede pedir (promos y box sin producto).
   // Se prende y apaga desde Bodega > Sabores tienda.
   tiendaPronto Boolean @default(false)
+  // Recargo en pesos cuando el cliente ELIGE el sabor (al azar = precio normal).
+  // Productos: por unidad, solo si tienen "Mixto al azar". Promos y box: por box.
+  recargoSabor Int     @default(0)
+  // Promos y box: productos que traen y cuántos sabores se eligen de cada uno (JSON).
+  componentesPromo String?
 
   instalaciones   PuntoProducto[]
   reposicionItems ReposicionItem[]

@@ -27,11 +27,11 @@ INSERT INTO _promo VALUES
   ('prod_promo_tyy', 'Promo 7', 'Promo 30 und', '/productos/promos/tyy.jpg', 10000,
    '30 Tú y Yo. Sabores a elección según disponibilidad.'),
   ('prod_box_clasica', 'Box Clásica', 'Box surtida 50 und', '/productos/promos/box-clasica.jpg', 12500,
-   '20 Tú y Yo + 20 paletas de leche + 10 paletas de agua. 2 sabores por producto, mitad y mitad, entre los disponibles del día: escríbelos en Notas del pedido.'),
+   '20 Tú y Yo + 20 paletas de leche + 10 paletas de agua. 2 sabores por producto, mitad y mitad, entre los disponibles del día: elígelos al pedir o déjalos al azar.'),
   ('prod_box_postre_paleta', 'Box Postre y Paleta', 'Box surtida 24 und', '/productos/promos/box-postre-y-paleta.jpg', 11500,
-   '4 postres de 500 ml + 10 Tú y Yo + 10 paletas de leche. 2 sabores por producto, mitad y mitad, entre los disponibles del día: escríbelos en Notas del pedido.'),
+   '4 postres de 500 ml + 10 Tú y Yo + 10 paletas de leche. 2 sabores por producto, mitad y mitad, entre los disponibles del día: elígelos al pedir o déjalos al azar.'),
   ('prod_box_fiesta', 'Box Fiesta', 'Box surtida 62 und', '/productos/promos/box-fiesta.jpg', 17000,
-   '20 Tú y Yo + 20 paletas de leche + 20 paletas de agua + 2 postres de 500 ml. 2 sabores por producto, mitad y mitad, entre los disponibles del día: escríbelos en Notas del pedido.');
+   '20 Tú y Yo + 20 paletas de leche + 20 paletas de agua + 2 postres de 500 ml. 2 sabores por producto, mitad y mitad, entre los disponibles del día: elígelos al pedir o déjalos al azar.');
 
 INSERT INTO "Producto" ("id", "linea", "nombre", "formato", "tipo", "seccion", "activo", "soloLocal",
   "publicarTienda", "minTienda", "pasoTienda", "descripcion", "fotoUrl", "tiendaPronto")

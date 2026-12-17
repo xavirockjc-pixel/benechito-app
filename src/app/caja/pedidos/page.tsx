@@ -56,7 +56,7 @@ export default async function PedidosLocal() {
               (p.negocio?.direccion ? `🏠 ${p.negocio.direccion}\n` : "") +
               (mapa ? `📍 ${mapa}\n` : "") +
               (p.fechaAgenda ? `📅 ${new Date(p.fechaAgenda).toLocaleDateString("es-CL", { day: "2-digit", month: "short" })} ${fmtHora(p.fechaAgenda)}\n` : "") +
-              `📦 Pedido:\n${p.items.map((it) => `• ${it.cantidad}x ${it.producto.nombre}`).join("\n")}\n` +
+              `📦 Pedido:\n${p.items.map((it) => `• ${it.cantidad}x ${it.producto.nombre}${it.sabor ? ` (${it.sabor})` : ""}`).join("\n")}\n` +
               `${p.pagado ? "💰 Pagado" : `⏳ Cobrar $${totalPed.toLocaleString("es-CL")}`}`;
             const waReparto = `https://wa.me/?text=${encodeURIComponent(msgReparto)}`;
             return (
@@ -84,7 +84,7 @@ export default async function PedidosLocal() {
                 <ul className="mt-2 rounded-lg bg-slate-50 p-2 text-sm">
                   {p.items.map((it) => (
                     <li key={it.id} className="flex justify-between py-0.5">
-                      <span className="text-slate-700">{it.cantidad}x {it.producto.nombre}</span>
+                      <span className="text-slate-700">{it.cantidad}x {it.producto.nombre}{it.sabor && <span className="block text-xs font-semibold text-[#b45309]">🍧 {it.sabor}</span>}</span>
                     </li>
                   ))}
                 </ul>

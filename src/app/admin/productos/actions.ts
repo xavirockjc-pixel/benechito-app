@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { usuarioActual } from "@/lib/auth";
+import { ROLES_FULL, ROLES_BODEGA, ROLES_CAJA, ROLES_PRODUCCION } from "@/lib/dominio/permisos";
 
 const val = (fd: FormData, k: string) => {
   const v = fd.get(k);
@@ -122,6 +124,7 @@ const listaSabores = (s: string | null) => (s ?? "").split(",").map((x) => x.tri
 
 /** Marca/desmarca un sabor como disponible hoy (para que el cliente vea solo los que hay). */
 export async function toggleSaborDisponible(formData: FormData) {
+  if (!(await esEquipo())) return;
   const id = val(formData, "id");
   const sabor = val(formData, "sabor");
   if (!id || !sabor) return;
@@ -132,38 +135,62 @@ export async function toggleSaborDisponible(formData: FormData) {
   else noDisp.add(sabor); // estaba disponible → ahora no
   await prisma.producto.update({ where: { id }, data: { saboresNoDisp: [...noDisp].join(", ") || null } });
   revalidatePath("/admin/productos/disponibilidad");
-  revalidatePath("/tienda");
+  revalidarSabores();
 }
 
 /** Marca TODOS los sabores de un producto como disponibles (limpia el "no disponible"). */
 export async function marcarTodosDisponibles(formData: FormData) {
+  if (!(await esEquipo())) return;
   const id = val(formData, "id");
   if (!id) return;
   await prisma.producto.update({ where: { id }, data: { saboresNoDisp: null } });
   revalidatePath("/admin/productos/disponibilidad");
+  revalidarSabores();
+}
+
+/** Quien cambia sabores, promos y recargos debe tener sesión del equipo (no un cliente). */
+async function esEquipo() {
+  const u = await usuarioActual();
+  return !!u && [...ROLES_FULL, ...ROLES_BODEGA, ...ROLES_CAJA, ...ROLES_PRODUCCION].includes(u.rol);
+}
+/** Refresca la tienda y las pestañas de sabores del local y de bodega. */
+function revalidarSabores() {
   revalidatePath("/tienda");
+  revalidatePath("/caja/sabores");
+  revalidatePath("/bodega/sabores");
+}
+
+/** Recargo (pesos) cuando el cliente elige el sabor en vez de "al azar". */
+export async function guardarRecargoSabor(formData: FormData) {
+  if (!(await esEquipo())) return;
+  const id = val(formData, "id");
+  if (!id) return;
+  const n = Math.round(Number(String(formData.get("recargo") ?? "0").replace(/[^0-9]/g, "")) || 0);
+  await prisma.producto.update({ where: { id }, data: { recargoSabor: Math.max(0, Math.min(n, 100000)) } });
+  revalidarSabores();
 }
 
 /** Activa (se puede pedir) o deja en "Pronto" (se ve, pero no se puede pedir) un producto de la tienda. */
 export async function toggleTiendaPronto(formData: FormData) {
+  if (!(await esEquipo())) return;
   const id = val(formData, "id");
   if (!id) return;
   const prod = await prisma.producto.findUnique({ where: { id }, select: { tiendaPronto: true } });
   if (!prod) return;
   await prisma.producto.update({ where: { id }, data: { tiendaPronto: !prod.tiendaPronto } });
-  revalidatePath("/bodega/sabores");
-  revalidatePath("/tienda");
+  revalidarSabores();
 }
 
 /** Activa/desactiva la opción "Mixto al azar" de un producto. */
 export async function togglePermiteMixto(formData: FormData) {
+  if (!(await esEquipo())) return;
   const id = val(formData, "id");
   if (!id) return;
   const prod = await prisma.producto.findUnique({ where: { id }, select: { permiteMixto: true } });
   if (!prod) return;
   await prisma.producto.update({ where: { id }, data: { permiteMixto: !prod.permiteMixto } });
   revalidatePath("/admin/productos/disponibilidad");
-  revalidatePath("/tienda");
+  revalidarSabores();
 }
 
 /** Marca/desmarca un producto para la tienda (toggle rápido desde la galería). */

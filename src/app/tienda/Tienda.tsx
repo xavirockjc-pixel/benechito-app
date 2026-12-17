@@ -8,10 +8,12 @@ import { crearPedidoTienda } from "./actions";
 import UbicacionCliente from "./UbicacionCliente";
 import CarruselFotos from "@/app/_shared/CarruselFotos";
 import ComoPedir from "@/app/_shared/ComoPedir";
+import { conEleccion, textoEleccion } from "@/lib/sabores-eleccion";
 
-type SaborInfo = { nombre: string; desc: string | null; foto: string | null };
+type SaborInfo = { nombre: string; desc: string | null; foto: string | null; agotado?: boolean };
+type Componente = { nombre: string; und: number; max: number; sabores: SaborInfo[] };
 type Tramo = { desde: number; precio: number };
-type Prod = { id: string; nombre: string; descripcion: string | null; formato: string | null; seccion: string; fotoUrl: string | null; fotos?: string[]; precios: Record<string, number>; tramos?: Record<string, Tramo[]>; sabores: SaborInfo[]; grupo: string; min: number; max: number; paso: number; minReparto: number; disponible?: Disponibilidad; pronto?: boolean };
+type Prod = { id: string; nombre: string; descripcion: string | null; formato: string | null; seccion: string; fotoUrl: string | null; fotos?: string[]; precios: Record<string, number>; tramos?: Record<string, Tramo[]>; sabores: SaborInfo[]; grupo: string; min: number; max: number; paso: number; minReparto: number; disponible?: Disponibilidad; pronto?: boolean; recargo?: number; componentes?: Componente[] };
 type Tarifa = { codigo: string; label: string; icono: string; cond: string; privado?: boolean };
 
 const GRUPOS = [
@@ -54,6 +56,7 @@ export default function Tienda({
   const byId = useMemo(() => new Map(productos.map((p) => [p.id, p])), [productos]);
   const [cart, setCart] = useState<Record<string, number>>({}); // key = id::sabor -> cantidad
   const [sel, setSel] = useState<Record<string, string>>({}); // sabor elegido por producto
+  const [elec, setElec] = useState<Record<string, string[][]>>({}); // promos y box: sabores por producto que traen
   const [tarifa, setTarifa] = useState(tarifaInicial ?? tarifas[0]?.codigo ?? "detalle");
   const [abierto, setAbierto] = useState(false);
   // Tipo de cliente: el reparto es SOLO para negocios; los particulares solo retiran.
@@ -118,6 +121,7 @@ export default function Tienda({
     const qty = qtyPorProd[id] ?? cant;
     let pr = p.precios[tarifa] ?? Object.values(p.precios)[0] ?? 0;
     if (tramos.length > 0) { pr = tramos[0].precio; for (const t of tramos) if (qty >= t.desde) pr = t.precio; }
+    if (conEleccion(sabor)) pr += p.recargo ?? 0; // eligió sabor (no al azar)
     return { k, id, sabor, p, cant, precio: pr, sub: pr * cant };
   }).filter(Boolean) as { k: string; id: string; sabor: string; p: Prod; cant: number; precio: number; sub: number }[], [cart, byId, tarifa, qtyPorProd]);
 
@@ -141,12 +145,37 @@ export default function Tienda({
   const waPunto = whatsappLink("¡Hola Benechito! Quiero llevar un Punto Benechito o inscribirme para reparto 🙌");
   const waComercial = whatsappLink("¡Hola Benechito! Tengo una consulta comercial 🙌");
 
+  // Sabor elegido: el que marcó el cliente si sigue disponible; si no, el primero que hay.
+  const saborDe = (p: Prod) => {
+    const marcado = sel[p.id];
+    if (marcado && p.sabores.some((s) => s.nombre === marcado && !s.agotado)) return marcado;
+    return p.sabores.find((s) => !s.agotado)?.nombre ?? "";
+  };
+  const esPromoConSabores = (p: Prod) => (p.componentes?.length ?? 0) > 0;
+  const saborPromo = (p: Prod) => textoEleccion(p.componentes ?? [], elec[p.id] ?? []);
+  const toggleSaborPromo = (p: Prod, i: number, nombre: string) => setElec((e) => {
+    const actual = (e[p.id] ?? []).map((x) => [...x]);
+    while (actual.length <= i) actual.push([]);
+    const max = p.componentes?.[i]?.max ?? 1;
+    if (actual[i].includes(nombre)) actual[i] = actual[i].filter((x) => x !== nombre);
+    else if (actual[i].length < max) actual[i] = [...actual[i], nombre];
+    return { ...e, [p.id]: actual };
+  });
+  const azarPromo = (p: Prod, i: number) => setElec((e) => {
+    const actual = (e[p.id] ?? []).map((x) => [...x]);
+    while (actual.length <= i) actual.push([]);
+    actual[i] = [];
+    return { ...e, [p.id]: actual };
+  });
+
   // Tarjeta de producto (se usa en las dos secciones).
   const renderCard = (p: Prod) => {
     const grad = GRAD[p.seccion] ?? GRAD.propio;
     const enCarro = enCarroProd(p.id);
-    const saborSel = sel[p.id] ?? (p.sabores[0]?.nombre ?? "");
+    const saborSel = saborDe(p);
     const saborObj = p.sabores.find((s) => s.nombre === saborSel);
+    const hayDisp = p.sabores.filter((s) => !s.agotado).length;
+    const sinSabores = p.sabores.length > 0 && hayDisp === 0;
     return (
       <div key={p.id} className="group flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-crema-2 transition hover:-translate-y-1 hover:shadow-xl">
         <button type="button" onClick={() => setDetalleProd(p)} className="relative aspect-square w-full overflow-hidden bg-white" title="Ver detalle del producto">
@@ -167,7 +196,7 @@ export default function Tienda({
           {p.pronto && <span className="mt-1 inline-block w-fit rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700">⏳ Pronto</span>}
           {!p.pronto && p.disponible && <span className={`mt-1 inline-block w-fit rounded-full px-2 py-0.5 text-[11px] font-bold ${ETIQUETA_DISP[p.disponible].clase}`}>{ETIQUETA_DISP[p.disponible].txt}</span>}
           {(p.descripcion || p.formato) && <p className="mt-0.5 line-clamp-2 text-xs text-choco-2">{p.descripcion || p.formato}</p>}
-          {p.sabores.length > 0 && <p className="mt-0.5 text-[11px] font-semibold text-naranja">{p.sabores.length} sabores</p>}
+          {p.sabores.length > 0 && <p className="mt-0.5 text-[11px] font-semibold text-naranja">{hayDisp === p.sabores.length ? `${p.sabores.length} sabores` : `${hayDisp} de ${p.sabores.length} sabores hoy`}</p>}
           {!privada && packDe(p) > 1 && <p className="mt-0.5 text-[11px] font-semibold text-choco-2">Pack de {packDe(p)} und · {fmtCLP(precioDe(p))} c/u</p>}
           {!privada && tramosDe(p).length > 1 && <p className="mt-0.5 text-[11px] font-bold text-green-600">💰 Por mayor desde {fmtCLP(tramosDe(p)[tramosDe(p).length - 1].precio)} c/u</p>}
           {p.min > 1 && packDe(p) !== p.min && <p className="text-[11px] text-choco-2">Mínimo {p.min}{p.max > 0 ? ` · máx ${p.max}` : ""}</p>}
@@ -175,11 +204,14 @@ export default function Tienda({
             {p.sabores.length > 0 && (
               <div className="flex items-center gap-1.5">
                 <select value={saborSel} onChange={(e) => setSel((s) => ({ ...s, [p.id]: e.target.value }))} className="min-w-0 flex-1 rounded-lg border border-crema-2 bg-crema/40 px-2 py-2 text-xs font-semibold text-tinta">
-                  {p.sabores.map((sb) => <option key={sb.nombre} value={sb.nombre}>{sb.nombre}</option>)}
+                  {p.sabores.map((sb) => <option key={sb.nombre} value={sb.nombre} disabled={sb.agotado}>{sb.agotado ? `✕ ${sb.nombre} (agotado)` : sb.nombre}</option>)}
                 </select>
                 <button type="button" onClick={() => saborObj && setDetalleSabor(saborObj)} title="¿Cómo es este sabor?"
                   className="shrink-0 rounded-lg bg-azul/10 px-2 py-2 text-sm font-bold text-azul active:scale-90">ⓘ</button>
               </div>
+            )}
+            {!privada && (p.recargo ?? 0) > 0 && (
+              <p className="text-[11px] font-semibold text-choco-2">🎲 Al azar: precio normal · Eligiendo sabor: +{fmtCLP(p.recargo ?? 0)} {esPromoConSabores(p) ? "por box" : "c/u"}</p>
             )}
             {privada ? (
               <a href={mailtoDistrib} className="block w-full rounded-xl bg-[#6b3f1d] py-2.5 text-center text-sm font-extrabold text-white shadow-sm transition active:scale-95">
@@ -188,6 +220,14 @@ export default function Tienda({
             ) : p.pronto ? (
               <button type="button" disabled className="w-full cursor-not-allowed rounded-xl bg-crema-2 py-2.5 text-sm font-extrabold text-choco-2">
                 ⏳ Pronto
+              </button>
+            ) : sinSabores ? (
+              <button type="button" disabled className="w-full cursor-not-allowed rounded-xl bg-crema-2 py-2.5 text-sm font-extrabold text-choco-2">
+                Sin sabores hoy
+              </button>
+            ) : esPromoConSabores(p) ? (
+              <button type="button" onClick={() => setDetalleProd(p)} className="w-full rounded-xl bg-azul py-2.5 text-sm font-extrabold text-white shadow-sm transition active:scale-95 hover:bg-azul-2">
+                🎨 Elegir sabores
               </button>
             ) : (
               <button onClick={() => agregar(p.id, saborSel)} className="w-full rounded-xl bg-azul py-2.5 text-sm font-extrabold text-white shadow-sm transition active:scale-95 hover:bg-azul-2">
@@ -260,6 +300,26 @@ export default function Tienda({
           </div>
         ) : (
           <>
+            {/* Selector de tarifa (tipo de cliente) — los precios cambian solos */}
+            {tarifas.length > 1 && (
+              <div className="mt-5 rounded-2xl border-2 border-azul/30 bg-white p-4 shadow-sm">
+                <p className="font-display text-xl font-extrabold text-tinta">¿Quién eres? 👋</p>
+                <p className="mb-3 text-xs text-choco-2">Elige tu perfil y verás tus precios y promociones (en pesos chilenos).</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {tarifas.map((t) => {
+                    const activo = tarifa === t.codigo;
+                    return (
+                      <button key={t.codigo} onClick={() => setTarifa(t.codigo)}
+                        className={`rounded-xl border-2 px-3 py-2 text-left transition active:scale-95 ${activo ? "border-azul bg-azul/10" : "border-crema-2 bg-white hover:border-crema-2"}`}>
+                        <span className={`block text-sm font-extrabold ${activo ? "text-azul" : "text-tinta"}`}>{t.icono} {t.label}</span>
+                        <span className="block text-[11px] text-choco-2">{t.cond}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Cómo pedir, paso a paso (plegable para no estorbar) */}
             <details className="group mt-5 overflow-hidden rounded-2xl border border-crema-2 bg-white shadow-sm">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-extrabold text-tinta">
@@ -277,25 +337,6 @@ export default function Tienda({
               <p><b className="text-tinta">🚚 Reparto solo a negocios</b><br />Desde el pack de fábrica (50 und; postres 16), en el día de ruta entre San Pedro y Lota. Chiguayante, Hualpén, Talcahuano y otras comunas: un día a la semana, agendado (desde 6 pedidos o más de 500 und).</p>
               <p><b className="text-tinta">💳 Pago</b><br />{mpActivo ? "En línea con Mercado Pago al enviar tu pedido." : "Te contactamos por WhatsApp para confirmar el pago."}</p>
             </div>
-
-            {/* Selector de tarifa (tipo de cliente) — los precios cambian solos */}
-            {tarifas.length > 1 && (
-              <div className="mt-5 rounded-2xl border border-crema-2 bg-white p-3 shadow-sm">
-                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-choco-2">¿Quién eres? Elige tu perfil y verás tus precios (en pesos chilenos):</p>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {tarifas.map((t) => {
-                    const activo = tarifa === t.codigo;
-                    return (
-                      <button key={t.codigo} onClick={() => setTarifa(t.codigo)}
-                        className={`rounded-xl border-2 px-3 py-2 text-left transition active:scale-95 ${activo ? "border-azul bg-azul/10" : "border-crema-2 bg-white hover:border-crema-2"}`}>
-                        <span className={`block text-sm font-extrabold ${activo ? "text-azul" : "text-tinta"}`}>{t.icono} {t.label}</span>
-                        <span className="block text-[11px] text-choco-2">{t.cond}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
 
             {/* Distribución: precios privados, se entregan por correo */}
             {privada && (
@@ -521,18 +562,55 @@ export default function Tienda({
                   <p className="bg-green-50 px-3 py-1.5 text-[11px] font-semibold text-green-700">Mientras más llevas, más barato. El carrito lo calcula solo. 🛒</p>
                 </div>
               )}
-              {detalleProd.sabores.length > 0 && (
-                <div className="mt-3">
-                  <p className="text-xs font-bold uppercase tracking-wide text-choco-2">Sabores ({detalleProd.sabores.length})</p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {detalleProd.sabores.map((sb) => (
-                      <button key={sb.nombre} type="button"
-                        onClick={() => (sb.desc || sb.foto) ? setDetalleSabor(sb) : undefined}
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${sb.desc || sb.foto ? "bg-azul/10 text-azul" : "bg-crema text-choco-2"}`}>
-                        {sb.nombre}{(sb.desc || sb.foto) ? " ⓘ" : ""}
-                      </button>
-                    ))}
+              {detalleProd.sabores.length > 0 && !esPromoConSabores(detalleProd) && (() => {
+                const elegido = saborDe(detalleProd);
+                const info = detalleProd.sabores.find((s) => s.nombre === elegido && (s.desc || s.foto));
+                return (
+                  <div className="mt-3">
+                    <p className="text-xs font-bold uppercase tracking-wide text-choco-2">Elige tu sabor ({detalleProd.sabores.filter((s) => !s.agotado).length} hoy)</p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {detalleProd.sabores.map((sb) => (
+                        <button key={sb.nombre} type="button" disabled={sb.agotado}
+                          onClick={() => setSel((s) => ({ ...s, [detalleProd.id]: sb.nombre }))}
+                          title={sb.agotado ? "Agotado por hoy" : undefined}
+                          className={`rounded-full px-3 py-1 text-xs font-semibold transition ${sb.agotado ? "cursor-not-allowed bg-slate-100 text-slate-400 line-through" : elegido === sb.nombre ? "bg-azul text-white shadow" : "bg-crema text-choco-2 ring-1 ring-crema-2 active:scale-95"}`}>
+                          {sb.nombre}
+                        </button>
+                      ))}
+                    </div>
+                    {info && <button type="button" onClick={() => setDetalleSabor(info)} className="mt-1.5 text-xs font-bold text-azul">ⓘ ¿Cómo es {info.nombre}?</button>}
+                    {(detalleProd.recargo ?? 0) > 0 && <p className="mt-1 text-[11px] font-semibold text-choco-2">🎲 Al azar: precio normal · Eligiendo sabor: +{fmtCLP(detalleProd.recargo ?? 0)} c/u</p>}
                   </div>
+                );
+              })()}
+              {esPromoConSabores(detalleProd) && (
+                <div className="mt-3 space-y-3">
+                  <p className="text-xs font-bold uppercase tracking-wide text-choco-2">Elige los sabores, o déjalos al azar</p>
+                  {(detalleProd.componentes ?? []).map((c, i) => {
+                    const marcados = elec[detalleProd.id]?.[i] ?? [];
+                    return (
+                      <div key={c.nombre} className="rounded-xl bg-crema/40 p-2.5 ring-1 ring-crema-2">
+                        <p className="text-xs font-bold text-tinta">{c.nombre} · {c.und} und <span className="font-normal text-choco-2">(hasta {c.max} {c.max === 1 ? "sabor" : "sabores"})</span></p>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          <button type="button" onClick={() => azarPromo(detalleProd, i)}
+                            className={`rounded-full px-3 py-1 text-xs font-semibold ${marcados.length === 0 ? "bg-purple-600 text-white shadow" : "bg-white text-choco-2 ring-1 ring-crema-2"}`}>🎲 Al azar</button>
+                          {c.sabores.map((sb) => {
+                            const on = marcados.includes(sb.nombre);
+                            const lleno = !on && marcados.length >= c.max;
+                            return (
+                              <button key={sb.nombre} type="button" disabled={sb.agotado || lleno}
+                                onClick={() => toggleSaborPromo(detalleProd, i, sb.nombre)}
+                                title={sb.agotado ? "Agotado por hoy" : undefined}
+                                className={`rounded-full px-3 py-1 text-xs font-semibold transition ${sb.agotado ? "cursor-not-allowed bg-slate-100 text-slate-400 line-through" : on ? "bg-azul text-white shadow" : lleno ? "bg-white text-choco-2/50 ring-1 ring-crema-2" : "bg-white text-choco-2 ring-1 ring-crema-2 active:scale-95"}`}>
+                                {sb.nombre}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {(detalleProd.recargo ?? 0) > 0 && <p className="text-[11px] font-semibold text-choco-2">🎲 Al azar: precio normal · Eligiendo sabores: +{fmtCLP(detalleProd.recargo ?? 0)} por box</p>}
                 </div>
               )}
               {privada ? (
@@ -545,9 +623,10 @@ export default function Tienda({
                 </button>
               ) : (
                 <button
-                  onClick={() => { agregar(detalleProd.id, sel[detalleProd.id] ?? (detalleProd.sabores[0]?.nombre ?? "")); setDetalleProd(null); }}
-                  className="mt-4 w-full rounded-xl bg-azul py-3 text-sm font-extrabold text-white active:scale-95 hover:bg-azul-2">
-                  Agregar al pedido{detalleProd.min > 1 ? ` (${detalleProd.min} und)` : ""} · {fmtCLP(precioDe(detalleProd) * Math.max(1, detalleProd.min))}
+                  disabled={detalleProd.sabores.length > 0 && !esPromoConSabores(detalleProd) && !saborDe(detalleProd)}
+                  onClick={() => { agregar(detalleProd.id, esPromoConSabores(detalleProd) ? saborPromo(detalleProd) : saborDe(detalleProd)); setDetalleProd(null); }}
+                  className="mt-4 w-full rounded-xl bg-azul py-3 text-sm font-extrabold text-white active:scale-95 hover:bg-azul-2 disabled:cursor-not-allowed disabled:opacity-50">
+                  Agregar al pedido{detalleProd.min > 1 ? ` (${detalleProd.min} und)` : ""} · {fmtCLP((precioDe(detalleProd) + (conEleccion(esPromoConSabores(detalleProd) ? saborPromo(detalleProd) : saborDe(detalleProd)) ? detalleProd.recargo ?? 0 : 0)) * Math.max(1, detalleProd.min))}
                 </button>
               )}
             </div>

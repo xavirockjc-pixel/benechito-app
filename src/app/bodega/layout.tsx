@@ -44,6 +44,7 @@ export default async function BodegaLayout({ children }: { children: React.React
           { href: "/bodega", label: rubro.labels.bodega, icon: "📦" },
           { href: "/bodega/historial", label: "Registro", icon: "📅" },
           { href: "/bodega/recibir", label: "Recibir", icon: "📥" },
+          { href: "/bodega/sabores", label: "Sabores", icon: "🍧" },
           { href: "/bodega/cierre", label: "Cierre", icon: "🧾" },
         ]}
       />

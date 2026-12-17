@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { mpConfigurado, crearPreferencia } from "@/lib/mercadopago";
 import { notificarTelegram } from "@/lib/telegram";
 import { enviarWhatsApp } from "@/lib/whatsapp";
+import { MIXTO, conEleccion, leerComponentes, leerEleccion, listaSabores, textoEleccion } from "@/lib/sabores-eleccion";
 
 type LineaCarro = { productoId: string; cantidad: number; sabor?: string };
 
@@ -78,7 +79,44 @@ export async function crearPedidoTienda(formData: FormData) {
   }
   for (const arr of tramosDe.values()) arr.sort((a, b) => a.desde - b.desde);
   // Reglas de cantidad (mín/máx) por producto — se validan en el servidor.
-  const prods = await prisma.producto.findMany({ where: { id: { in: ids } }, select: { id: true, nombre: true, minTienda: true, maxTienda: true, pasoTienda: true, minReparto: true, seccion: true } });
+  const prods = await prisma.producto.findMany({ where: { id: { in: ids } }, select: { id: true, nombre: true, minTienda: true, maxTienda: true, pasoTienda: true, minReparto: true, seccion: true, saboresTienda: true, saboresNoDisp: true, permiteMixto: true, linea: true, recargoSabor: true, componentesPromo: true } });
+  // Sabores que hay hoy (bodega marca los agotados): el pedido solo acepta esos.
+  const saboresActivos = await prisma.sabor.findMany({ where: { activo: true }, select: { nombre: true, linea: true } });
+  const porLinea = new Map<string, string[]>();
+  for (const s of saboresActivos) porLinea.set(s.linea, [...(porLinea.get(s.linea) ?? []), s.nombre]);
+  const disponibles = (p: { saboresTienda: string | null; saboresNoDisp: string | null; linea: string }) => {
+    const propios = listaSabores(p.saboresTienda);
+    const base = propios.length > 0 ? propios : (porLinea.get(p.linea) ?? []);
+    const noDisp = new Set(listaSabores(p.saboresNoDisp));
+    return new Set(base.filter((s) => !noDisp.has(s)));
+  };
+  const prodPorId = new Map(prods.map((p) => [p.id, p]));
+  const specsPorProd = new Map(prods.map((p) => [p.id, leerComponentes(p.componentesPromo)]));
+  const skusComp = [...new Set([...specsPorProd.values()].flat().map((c) => c.sku).filter((s): s is string => !!s))];
+  const compPorSku = new Map(
+    (skusComp.length ? await prisma.producto.findMany({ where: { sku: { in: skusComp } }, select: { sku: true, saboresTienda: true, saboresNoDisp: true, linea: true } }) : [])
+      .map((p) => [p.sku!, p]),
+  );
+  // Revisa el sabor de una línea: si algo está agotado se anota para confirmarlo y no lleva recargo.
+  const revisarSabor = (productoId: string, sabor: string | null): { sabor: string | null; recargo: number } => {
+    const p = prodPorId.get(productoId);
+    if (!p) return { sabor, recargo: 0 };
+    const specs = specsPorProd.get(productoId) ?? [];
+    if (specs.length > 0) {
+      const elegido = leerEleccion(sabor);
+      const elec = specs.map((c) => {
+        const cp = c.sku ? compPorSku.get(c.sku) : undefined;
+        const hay = cp ? disponibles(cp) : new Set<string>();
+        return (elegido.get(c.nombre) ?? []).filter((s) => hay.has(s)).slice(0, c.sabores);
+      });
+      const txt = textoEleccion(specs, elec);
+      return { sabor: txt, recargo: conEleccion(txt) ? p.recargoSabor : 0 };
+    }
+    if (!sabor) return { sabor, recargo: 0 };
+    if (sabor === MIXTO) return { sabor, recargo: 0 };
+    if (!disponibles(p).has(sabor)) return { sabor: `${sabor} (agotado: se confirma por WhatsApp)`, recargo: 0 };
+    return { sabor, recargo: p.permiteMixto ? p.recargoSabor : 0 };
+  };
   const reglaDe = new Map(prods.map((p) => [p.id, { min: Math.max(1, p.minTienda ?? 1), max: p.maxTienda ?? 0, paso: Math.max(1, p.pasoTienda ?? 1) }]));
   // Cantidad final por línea (respeta mín/máx) y total por producto para elegir el tramo.
   const lineas = carro
@@ -89,7 +127,8 @@ export async function crearPedidoTienda(formData: FormData) {
       // Packs de fábrica: la cantidad va en bolsas completas (ej. de a 50).
       if (r.paso > 1) cant = Math.ceil(cant / r.paso) * r.paso;
       if (r.max > 0) cant = Math.min(cant, r.max);
-      return { productoId: l.productoId, cantidad: cant, sabor: (l.sabor ?? "").trim() || null };
+      const rev = revisarSabor(l.productoId, (l.sabor ?? "").trim() || null);
+      return { productoId: l.productoId, cantidad: cant, sabor: rev.sabor, recargo: rev.recargo };
     });
   const totalPorProd = new Map<string, number>();
   for (const l of lineas) totalPorProd.set(l.productoId, (totalPorProd.get(l.productoId) ?? 0) + l.cantidad);
@@ -103,7 +142,7 @@ export async function crearPedidoTienda(formData: FormData) {
   const items = lineas.map((l) => ({
     productoId: l.productoId,
     cantidad: l.cantidad,
-    precioUnit: unitPorCantidad(l.productoId, totalPorProd.get(l.productoId) ?? l.cantidad),
+    precioUnit: unitPorCantidad(l.productoId, totalPorProd.get(l.productoId) ?? l.cantidad) + l.recargo,
     sabor: l.sabor,
   }));
   if (items.length === 0) redirect("/tienda?error=carro");
