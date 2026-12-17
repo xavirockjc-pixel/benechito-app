@@ -66,7 +66,7 @@ export async function crearPedidoTienda(formData: FormData) {
   // el precio por bolsa según la cantidad total de cada producto.
   const ids = carro.map((l) => l.productoId);
   const precios = await prisma.precioProducto.findMany({
-    where: { listaId: lista.id, productoId: { in: ids }, producto: { publicarTienda: true, activo: true } },
+    where: { listaId: lista.id, productoId: { in: ids }, producto: { publicarTienda: true, activo: true, tiendaPronto: false } },
     select: { productoId: true, precio: true, cantidadMinima: true },
   });
   // Tramos por producto, ordenados por cantidad ascendente.
@@ -113,6 +113,8 @@ export async function crearPedidoTienda(formData: FormData) {
   if (entrega === "despacho") {
     const faltan = prods.filter((p) => (p.minReparto ?? 0) > 0 && (totalPorProd.get(p.id) ?? 0) < (p.minReparto ?? 0));
     if (faltan.length > 0) entrega = "retiro";
+    // Promos y box: solo con retiro en local.
+    if (prods.some((p) => p.seccion === "promo")) entrega = "retiro";
   }
   if (entrega === "despacho" && !tieneUbic) redirect("/tienda?error=ubicacion");
 

@@ -2,7 +2,7 @@
 // a la vista sea quien decide qué sabores ofrece la tienda (mayoristas incluidos).
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { toggleSaborDisponible, marcarTodosDisponibles, togglePermiteMixto } from "@/app/admin/productos/actions";
+import { toggleSaborDisponible, marcarTodosDisponibles, togglePermiteMixto, toggleTiendaPronto } from "@/app/admin/productos/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +14,7 @@ export default async function SaboresBodegaPage() {
     orderBy: [{ seccion: "asc" }, { nombre: "asc" }],
   });
   const conSabores = productos.filter((p) => lista(p.saboresTienda).length > 0);
+  const promos = productos.filter((p) => p.seccion === "promo");
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -67,6 +68,23 @@ export default async function SaboresBodegaPage() {
               </div>
             );
           })}
+        </div>
+      )}
+      {promos.length > 0 && (
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <p className="font-extrabold text-slate-900">🎁 Promos y box</p>
+          <p className="mb-3 text-sm text-slate-500">Con <b>Pronto</b> se ven en la tienda, pero no se pueden pedir. Actívalas cuando tengas el producto.</p>
+          <div className="space-y-2">
+            {promos.map((p) => (
+              <form key={p.id} action={toggleTiendaPronto} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2">
+                <input type="hidden" name="id" value={p.id} />
+                <span className="text-sm font-semibold text-slate-800">{p.nombre}</span>
+                <button className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold transition active:scale-95 ${p.tiendaPronto ? "bg-amber-100 text-amber-700" : "bg-green-600 text-white"}`}>
+                  {p.tiendaPronto ? "⏳ Pronto · Activar" : "✓ Activa · Desactivar"}
+                </button>
+              </form>
+            ))}
+          </div>
         </div>
       )}
       <p className="mt-4 text-[11px] text-slate-400">💡 Toca un sabor para marcarlo agotado (queda tachado) o volver a activarlo. Cambia al instante en la tienda online.</p>

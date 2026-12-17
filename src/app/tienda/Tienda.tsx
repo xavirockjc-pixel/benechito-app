@@ -11,7 +11,7 @@ import ComoPedir from "@/app/_shared/ComoPedir";
 
 type SaborInfo = { nombre: string; desc: string | null; foto: string | null };
 type Tramo = { desde: number; precio: number };
-type Prod = { id: string; nombre: string; descripcion: string | null; formato: string | null; seccion: string; fotoUrl: string | null; fotos?: string[]; precios: Record<string, number>; tramos?: Record<string, Tramo[]>; sabores: SaborInfo[]; grupo: string; min: number; max: number; paso: number; minReparto: number; disponible?: Disponibilidad };
+type Prod = { id: string; nombre: string; descripcion: string | null; formato: string | null; seccion: string; fotoUrl: string | null; fotos?: string[]; precios: Record<string, number>; tramos?: Record<string, Tramo[]>; sabores: SaborInfo[]; grupo: string; min: number; max: number; paso: number; minReparto: number; disponible?: Disponibilidad; pronto?: boolean };
 type Tarifa = { codigo: string; label: string; icono: string; cond: string; privado?: boolean };
 
 const GRUPOS = [
@@ -87,7 +87,7 @@ export default function Tienda({
   const privada = !!tarifaActual?.privado;
   const mailtoDistrib = `mailto:${email ?? ""}?subject=${encodeURIComponent("Precios de distribución Benechito")}&body=${encodeURIComponent("Hola, quiero recibir la lista de precios de distribución.\n\nNegocio: \nComuna: \nQué productos me interesan: ")}`;
 
-  const agregar = (id: string, sabor: string) => setCart((c) => {
+  const agregar = (id: string, sabor: string) => byId.get(id)?.pronto ? undefined : setCart((c) => {
     const k = KEY(id, sabor);
     const actual = c[k] ?? 0;
     const max = maxOf(id);
@@ -126,7 +126,9 @@ export default function Tienda({
   const faltaParaReparto = Object.entries(qtyPorProd)
     .map(([id, q]) => ({ p: byId.get(id), q }))
     .filter((x) => x.p && x.p.minReparto > 0 && x.q < x.p.minReparto) as { p: Prod; q: number }[];
-  const puedeReparto = tipoCliente === "negocio" && faltaParaReparto.length === 0;
+  // Promos y box: solo con retiro en local (precio con retiro).
+  const llevaPromo = items.some((i) => i.p.seccion === "promo");
+  const puedeReparto = tipoCliente === "negocio" && faltaParaReparto.length === 0 && !llevaPromo;
   const entregaFinal = puedeReparto ? entrega : "retiro";
   const despachoListo = tipoCliente !== "" && (entregaFinal !== "despacho" || (comuna.trim() !== "" && ubicOk));
   const nUnid = items.reduce((s, i) => s + i.cant, 0);
@@ -162,7 +164,8 @@ export default function Tienda({
         </button>
         <div className="flex flex-1 flex-col p-3">
           <p className="font-bold leading-tight text-tinta">{p.nombre}</p>
-          {p.disponible && <span className={`mt-1 inline-block w-fit rounded-full px-2 py-0.5 text-[11px] font-bold ${ETIQUETA_DISP[p.disponible].clase}`}>{ETIQUETA_DISP[p.disponible].txt}</span>}
+          {p.pronto && <span className="mt-1 inline-block w-fit rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700">⏳ Pronto</span>}
+          {!p.pronto && p.disponible && <span className={`mt-1 inline-block w-fit rounded-full px-2 py-0.5 text-[11px] font-bold ${ETIQUETA_DISP[p.disponible].clase}`}>{ETIQUETA_DISP[p.disponible].txt}</span>}
           {(p.descripcion || p.formato) && <p className="mt-0.5 line-clamp-2 text-xs text-choco-2">{p.descripcion || p.formato}</p>}
           {p.sabores.length > 0 && <p className="mt-0.5 text-[11px] font-semibold text-naranja">{p.sabores.length} sabores</p>}
           {!privada && packDe(p) > 1 && <p className="mt-0.5 text-[11px] font-semibold text-choco-2">Pack de {packDe(p)} und · {fmtCLP(precioDe(p))} c/u</p>}
@@ -182,6 +185,10 @@ export default function Tienda({
               <a href={mailtoDistrib} className="block w-full rounded-xl bg-[#6b3f1d] py-2.5 text-center text-sm font-extrabold text-white shadow-sm transition active:scale-95">
                 📧 Pedir precios
               </a>
+            ) : p.pronto ? (
+              <button type="button" disabled className="w-full cursor-not-allowed rounded-xl bg-crema-2 py-2.5 text-sm font-extrabold text-choco-2">
+                ⏳ Pronto
+              </button>
             ) : (
               <button onClick={() => agregar(p.id, saborSel)} className="w-full rounded-xl bg-azul py-2.5 text-sm font-extrabold text-white shadow-sm transition active:scale-95 hover:bg-azul-2">
                 Agregar{p.min > 1 ? ` ${p.min}` : ""}
@@ -420,7 +427,12 @@ export default function Tienda({
                   <button type="button" disabled={!puedeReparto} onClick={() => setEntrega("despacho")} className={`rounded-xl py-3 text-sm font-bold transition disabled:opacity-40 ${entregaFinal === "despacho" ? "bg-azul text-white shadow" : "bg-crema text-choco-2 ring-1 ring-crema-2"}`}>🚚 Reparto</button>
                 </div>
               )}
-              {tipoCliente === "negocio" && !puedeReparto && (
+              {llevaPromo && (
+                <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">
+                  🎁 Las promociones y box son con retiro en local.
+                </p>
+              )}
+              {tipoCliente === "negocio" && !puedeReparto && !llevaPromo && (
                 <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">
                   🚚 El reparto es desde el pack de fábrica. Te falta: {faltaParaReparto.map((x) => `${x.p.nombre} (mín. ${x.p.minReparto})`).join(", ")}. Con menos, es con retiro en local.
                 </p>
@@ -527,6 +539,10 @@ export default function Tienda({
                 <a href={mailtoDistrib} className="mt-4 block w-full rounded-xl bg-[#6b3f1d] py-3 text-center text-sm font-extrabold text-white active:scale-95">
                   📧 Pedir precios de distribución por correo
                 </a>
+              ) : detalleProd.pronto ? (
+                <button type="button" disabled className="mt-4 w-full cursor-not-allowed rounded-xl bg-crema-2 py-3 text-sm font-extrabold text-choco-2">
+                  ⏳ Pronto: todavía no se puede pedir
+                </button>
               ) : (
                 <button
                   onClick={() => { agregar(detalleProd.id, sel[detalleProd.id] ?? (detalleProd.sabores[0]?.nombre ?? "")); setDetalleProd(null); }}

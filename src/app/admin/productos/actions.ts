@@ -144,6 +144,17 @@ export async function marcarTodosDisponibles(formData: FormData) {
   revalidatePath("/tienda");
 }
 
+/** Activa (se puede pedir) o deja en "Pronto" (se ve, pero no se puede pedir) un producto de la tienda. */
+export async function toggleTiendaPronto(formData: FormData) {
+  const id = val(formData, "id");
+  if (!id) return;
+  const prod = await prisma.producto.findUnique({ where: { id }, select: { tiendaPronto: true } });
+  if (!prod) return;
+  await prisma.producto.update({ where: { id }, data: { tiendaPronto: !prod.tiendaPronto } });
+  revalidatePath("/bodega/sabores");
+  revalidatePath("/tienda");
+}
+
 /** Activa/desactiva la opción "Mixto al azar" de un producto. */
 export async function togglePermiteMixto(formData: FormData) {
   const id = val(formData, "id");

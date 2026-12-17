@@ -131,6 +131,9 @@ model Producto {
   unidadesPack   Int?
   // Foto / presentación del producto (URL) — para el botón "Ver".
   fotoUrl      String?
+  // "Pronto" en la tienda: se muestra pero no se puede pedir (promos y box sin producto).
+  // Se prende y apaga desde Bodega > Sabores tienda.
+  tiendaPronto Boolean @default(false)
 
   instalaciones   PuntoProducto[]
   reposicionItems ReposicionItem[]

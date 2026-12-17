@@ -128,6 +128,7 @@ export default async function TiendaPage({ searchParams }: { searchParams: Promi
       paso: Math.max(1, producto.pasoTienda ?? 1), // de a cuánto se suma (bolsa de 50 → 50)
       minReparto: producto.minReparto ?? 0, // desde cuántas und hay reparto (solo negocios)
       disponible: estadoDisponible(stockBodega.get(producto.id), producto.minTienda ?? 1),
+      pronto: producto.tiendaPronto,
     }))
     .sort((a, b) => a.nombre.localeCompare(b.nombre));
 
