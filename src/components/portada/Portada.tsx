@@ -147,8 +147,10 @@ export function PromosPortada({ promos }: { promos: PromoPortada[] }) {
 }
 
 /* ---------- Números que cuentan ---------- */
-export function Numeros() {
+export function Numeros({ clientesRuta = 0 }: { clientesRuta?: number }) {
   const datos = [
+    ...(clientesRuta > 0 ? [{ n: clientesRuta, suf: "", t: "clientes en nuestra ruta" }] : []),
+    { n: site.clientesDistribuidores, suf: "+", t: "negocios con nuestros distribuidores" },
     { n: site.puntosActivos, suf: "", t: "Puntos Benechito en negocios" },
     { n: 21, suf: "+", t: "sabores de postres y bachas" },
     { n: 3, suf: "", t: "comunas con ruta cada semana" },
@@ -157,7 +159,7 @@ export function Numeros() {
   return (
     <section className="fondo-azul-mov relative overflow-hidden py-12 text-white">
       <div className="doodles-mov" aria-hidden />
-      <div className="relative mx-auto grid max-w-5xl grid-cols-2 gap-4 px-4 md:grid-cols-4">
+      <div className="relative mx-auto grid max-w-5xl grid-cols-2 gap-4 px-4 md:grid-cols-3">
         {datos.map((d, i) => (
           <div key={d.t} className="vidrio rounded-3xl p-5 text-center" data-revelar style={{ "--d": `${i * 90}ms` } as Var}>
             <p className="font-display text-4xl font-extrabold text-dorado-2 sm:text-5xl">

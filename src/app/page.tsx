@@ -23,6 +23,7 @@ import {
   FranjaWhatsapp,
 } from "@/components/Secciones";
 import { prisma } from "@/lib/prisma";
+import { site } from "@/lib/config";
 
 // Las promos y box se leen de la tienda (si están en "Pronto" se marcan así).
 export const dynamic = "force-dynamic";
@@ -53,8 +54,24 @@ async function promosDeLaTienda(): Promise<PromoPortada[]> {
   }
 }
 
+// Clientes de ruta: negocios no inactivos marcados como "ruta" o que han comprado en la ruta.
+async function clientesDeRuta(): Promise<number> {
+  try {
+    const n = await prisma.negocio.count({
+      where: {
+        nombreNegocio: { not: "Consumidor Final" },
+        estado: { not: "inactivo" },
+        OR: [{ tipoCliente: "ruta" }, { ventas: { some: { canal: "ruta" } } }],
+      },
+    });
+    return n || site.clientesRutaRespaldo;
+  } catch {
+    return site.clientesRutaRespaldo;
+  }
+}
+
 export default async function Home() {
-  const promos = await promosDeLaTienda();
+  const [promos, clientesRuta] = await Promise.all([promosDeLaTienda(), clientesDeRuta()]);
   return (
     <>
       <Header />
@@ -72,7 +89,7 @@ export default async function Home() {
         {/* Nuestros helados */}
         <Helados />
         {/* Números */}
-        <Numeros />
+        <Numeros clientesRuta={clientesRuta} />
         {/* Lista de precios */}
         <ListaPrecios />
         {/* Reparto a negocios */}

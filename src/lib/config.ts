@@ -25,6 +25,10 @@ export const site = {
   email: process.env.NEXT_PUBLIC_EMAIL ?? "benechito.oficial@gmail.com",
   zonaCarbon: "El helado de la Zona del Carbón",
   puntosActivos: 23,
+  // Negocios que venden Benechito a través de nuestros distribuidores (aprox., lo da Javier).
+  clientesDistribuidores: 300,
+  // Si la cuenta en vivo de clientes de ruta falla, se muestra este número.
+  clientesRutaRespaldo: 0,
 
   // Reemplazar por el número real (formato internacional, sin +, sin espacios).
   // Ej. Chile: 56 9 1234 5678  ->  "56912345678"
