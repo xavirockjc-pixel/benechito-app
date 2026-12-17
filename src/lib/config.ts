@@ -11,9 +11,12 @@ export const site = {
   promesa: "En Benechito siempre innovaremos",
   direccion: "Río Salado 963, Coronel",
   salaVentas: "Sala de ventas: Manuel Montt 0860, Villa Mora",
-  horarioRetiro: "de 11:00 a 18:00 h",
+  horarioRetiro: "de lunes a viernes de 11:00 a 18:30 y sábado de 11:00 a 18:00, horario continuado",
+  horarioCorto: "Lun a vie 11:00 a 18:30 · Sáb 11:00 a 18:00",
   coords: "37°00'45.2\"S 73°09'21.4\"W",
   mapsUrl: "https://www.google.com/maps?q=-37.012556,-73.155944",
+  // Cómo llegar a la sala de ventas (donde se retira).
+  mapsSala: "https://www.google.com/maps/search/?api=1&query=Manuel+Montt+0860,+Villa+Mora,+Coronel",
   web: "benechito.com",
   instagram: "@Benechito_oficial",
   // Correo de contacto. Se usa para entregar los precios de DISTRIBUCIÓN en privado

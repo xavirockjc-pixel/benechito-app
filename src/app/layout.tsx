@@ -43,7 +43,9 @@ export const viewport: Viewport = {
 };
 
 // Aplica el tema guardado ANTES de pintar (evita el parpadeo claro→oscuro).
-const noFlash = `(function(){try{var t=localStorage.getItem('tema');if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();`;
+// También marca <html class="mov"> para las animaciones de aparecer; si el
+// script de movimiento no cargara, a los 3,5 s se muestra todo igual.
+const noFlash = `(function(){try{var t=localStorage.getItem('tema');if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}try{var d=document.documentElement;d.classList.add('mov');setTimeout(function(){if(!window.__mov){var a=document.querySelectorAll('[data-revelar]');for(var i=0;i<a.length;i++)a[i].classList.add('visto');}},3500);}catch(e){}})();`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

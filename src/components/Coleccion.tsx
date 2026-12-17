@@ -8,7 +8,7 @@ export default function Coleccion() {
   return (
     <section id="dulces" className="py-16 md:py-24">
       <div className="mx-auto max-w-6xl px-4">
-        <div className="text-center">
+        <div className="text-center" data-revelar>
           <span className="script text-2xl text-rojo">Dulces Benechito</span>
           <h2 className="mt-1 text-3xl font-extrabold text-tinta sm:text-4xl">
             Trufas, cuchuflís y cocadas artesanales
@@ -25,7 +25,7 @@ export default function Coleccion() {
           <span className="h-3 w-3 rounded-full bg-dorado-2" />
           Base chocolate blanco + manjar
         </h3>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        <div data-revelar className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {blancas.map((t) => (
             <SaborCard key={t.nombre} nombre={t.nombre} decorado={t.decorado} color={t.color} />
           ))}
@@ -36,14 +36,14 @@ export default function Coleccion() {
           <span className="h-3 w-3 rounded-full bg-choco" />
           Base chocolate café + manjar
         </h3>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div data-revelar className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {cafes.map((t) => (
             <SaborCard key={t.nombre} nombre={t.nombre} decorado={t.decorado} color={t.color} />
           ))}
         </div>
 
         {/* Cuchuflís */}
-        <div className="mt-16 grid items-center gap-8 rounded-3xl bg-choco p-6 text-crema md:grid-cols-2 md:p-10">
+        <div data-revelar="giro" className="mt-16 grid items-center gap-8 rounded-3xl bg-choco p-6 text-crema md:grid-cols-2 md:p-10">
           <div>
             <span className="script text-2xl text-dorado-2">El complemento perfecto</span>
             <h3 className="mt-1 text-2xl font-extrabold text-white">

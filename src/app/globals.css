@@ -207,3 +207,219 @@ button:not(:disabled) { min-height: 40px; }
 }
 .kpi-lab { font-size: 12px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; color: var(--text-soft); }
 .kpi-val { font-family: var(--font-display); font-weight: 800; font-size: 25px; margin-top: 3px; color: var(--kc); font-variant-numeric: tabular-nums; }
+
+/* ===========================================================
+   PORTADA ANIMADA (benechito.com)
+   Solo transform/opacity para que vaya fluido en el teléfono.
+   Todo se apaga con "reducir movimiento" del sistema.
+   =========================================================== */
+
+/* Aparecer al hacer scroll (Movimiento.tsx agrega .visto) */
+.mov [data-revelar]:not(.visto) { opacity: 0; transform: translate3d(0, 34px, 0) scale(.97); }
+.mov [data-revelar] {
+  transition: opacity .75s cubic-bezier(.2,.7,.2,1), transform .85s cubic-bezier(.2,.7,.2,1);
+  transition-delay: var(--d, 0ms);
+}
+.mov [data-revelar="izq"]:not(.visto) { transform: translate3d(-40px, 0, 0) rotate(-2deg); }
+.mov [data-revelar="der"]:not(.visto) { transform: translate3d(40px, 0, 0) rotate(2deg); }
+.mov [data-revelar="giro"]:not(.visto) { transform: perspective(800px) rotateX(28deg) translate3d(0, 40px, 0); }
+
+/* --- Portada: cielo azul con auroras de color --- */
+.hero-mov {
+  background: radial-gradient(130% 90% at 50% 0%, #2493e0 0%, #0f5e9c 48%, #0a345a 100%);
+  color: #fff;
+}
+.aurora { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.aurora span {
+  position: absolute; border-radius: 50%;
+  animation: deriva 18s ease-in-out infinite alternate; will-change: transform;
+}
+.aurora .a1 { width: 70vmax; height: 70vmax; left: -30vmax; top: -35vmax; background: radial-gradient(circle, rgba(242,138,30,.55), transparent 62%); }
+.aurora .a2 { width: 60vmax; height: 60vmax; right: -25vmax; bottom: -30vmax; background: radial-gradient(circle, rgba(236,203,120,.45), transparent 62%); animation-duration: 23s; }
+.aurora .a3 { width: 40vmax; height: 40vmax; left: 35%; top: 20%; background: radial-gradient(circle, rgba(226,59,44,.28), transparent 62%); animation-duration: 27s; }
+@keyframes deriva { to { transform: translate3d(9vw, 7vh, 0) scale(1.18); } }
+
+/* Doodles que suben despacio */
+.doodles-mov {
+  position: absolute; left: 0; right: 0; top: -300px; bottom: 0; pointer-events: none;
+  background-image: url("/marca/doodles.svg"); background-size: 300px 300px;
+  opacity: .09; animation: subir-doodles 45s linear infinite;
+}
+@keyframes subir-doodles { to { transform: translate3d(0, 300px, 0); } }
+
+/* Chispas de colores (granas) que caen */
+.chispa {
+  position: absolute; top: -20px; width: 6px; height: 16px; border-radius: 6px;
+  opacity: .85; animation: caer var(--t, 9s) linear infinite; animation-delay: var(--dl, 0s);
+}
+@keyframes caer {
+  0% { transform: translate3d(0, -20px, 0) rotate(0deg); }
+  100% { transform: translate3d(30px, 110vh, 0) rotate(540deg); }
+}
+
+/* Título con brillo que corre */
+.texto-brillo {
+  background: linear-gradient(100deg, #ffd27a 0%, #ffffff 25%, #ffb35c 50%, #ffffff 75%, #ffd27a 100%);
+  background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: brillo 7s linear infinite;
+}
+@keyframes brillo { to { background-position: -200% center; } }
+
+/* Botón con destello */
+.btn-luz { position: relative; overflow: hidden; isolation: isolate; }
+.btn-luz::after {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.5) 50%, transparent 70%);
+  transform: translateX(-130%); animation: barrido 4s ease-in-out infinite;
+}
+@keyframes barrido { 0%, 55% { transform: translateX(-130%); } 100% { transform: translateX(130%); } }
+.btn-vidrio {
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.35);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.btn-vidrio:hover { background: rgba(255,255,255,.2); }
+
+/* --- Escena 3D de productos flotando --- */
+.escena { position: relative; width: min(80vw, 500px); aspect-ratio: 1; perspective: 1100px; }
+.escena__mundo {
+  position: absolute; inset: 0; transform-style: preserve-3d;
+  transform: rotateX(calc(var(--py, 0) * -10deg)) rotateY(calc(var(--px, 0) * 16deg));
+  transition: transform .5s cubic-bezier(.2,.7,.2,1);
+}
+.escena__disco {
+  position: absolute; inset: 14%; border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #ffe2b8 0%, #f6a54a 32%, #f28a1e 55%, #c95f08 100%);
+  box-shadow: 0 0 90px rgba(242,138,30,.6), inset -24px -34px 60px rgba(0,0,0,.22), inset 18px 20px 40px rgba(255,255,255,.35);
+  transform: translateZ(-90px);
+}
+.escena__anillo {
+  position: absolute; inset: 3%; border-radius: 50%;
+  border: 2px dashed rgba(255,255,255,.35); transform: translateZ(-70px);
+  animation: girar 50s linear infinite;
+}
+.escena__anillo--2 { inset: 9%; border-style: dotted; border-color: rgba(255,210,122,.5); animation-duration: 35s; animation-direction: reverse; }
+@keyframes girar { to { transform: translateZ(-70px) rotate(360deg); } }
+.pieza {
+  position: absolute; display: block; height: auto;
+  transform: translate3d(0, 0, var(--z, 0px)) rotate(var(--r, 0deg));
+  animation: flotar3d var(--t, 6s) ease-in-out infinite; animation-delay: var(--dl, 0s);
+  filter: drop-shadow(0 22px 22px rgba(0,0,0,.35)); will-change: transform;
+}
+@keyframes flotar3d {
+  0%, 100% { transform: translate3d(0, 0, var(--z, 0px)) rotate(var(--r, 0deg)); }
+  50% { transform: translate3d(0, -18px, var(--z, 0px)) rotate(calc(var(--r, 0deg) + 5deg)); }
+}
+.sello-giro {
+  position: absolute; right: 2%; top: 4%; width: 26%; aspect-ratio: 1; border-radius: 50%;
+  display: grid; place-items: center; text-align: center; line-height: 1;
+  background: #e23b2c; color: #fff; font-family: var(--font-display); font-weight: 800;
+  box-shadow: 0 12px 28px rgba(0,0,0,.3); transform: translateZ(90px) rotate(12deg);
+  animation: latido 2.6s ease-in-out infinite;
+}
+@keyframes latido { 0%,100% { transform: translateZ(90px) rotate(12deg) scale(1); } 50% { transform: translateZ(90px) rotate(8deg) scale(1.07); } }
+/* En el teléfono (sin mouse) la escena se mece sola */
+@media (hover: none) {
+  .escena__mundo { animation: vaiven 10s ease-in-out infinite; }
+}
+@keyframes vaiven {
+  0%, 100% { transform: rotateX(6deg) rotateY(-14deg); }
+  50% { transform: rotateX(-4deg) rotateY(14deg); }
+}
+
+/* Ola que separa secciones */
+.ola { display: block; width: 100%; height: clamp(40px, 7vw, 110px); }
+
+/* --- Cinta de sabores --- */
+.cinta { overflow: hidden; white-space: nowrap; }
+.cinta__pista { display: inline-flex; gap: .75rem; width: max-content; animation: correr 45s linear infinite; }
+.cinta--reversa .cinta__pista { animation-direction: reverse; animation-duration: 55s; }
+.cinta:hover .cinta__pista { animation-play-state: paused; }
+@keyframes correr { to { transform: translate3d(-50%, 0, 0); } }
+
+/* --- Tarjetas 3D que siguen el mouse --- */
+.tarjeta-3d {
+  position: relative; transform-style: preserve-3d;
+  transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform .3s cubic-bezier(.2,.7,.2,1), box-shadow .3s ease;
+}
+.tarjeta-3d:hover { box-shadow: 0 26px 60px rgba(10,52,90,.28); }
+.tarjeta-3d .brillo-3d {
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2;
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 30%), rgba(255,255,255,.4), transparent 50%);
+  opacity: 0; transition: opacity .3s ease;
+}
+.tarjeta-3d:hover .brillo-3d { opacity: 1; }
+.tarjeta-3d .salta { transform: translateZ(36px); }
+
+/* Producto que sale de su tarjeta */
+.flota-suave { animation: flotar3d 6s ease-in-out infinite; }
+
+/* --- Carrusel de promos en 3D (coverflow con el scroll) --- */
+.carrusel {
+  display: flex; gap: 1.25rem; overflow-x: auto; scroll-snap-type: x mandatory;
+  padding: 1.5rem max(1rem, calc((100vw - 72rem) / 2)) 2rem; scrollbar-width: none;
+}
+.carrusel::-webkit-scrollbar { display: none; }
+.carrusel > * { scroll-snap-align: center; flex: 0 0 auto; }
+@supports (animation-timeline: view()) {
+  .carrusel > * { animation: coverflow linear both; animation-timeline: view(inline); }
+  @keyframes coverflow {
+    0% { transform: perspective(1000px) rotateY(38deg) scale(.84); opacity: .55; }
+    50% { transform: perspective(1000px) rotateY(0deg) scale(1); opacity: 1; }
+    100% { transform: perspective(1000px) rotateY(-38deg) scale(.84); opacity: .55; }
+  }
+}
+
+/* --- Fondos nuevos para secciones --- */
+.fondo-crema-mov {
+  background-color: var(--color-crema);
+  background-image:
+    radial-gradient(40rem 26rem at 8% 12%, rgba(20,121,196,.10), transparent 60%),
+    radial-gradient(36rem 24rem at 92% 30%, rgba(242,138,30,.12), transparent 60%),
+    radial-gradient(30rem 20rem at 50% 100%, rgba(216,169,68,.12), transparent 60%);
+}
+.fondo-azul-mov {
+  background: radial-gradient(120% 120% at 0% 0%, #1f8fdc 0%, #1479c4 35%, #0d4f86 100%);
+}
+.fondo-noche {
+  background: radial-gradient(120% 100% at 50% 0%, #163f66 0%, #0b2a47 60%, #081d33 100%);
+}
+.vidrio {
+  background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.borde-arcoiris { position: relative; }
+.borde-arcoiris::before {
+  content: ""; position: absolute; inset: -2px; border-radius: inherit; z-index: -1;
+  background: conic-gradient(from var(--ang, 0deg), #f28a1e, #e23b2c, #d8a944, #1479c4, #2f9e44, #f28a1e);
+  animation: girar-borde 6s linear infinite;
+}
+@property --ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes girar-borde { to { --ang: 360deg; } }
+
+/* Cabecera que se achica al bajar */
+.cabecera { transition: background-color .3s ease, box-shadow .3s ease, padding .3s ease; }
+.cabecera[data-abajo] { box-shadow: 0 8px 30px rgba(10,52,90,.12); }
+.cabecera[data-abajo] .cabecera__fila { padding-top: .35rem; padding-bottom: .35rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mov [data-revelar]:not(.visto) { opacity: 1; transform: none; }
+  .aurora span, .doodles-mov, .chispa, .texto-brillo, .btn-luz::after, .escena__mundo, .escena__anillo,
+  .pieza, .sello-giro, .cinta__pista, .flota-suave, .borde-arcoiris::before, .carrusel > * { animation: none !important; }
+  .chispa { display: none; }
+}
+:root[data-theme="dark"] .fondo-crema-mov {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(40rem 26rem at 8% 12%, rgba(20,121,196,.14), transparent 60%),
+    radial-gradient(36rem 24rem at 92% 30%, rgba(242,138,30,.10), transparent 60%);
+}
+:root[data-theme="dark"] .cabecera { background-color: rgba(18,16,14,.8); border-color: var(--border); }
+/* Entrada de la portada solo con CSS (no espera al JavaScript: aparece al tiro en el teléfono) */
+[data-entra] { animation: entrar .8s cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--d, 0ms); }
+[data-entra="giro"] { animation-name: entrar-giro; animation-duration: 1.1s; }
+@keyframes entrar { from { opacity: 0; transform: translate3d(0, 26px, 0); } }
+@keyframes entrar-giro { from { opacity: 0; transform: perspective(900px) rotateY(-35deg) scale(.85); } }
+@media (prefers-reduced-motion: reduce) { [data-entra] { animation: none; } }
+/* Las tarjetas 3D, una vez aparecidas, responden rápido al mouse */
+.mov .tarjeta-3d[data-revelar].visto { transition: transform .3s cubic-bezier(.2,.7,.2,1), box-shadow .3s ease, opacity .75s ease; }
