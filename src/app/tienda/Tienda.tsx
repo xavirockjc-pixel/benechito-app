@@ -362,7 +362,7 @@ export default function Tienda({
             <div className="mt-4 grid gap-2 rounded-2xl border border-crema-2 bg-white p-4 text-sm text-choco-2 shadow-sm sm:grid-cols-3">
               <p><b className="text-tinta">🏪 Retiro en local</b><br />{retiroTxt || "En nuestra sala de ventas"}.{horarioRetiro ? <> Retiro {horarioRetiro}.</> : null} Vendemos packs de fábrica y por mayor.</p>
               <p><b className="text-tinta">🚚 Reparto solo a negocios</b><br />Entre San Pedro y Lota: en el día de ruta desde 50 und (postres 16), y otro día desde 100 und. Chiguayante, Hualpén, Talcahuano y otras comunas: se juntan en un solo día agendado. Puedes pedir desde 50 und; salimos cuando juntamos unos 10 pedidos o más de 500 und en total.</p>
-              <p><b className="text-tinta">💳 Pago</b><br />{mpActivo ? "En línea con Mercado Pago al enviar tu pedido." : "Te contactamos por WhatsApp para confirmar el pago."}</p>
+              <p><b className="text-tinta">💳 Pago</b><br />{mpActivo ? "En línea con Mercado Pago al enviar tu pedido." : "Transferencia o efectivo. Te confirmamos el pedido por WhatsApp. Tarjeta solo pagando en el local."}</p>
             </div>
 
             {/* Distribución: precios privados; se ven con el código que entrega Benechito */}
