@@ -361,7 +361,7 @@ export default function Tienda({
             {/* Cómo se entrega y cómo se paga (lo que el cliente busca antes de pedir) */}
             <div className="mt-4 grid gap-2 rounded-2xl border border-crema-2 bg-white p-4 text-sm text-choco-2 shadow-sm sm:grid-cols-3">
               <p><b className="text-tinta">🏪 Retiro en local</b><br />{retiroTxt || "En nuestra sala de ventas"}.{horarioRetiro ? <> Retiro {horarioRetiro}.</> : null} Vendemos packs de fábrica y por mayor.</p>
-              <p><b className="text-tinta">🚚 Reparto solo a negocios</b><br />Desde el pack de fábrica (50 und; postres 16), en el día de ruta entre San Pedro y Lota. Chiguayante, Hualpén, Talcahuano y otras comunas: un día a la semana, agendado (desde 6 pedidos o más de 500 und).</p>
+              <p><b className="text-tinta">🚚 Reparto solo a negocios</b><br />Entre San Pedro y Lota: en el día de ruta desde 50 und (postres 16), y otro día desde 100 und. Chiguayante, Hualpén, Talcahuano y otras comunas: se juntan en un solo día agendado. Puedes pedir desde 50 und; salimos cuando juntamos unos 10 pedidos o más de 500 und en total.</p>
               <p><b className="text-tinta">💳 Pago</b><br />{mpActivo ? "En línea con Mercado Pago al enviar tu pedido." : "Te contactamos por WhatsApp para confirmar el pago."}</p>
             </div>
 
@@ -500,7 +500,7 @@ export default function Tienda({
               {tipoCliente === "negocio" && (
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" onClick={() => setEntrega("retiro")} className={`rounded-xl py-3 text-sm font-bold transition ${entregaFinal === "retiro" ? "bg-azul text-white shadow" : "bg-crema text-choco-2 ring-1 ring-crema-2"}`}>🏪 Retiro en local</button>
-                  <button type="button" disabled={!puedeReparto} onClick={() => setEntrega("despacho")} className={`rounded-xl py-3 text-sm font-bold transition disabled:opacity-40 ${entregaFinal === "despacho" ? "bg-azul text-white shadow" : "bg-crema text-choco-2 ring-1 ring-crema-2"}`}>🚚 Reparto</button>
+                  <button type="button" disabled={!puedeReparto} onClick={() => setEntrega("despacho")} className={`rounded-xl py-3 text-sm font-bold transition disabled:opacity-40 ${entregaFinal === "despacho" ? "bg-azul text-white shadow" : "bg-crema text-choco-2 ring-1 ring-crema-2"}`}>🚚 Reparto a negocio</button>
                 </div>
               )}
               {llevaPromo && (
@@ -520,7 +520,7 @@ export default function Tienda({
               {entregaFinal === "despacho" && (
                 <>
                   <div className="rounded-xl bg-azul/10 px-3 py-2.5 text-xs font-semibold text-azul">
-                    🚚 <b>Reparto para negocios</b> entre San Pedro y Lota, en el día de ruta de tu sector (ej: lunes Coronel · martes Lota · jueves San Pedro). Otras comunas, agendado. 📍 <b>Compartir la ubicación del negocio es obligatorio.</b>
+                    🚚 <b>Reparto para negocios</b> entre San Pedro y Lota, en el día de ruta de tu sector (Lota lunes y jueves · San Pedro martes y sábado · Coronel miércoles y viernes) desde 50 und, u otro día desde 100 und. Otras comunas, agendado. 📍 <b>Compartir la ubicación del negocio es obligatorio.</b>
                   </div>
                   <select name="comuna" value={comuna} onChange={(e) => setComuna(e.target.value)} required
                     className="w-full rounded-xl border border-crema-2 bg-crema/40 px-4 py-3 text-sm outline-none focus:border-naranja">
@@ -534,7 +534,7 @@ export default function Tienda({
                     <option value="Otra">Otra comuna (agendado)</option>
                   </select>
                   {comuna !== "" && !["Coronel", "Lota", "San Pedro"].includes(comuna) && (
-                    <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">📅 Fuera de la ruta San Pedro · Coronel · Lota vamos un día a la semana, agendado: salimos cuando juntamos 6 pedidos o más, o si tu pedido pasa de 500 unidades. Te confirmamos el día por WhatsApp.</p>
+                    <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">📅 Fuera de la ruta San Pedro · Coronel · Lota vamos agendado, juntando Chiguayante, Hualpén y Talcahuano en un solo día. Puedes pedir desde 50 unidades; salimos cuando juntamos unos 10 pedidos o más de 500 unidades en total. Te confirmamos el día por WhatsApp.</p>
                   )}
                   <input name="direccion" placeholder="Dirección del negocio" className="w-full rounded-xl border border-crema-2 bg-crema/40 px-4 py-3 text-sm outline-none focus:border-naranja" />
                   <UbicacionCliente onUbic={setUbicOk} />

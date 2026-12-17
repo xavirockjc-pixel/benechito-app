@@ -40,7 +40,7 @@ export default async function GraciasPage({ searchParams }: { searchParams: Prom
             <div className="mt-2 flex justify-between border-t-2 border-crema-2 pt-2 font-extrabold text-choco">
               <span>Total</span><span>{fmtCLP(total)}</span>
             </div>
-            <p className="mt-2 text-xs text-choco-2">{pedido.tipoEntrega === "delivery" ? "🛵 Despacho a domicilio" : "🏪 Retiro en local"}{pedido.notas ? ` · ${pedido.notas}` : ""}</p>
+            <p className="mt-2 text-xs text-choco-2">{pedido.tipoEntrega === "reparto" || pedido.tipoEntrega === "delivery" ? "🚚 Reparto a negocio" : "🏪 Retiro en local"}{pedido.notas ? ` · ${pedido.notas}` : ""}</p>
           </div>
         )}
 

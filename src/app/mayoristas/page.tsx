@@ -116,7 +116,7 @@ export default async function MayoristasPage() {
               <li>Elige productos y cantidades en la tienda con el perfil <b>Mayorista / negocio</b>, o escríbenos por WhatsApp.</li>
               <li>Te confirmamos el pedido y el pago por WhatsApp.</li>
               <li>Retiro en {site.salaVentas.replace(/^Sala de ventas:\s*/i, "")}, Coronel ({site.horarioRetiro}).</li>
-              <li>Reparto solo a negocios: en ruta entre San Pedro y Lota. Chiguayante, Hualpén, Talcahuano y otras comunas van un día a la semana, agendado, cuando juntamos 6 pedidos o más, o si tu pedido pasa de 500 unidades.</li>
+              <li>Reparto solo a negocios: entre San Pedro y Lota, en el día de ruta desde 50 unidades, y otro día desde 100 unidades. Chiguayante, Hualpén, Talcahuano y otras comunas se juntan en un solo día agendado: puedes pedir desde 50 unidades y salimos cuando juntamos unos 10 pedidos o más de 500 unidades en total.</li>
             </ol>
             <p className="mt-3 text-xs text-tinta/50">Precios por unidad en pesos chilenos. La disponibilidad se actualiza desde nuestra bodega.</p>
           </div>
