@@ -132,8 +132,10 @@ export default function Tienda({
   const nUnid = items.reduce((s, i) => s + i.cant, 0);
   const carroJSON = JSON.stringify(items.map((i) => ({ productoId: i.id, cantidad: i.cant, sabor: i.sabor || undefined })));
   const enCarroProd = (id: string) => items.filter((i) => i.id === id).reduce((s, i) => s + i.cant, 0);
-  const gruposConProd = GRUPOS.filter((g) => productos.some((p) => p.grupo === g.codigo));
-  const prodDeGrupo = (codigo: string) => productos.filter((p) => p.grupo === codigo);
+  // Las promos tienen su propio perfil: solo se muestran donde tienen precio.
+  const visibles = productos.filter((p) => p.seccion !== "promo" || p.precios[tarifa] != null);
+  const gruposConProd = GRUPOS.filter((g) => visibles.some((p) => p.grupo === g.codigo));
+  const prodDeGrupo = (codigo: string) => visibles.filter((p) => p.grupo === codigo);
   const waPunto = whatsappLink("¡Hola Benechito! Quiero llevar un Punto Benechito o inscribirme para reparto 🙌");
   const waComercial = whatsappLink("¡Hola Benechito! Tengo una consulta comercial 🙌");
 
@@ -272,7 +274,7 @@ export default function Tienda({
             {/* Selector de tarifa (tipo de cliente) — los precios cambian solos */}
             {tarifas.length > 1 && (
               <div className="mt-5 rounded-2xl border border-crema-2 bg-white p-3 shadow-sm">
-                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-choco-2">¿Quién eres? Elige tu perfil y verás tus precios:</p>
+                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-choco-2">¿Quién eres? Elige tu perfil y verás tus precios (en pesos chilenos):</p>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {tarifas.map((t) => {
                     const activo = tarifa === t.codigo;

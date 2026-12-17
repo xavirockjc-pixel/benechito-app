@@ -78,7 +78,7 @@ export async function crearPedidoTienda(formData: FormData) {
   }
   for (const arr of tramosDe.values()) arr.sort((a, b) => a.desde - b.desde);
   // Reglas de cantidad (mín/máx) por producto — se validan en el servidor.
-  const prods = await prisma.producto.findMany({ where: { id: { in: ids } }, select: { id: true, nombre: true, minTienda: true, maxTienda: true, pasoTienda: true, minReparto: true } });
+  const prods = await prisma.producto.findMany({ where: { id: { in: ids } }, select: { id: true, nombre: true, minTienda: true, maxTienda: true, pasoTienda: true, minReparto: true, seccion: true } });
   const reglaDe = new Map(prods.map((p) => [p.id, { min: Math.max(1, p.minTienda ?? 1), max: p.maxTienda ?? 0, paso: Math.max(1, p.pasoTienda ?? 1) }]));
   // Cantidad final por línea (respeta mín/máx) y total por producto para elegir el tramo.
   const lineas = carro
@@ -154,10 +154,15 @@ export async function crearPedidoTienda(formData: FormData) {
   const entregaTxt = entrega !== "despacho"
     ? "Retira en local"
     : `${tipoReparto} · ${comuna || "comuna sin indicar"}${direccion ? ` · ${direccion}` : ""}`;
+  // Promociones: quien prepara el pedido gana $500 por cada promo (incluido en el precio).
+  const COMISION_PROMO = 500;
+  const esPromo = new Set(prods.filter((p) => p.seccion === "promo").map((p) => p.id));
+  const nPromos = items.filter((i) => esPromo.has(i.productoId)).reduce((t, i) => t + i.cantidad, 0);
   const notas = [
     esNegocio ? "Cliente: Negocio" : "Cliente: Particular",
     `Tarifa: ${TARIFA_LABEL[tarifa] ?? tarifa}`,
     entregaTxt,
+    nPromos > 0 ? `Comisión de preparación: ${nPromos} promo${nPromos > 1 ? "s" : ""} × $500 = $${(nPromos * COMISION_PROMO).toLocaleString("es-CL")}` : "",
     notasCliente ? `Nota: ${notasCliente}` : "",
   ].filter(Boolean).join(" · ");
 
