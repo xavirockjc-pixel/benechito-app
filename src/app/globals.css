@@ -423,3 +423,8 @@ button:not(:disabled) { min-height: 40px; }
 @media (prefers-reduced-motion: reduce) { [data-entra] { animation: none; } }
 /* Las tarjetas 3D, una vez aparecidas, responden rápido al mouse */
 .mov .tarjeta-3d[data-revelar].visto { transition: transform .3s cubic-bezier(.2,.7,.2,1), box-shadow .3s ease, opacity .75s ease; }
+
+/* Evita que la portada se pueda mover hacia el lado en el teléfono
+   (piezas 3D y entradas animadas que salen un poco del borde). */
+html, body { overflow-x: clip; }
+@supports not (overflow-x: clip) { body { overflow-x: hidden; } }
