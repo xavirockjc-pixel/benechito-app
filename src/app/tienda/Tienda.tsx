@@ -116,13 +116,17 @@ const KEY = (id: string, sabor: string) => `${id}::${sabor}`;
 
 export default function Tienda({
   negocio, logoUrl, productos, tarifas = [], email, sinConfig, tarifaInicial, clientePrefill, mpActivo = false, retiroTxt, horarioRetiro,
-  codigoDistribuidor, distribuidorNombre, codigoMalo = false,
+  codigoDistribuidor, distribuidorNombre, codigoMalo = false, agotadosTyy = [], agotadosPaleta = [],
 }: {
   negocio: string; logoUrl?: string; productos: Prod[]; tarifas?: Tarifa[]; email?: string; sinConfig: boolean;
   tarifaInicial?: string; clientePrefill?: { nombre: string; telefono: string } | null;
   mpActivo?: boolean; retiroTxt?: string; horarioRetiro?: string;
   codigoDistribuidor?: string; distribuidorNombre?: string; codigoMalo?: boolean;
+  agotadosTyy?: string[]; agotadosPaleta?: string[];
 }) {
+  const offTyy = new Set(agotadosTyy);
+  const offPaleta = new Set(agotadosPaleta);
+  const clave = (slug: string) => slug.split("-")[0];
   const byId = useMemo(() => new Map(productos.map((p) => [p.id, p])), [productos]);
   const [cart, setCart] = useState<Record<string, number>>({}); // key = id::sabor -> cantidad
   const [sel, setSel] = useState<Record<string, string>>({}); // sabor elegido por producto
@@ -475,10 +479,11 @@ export default function Tienda({
                 <a href="#g-helados" className="btn-luz rounded-full bg-naranja px-5 py-2.5 text-sm font-extrabold text-white shadow-md active:scale-95">🛒 Pedir Tú y Yo</a>
               </div>
               <div className="relative -mx-5 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:-mx-7 sm:px-7">
-                {SABORES_TYY.map((t, i) => (
+                {SABORES_TYY.map((t, i) => { const off = offTyy.has(clave(t.slug)); return (
                   <figure key={t.slug} data-entra style={{ "--d": `${Math.min(i, 6) * 70}ms` } as Var}
-                    className="vidrio w-[46%] shrink-0 snap-center rounded-3xl p-3 text-center sm:w-[30%] lg:w-[22%]">
-                    <div className="relative mx-auto aspect-square w-full">
+                    className="vidrio relative w-[46%] shrink-0 snap-center rounded-3xl p-3 text-center sm:w-[30%] lg:w-[22%]">
+                    {off && <span className="absolute left-1/2 top-2 z-10 -translate-x-1/2 rounded-full bg-white/95 px-3 py-1 text-xs font-extrabold uppercase tracking-wide text-slate-700 shadow">Agotado hoy</span>}
+                    <div className={`relative mx-auto aspect-square w-full ${off ? "opacity-45 grayscale" : ""}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={`/sabores-tuyyo/ing/${t.a}.webp`} alt="" aria-hidden loading="lazy"
                         className="absolute bottom-[4%] left-[-2%] w-[40%] -rotate-12 drop-shadow-lg" />
@@ -490,12 +495,12 @@ export default function Tienda({
                         className="flotar absolute left-1/2 top-[2%] w-[62%] -translate-x-1/2 drop-shadow-2xl"
                         style={{ animationDelay: `${-(i % 5) * 0.9}s`, animationDuration: `${4.6 + (i % 3) * 0.7}s` }} />
                     </div>
-                    <figcaption className="mt-1 leading-tight">
-                      <b className="font-display block text-lg font-extrabold">{t.nombre}</b>
+                    <figcaption className={`mt-1 leading-tight ${off ? "opacity-60" : ""}`}>
+                      <b className={`font-display block text-lg font-extrabold ${off ? "line-through" : ""}`}>{t.nombre}</b>
                       <span className="text-xs font-semibold text-white/80">{t.sub}</span>
                     </figcaption>
                   </figure>
-                ))}
+                ); })}
               </div>
             </section>
 
@@ -512,10 +517,11 @@ export default function Tienda({
                 <a href="#g-helados" className="btn-luz rounded-full bg-naranja px-5 py-2.5 text-sm font-extrabold text-white shadow-md active:scale-95">🛒 Pedir paletas</a>
               </div>
               <div className="relative -mx-5 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:-mx-7 sm:px-7">
-                {SABORES_PALETA.map((t, i) => (
+                {SABORES_PALETA.map((t, i) => { const off = offPaleta.has(clave(t.slug)); return (
                   <figure key={t.slug} data-entra style={{ "--d": `${Math.min(i, 6) * 70}ms` } as Var}
-                    className="vidrio w-[38%] shrink-0 snap-center rounded-3xl p-3 text-center sm:w-[24%] lg:w-[17%]">
-                    <div className="relative mx-auto aspect-[3/4] w-full">
+                    className="vidrio relative w-[38%] shrink-0 snap-center rounded-3xl p-3 text-center sm:w-[24%] lg:w-[17%]">
+                    {off && <span className="absolute left-1/2 top-2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/95 px-3 py-1 text-xs font-extrabold uppercase tracking-wide text-slate-700 shadow">Agotado hoy</span>}
+                    <div className={`relative mx-auto aspect-[3/4] w-full ${off ? "opacity-45 grayscale" : ""}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={`/paletas-leche/${t.slug}.webp`} alt={`Paleta de leche ${t.nombre}`} width={165} height={460} loading="lazy"
                         className="flotar absolute left-[42%] top-[2%] h-[96%] w-auto -translate-x-1/2 drop-shadow-2xl"
@@ -524,9 +530,9 @@ export default function Tienda({
                       <img src={`/sabores-tuyyo/ing/${t.ing}.webp`} alt="" aria-hidden loading="lazy"
                         className="absolute bottom-[18%] right-[-4%] w-[48%] rotate-6 drop-shadow-lg" />
                     </div>
-                    <figcaption className="mt-1 font-display text-lg font-extrabold leading-tight">{t.nombre}</figcaption>
+                    <figcaption className={`mt-1 font-display text-lg font-extrabold leading-tight ${off ? "line-through opacity-60" : ""}`}>{t.nombre}</figcaption>
                   </figure>
-                ))}
+                ); })}
               </div>
             </section>
 

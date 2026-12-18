@@ -162,6 +162,27 @@ export default async function TiendaPage({ searchParams }: { searchParams: Promi
     }))
     .sort((a, b) => a.nombre.localeCompare(b.nombre));
 
+  // Portada: sabores de Tú y Yo y paletas de leche agotados hoy (bodega o caja los marca).
+  // Un sabor se apaga si ningún producto de esa línea lo tiene disponible.
+  const primera = (s: string) => norm(s).split(/\s+/)[0] ?? "";
+  const agotadosDe = async (skus: string[]) => {
+    const prods = await prisma.producto.findMany({ where: { sku: { in: skus }, activo: true }, select: { saboresTienda: true, saboresNoDisp: true } });
+    const listados = new Set<string>();
+    const hay = new Set<string>();
+    for (const pr of prods) {
+      const noDisp = new Set(listaSabores(pr.saboresNoDisp).map(primera));
+      for (const s of listaSabores(pr.saboresTienda)) {
+        listados.add(primera(s));
+        if (!noDisp.has(primera(s))) hay.add(primera(s));
+      }
+    }
+    return [...listados].filter((s) => !hay.has(s));
+  };
+  const [agotadosTyy, agotadosPaleta] = await Promise.all([
+    agotadosDe(["HEL-tu-y-yo", "HEL-tu-y-yo-surtido"]),
+    agotadosDe(["HEL-paleta-de-leche"]),
+  ]);
+
   const tarifas = TARIFAS_TIENDA.map((t) => ({ codigo: t.codigo, label: t.label, icono: t.icono, cond: t.cond, privado: TARIFAS_PRIVADAS.has(t.codigo) && !distrib }));
 
   return (
@@ -180,6 +201,8 @@ export default async function TiendaPage({ searchParams }: { searchParams: Promi
       codigoDistribuidor={distrib ? normCodigoDistribuidor(cod) : undefined}
       distribuidorNombre={distrib?.nombreNegocio}
       codigoMalo={!!cod && !distrib}
+      agotadosTyy={agotadosTyy}
+      agotadosPaleta={agotadosPaleta}
     />
   );
 }
