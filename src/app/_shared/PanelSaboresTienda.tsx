@@ -4,9 +4,15 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import {
-  toggleSaborDisponible, marcarTodosDisponibles, togglePermiteMixto, toggleTiendaPronto, guardarRecargoSabor,
+  toggleSaborDisponible, marcarTodosDisponibles, togglePermiteMixto, toggleTiendaPronto, guardarRecargoSabor, marcarSaboresRevisados,
 } from "@/app/admin/productos/actions";
 import { listaSabores } from "@/lib/sabores-eleccion";
+import { site } from "@/lib/config";
+import MensajeSaboresHoy from "./MensajeSaboresHoy";
+
+const ZONA = "America/Santiago";
+const diaChile = (d: Date) => d.toLocaleDateString("es-CL", { timeZone: ZONA });
+const horaChile = (d: Date) => d.toLocaleTimeString("es-CL", { timeZone: ZONA, hour: "2-digit", minute: "2-digit" });
 
 export default async function PanelSaboresTienda({ volver, pedidosHref, acento }: {
   volver: { href: string; label: string }; pedidosHref?: string; acento: string;
@@ -26,6 +32,31 @@ export default async function PanelSaboresTienda({ volver, pedidosHref, acento }
   const conSabores = productos.filter((p) => p.seccion !== "promo" && saboresDe(p).length > 0);
   const promos = productos.filter((p) => p.seccion === "promo");
 
+  // Revisión del día (todos los días desde las 9:00; se puede cambiar durante el día).
+  const empresa = await prisma.empresa.findFirst({ select: { saboresRevisadosEn: true, saboresRevisadosPor: true } });
+  const ahora = new Date();
+  const revisadoHoy = !!empresa?.saboresRevisadosEn && diaChile(empresa.saboresRevisadosEn) === diaChile(ahora);
+
+  // Mensaje para WhatsApp con lo que hay y lo agotado hoy.
+  const fecha = ahora.toLocaleDateString("es-CL", { timeZone: ZONA, weekday: "long", day: "numeric", month: "long" });
+  const lineas: string[] = [`🍦 *Benechito* · Sabores de hoy, ${fecha}`, ""];
+  for (const p of conSabores) {
+    const sabores = saboresDe(p);
+    const noDisp = new Set(listaSabores(p.saboresNoDisp));
+    const hay = sabores.filter((x) => !noDisp.has(x));
+    const no = sabores.filter((x) => noDisp.has(x));
+    lineas.push(`*${p.nombre}*`);
+    lineas.push(hay.length ? `✅ ${hay.join(", ")}` : "✅ Hoy no queda");
+    if (no.length) lineas.push(`❌ Agotado hoy: ${no.join(", ")}`);
+    lineas.push("");
+  }
+  const promosActivas = promos.filter((p) => !p.tiendaPronto).map((p) => p.nombre);
+  if (promosActivas.length) lineas.push(`🎁 *Promos y box de hoy:* ${promosActivas.join(", ")}`, "");
+  lineas.push("🛒 Pide en benechito.com/tienda o respóndenos por aquí.");
+  lineas.push(`📍 Retiro en ${site.salaVentas.replace(/^Sala de ventas:\s*/i, "")}, ${site.horarioRetiro}.`);
+  const mensaje = lineas.join("\n");
+  const archivo = `sabores-benechito-${ahora.toLocaleDateString("sv-SE", { timeZone: ZONA })}.txt`;
+
   return (
     <div className="mx-auto max-w-2xl">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -37,6 +68,20 @@ export default async function PanelSaboresTienda({ volver, pedidosHref, acento }
           {pedidosHref && <Link href={pedidosHref} className="rounded-full bg-slate-800 px-4 py-2 text-sm font-bold text-white active:scale-95">📋 Pedidos</Link>}
           <a href="/tienda" target="_blank" rel="noopener noreferrer" className="rounded-full px-4 py-2 text-sm font-bold text-white active:scale-95" style={{ background: acento }}>🛒 Ver tienda</a>
         </div>
+      </div>
+
+      {/* Revisión diaria: desde las 9:00, todos los días */}
+      <div className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 ${revisadoHoy ? "bg-green-50 ring-1 ring-green-200" : "bg-amber-50 ring-1 ring-amber-300"}`}>
+        <p className={`text-sm ${revisadoHoy ? "text-green-800" : "text-amber-800"}`}>
+          {revisadoHoy && empresa?.saboresRevisadosEn
+            ? <>✅ <b>Sabores revisados hoy</b> a las {horaChile(empresa.saboresRevisadosEn)}{empresa.saboresRevisadosPor ? <> por {empresa.saboresRevisadosPor}</> : null}. Si algo se acaba o llega, márcalo de nuevo.</>
+            : <>⏰ <b>Falta revisar los sabores de hoy.</b> Hazlo desde las 9:00: marca lo que hay y lo que no.</>}
+        </p>
+        <form action={marcarSaboresRevisados}>
+          <button className={`rounded-full px-4 py-2 text-sm font-extrabold text-white active:scale-95 ${revisadoHoy ? "bg-green-600" : "bg-amber-500"}`}>
+            {revisadoHoy ? "🔄 Revisé de nuevo" : "✅ Listo, revisé los sabores"}
+          </button>
+        </form>
       </div>
 
       {conSabores.length === 0 ? (
@@ -119,6 +164,8 @@ export default async function PanelSaboresTienda({ volver, pedidosHref, acento }
           </div>
         </div>
       )}
+      {conSabores.length > 0 && <MensajeSaboresHoy texto={mensaje} archivo={archivo} acento={acento} />}
+
       <p className="mt-4 text-[11px] text-slate-400">💡 Toca un sabor para marcarlo agotado (queda tachado) o volver a activarlo. Cambia al instante en la tienda online.</p>
       <Link href={volver.href} className="mt-3 inline-block text-sm font-semibold" style={{ color: acento }}>← {volver.label}</Link>
     </div>

@@ -160,6 +160,16 @@ function revalidarSabores() {
   revalidatePath("/bodega/sabores");
 }
 
+/** Revisión diaria: quien arma los pedidos confirma que ya marcó los sabores de hoy. */
+export async function marcarSaboresRevisados() {
+  if (!(await esEquipo())) return;
+  const u = await usuarioActual();
+  const e = await prisma.empresa.findFirst({ select: { id: true } });
+  if (!e) return;
+  await prisma.empresa.update({ where: { id: e.id }, data: { saboresRevisadosEn: new Date(), saboresRevisadosPor: u?.nombre ?? null } });
+  revalidarSabores();
+}
+
 /** Recargo (pesos) cuando el cliente elige el sabor en vez de "al azar". */
 export async function guardarRecargoSabor(formData: FormData) {
   if (!(await esEquipo())) return;

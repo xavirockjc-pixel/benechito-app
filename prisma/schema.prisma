@@ -265,6 +265,9 @@ model Empresa {
   // Clave del dueño para autorizar correcciones de ventas (anular / cambiar medio)
   // desde la Caja y el Central. Vacío = aún no configurada.
   cajaPin           String?
+  // Revisión diaria de sabores (bodega o local, idealmente a las 9:00): cuándo y quién.
+  saboresRevisadosEn  DateTime?
+  saboresRevisadosPor String?
   sucursales Sucursal[]
   configFacturacion ConfigFacturacion?
   createdAt  DateTime   @default(now())
