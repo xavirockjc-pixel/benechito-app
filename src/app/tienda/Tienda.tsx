@@ -76,9 +76,24 @@ const SABORES_TYY: { slug: string; nombre: string; sub: string; a: string; b: st
   { slug: "valentin", nombre: "Valentín", sub: "fruto rojo y chocolate", a: "frutos_rojos", b: "chocolate" },
 ];
 
+// Paletas de leche: los 10 sabores del póster (80 ml), con su ingrediente al lado.
+const SABORES_PALETA: { slug: string; nombre: string; ing: string }[] = [
+  { slug: "chocolate", nombre: "Chocolate", ing: "chocolate" },
+  { slug: "frutilla", nombre: "Frutilla", ing: "frutilla" },
+  { slug: "manjar", nombre: "Manjar", ing: "manjar" },
+  { slug: "menta", nombre: "Menta", ing: "menta" },
+  { slug: "mora", nombre: "Mora", ing: "mora" },
+  { slug: "naranja", nombre: "Naranja", ing: "naranja" },
+  { slug: "platano", nombre: "Plátano", ing: "platano" },
+  { slug: "vainilla", nombre: "Vainilla", ing: "vainilla" },
+  { slug: "algodon", nombre: "Algodón", ing: "algodon" },
+  { slug: "pistacho", nombre: "Pistacho", ing: "pistacho" },
+];
+
 // Páginas del catálogo por mayor (precios por cantidad), al final de la tienda.
 const CATALOGO: { src: string; alt: string; h?: number }[] = [
   { src: "/catalogo/paginas/poster-tu-y-yo.webp", alt: "Tú y Yo, hecho a lo Benechito: 12 sabores", h: 1273 },
+  { src: "/catalogo/paginas/poster-paletas.webp", alt: "Paletas de leche de 80 ml: 10 sabores", h: 1273 },
   { src: "/catalogo/paginas/resumen.webp", alt: "Resumen de precios por mayor Benechito" },
   { src: "/catalogo/paginas/tu-y-yo.webp", alt: "Tú y Yo: precios por cantidad" },
   { src: "/catalogo/paginas/tu-y-yo-sabores.webp", alt: "Tú y Yo: los 12 sabores" },
@@ -476,6 +491,37 @@ export default function Tienda({
                       <b className="font-display block text-lg font-extrabold">{t.nombre}</b>
                       <span className="text-xs font-semibold text-white/80">{t.sub}</span>
                     </figcaption>
+                  </figure>
+                ))}
+              </div>
+            </section>
+
+            {/* Paletas de leche: los 10 sabores (se deslizan) */}
+            <section id="sabores-paletas" className="relative mt-6 overflow-hidden rounded-[1.75rem] p-5 text-white shadow-xl sm:p-7"
+              style={{ background: "linear-gradient(180deg,#1f6fc9 0%,#3d93df 45%,#37c3d0 72%,#e7cf9c 100%)" }}>
+              <div className="aurora" aria-hidden><span className="a1" /><span className="a2" /></div>
+              <div className="relative flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <span className="script text-xl text-amber-200">Leche hecha helado</span>
+                  <h2 className="texto-brillo font-display text-3xl font-extrabold sm:text-4xl">Paletas de leche: 10 sabores</h2>
+                  <p className="text-sm text-white/90">80 ml, cremosas. Desliza para verlas todas.</p>
+                </div>
+                <a href="#g-helados" className="btn-luz rounded-full bg-naranja px-5 py-2.5 text-sm font-extrabold text-white shadow-md active:scale-95">🛒 Pedir paletas</a>
+              </div>
+              <div className="relative -mx-5 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:-mx-7 sm:px-7">
+                {SABORES_PALETA.map((t, i) => (
+                  <figure key={t.slug} data-entra style={{ "--d": `${Math.min(i, 6) * 70}ms` } as Var}
+                    className="vidrio w-[38%] shrink-0 snap-center rounded-3xl p-3 text-center sm:w-[24%] lg:w-[17%]">
+                    <div className="relative mx-auto aspect-[3/4] w-full">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/paletas-leche/${t.slug}.webp`} alt={`Paleta de leche ${t.nombre}`} width={165} height={460} loading="lazy"
+                        className="flotar absolute left-[42%] top-[2%] h-[96%] w-auto -translate-x-1/2 drop-shadow-2xl"
+                        style={{ animationDelay: `${-(i % 5) * 0.9}s`, animationDuration: `${4.6 + (i % 3) * 0.7}s` }} />
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/sabores-tuyyo/ing/${t.ing}.webp`} alt="" aria-hidden loading="lazy"
+                        className="absolute bottom-[18%] right-[-4%] w-[48%] rotate-6 drop-shadow-lg" />
+                    </div>
+                    <figcaption className="mt-1 font-display text-lg font-extrabold leading-tight">{t.nombre}</figcaption>
                   </figure>
                 ))}
               </div>

@@ -22,11 +22,11 @@ export const metadata: Metadata = {
 const PRODUCTOS = [
   {
     clave: ["HEL-tu-y-yo"], nombre: "Tú y Yo", detalle: "Helado para compartir · 125 ml · bolsa de 50", foto: "/productos/tu-y-yo.jpg", unidad: "bolsa de 50", pack: 50,
-    sabores: "Tradicional (vainilla chocolate) o surtido: menta chocolate, plátano chocolate, frutilla vainilla, pistacho maní, coco manjar, mora crema, chirimoya naranja y naranja chocolate.",
+    sabores: "Tradicional (vainilla chocolate) o surtido: menta chocolate, plátano chocolate, frutilla vainilla, pistacho maní, coco manjar, mora crema, chirimoya naranja, naranja chocolate, pasas al ron y vino, algodón chicle y Valentín.",
   },
   {
     clave: ["HEL-paleta-de-leche"], nombre: "Paleta de leche", detalle: "Cremosa · 80 ml · bolsa de 50", foto: "/productos/paletas-leche.jpg", unidad: "bolsa de 50", pack: 50,
-    sabores: "Plátano, manjar, mora, menta, chocolate, vainilla y frutilla (a veces algodón y chicle). La bolsa surtida trae 5 sabores.",
+    sabores: "Chocolate, frutilla, manjar, menta, mora, naranja, plátano, vainilla, algodón y pistacho (a veces chicle). La bolsa surtida trae 5 sabores.",
   },
   {
     clave: ["HEL-paleta-de-agua"], nombre: "Paleta de agua", detalle: "Frutal · 80 ml · bolsa de 50", foto: "/productos/paletas-agua.jpg", unidad: "bolsa de 50", pack: 50,
