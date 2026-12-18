@@ -452,7 +452,7 @@ export default function Tienda({
                 <div>
                   <span className="script text-xl text-amber-200">Hecho a lo Benechito</span>
                   <h2 className="texto-brillo font-display text-3xl font-extrabold sm:text-4xl">Tú y Yo: 12 sabores</h2>
-                  <p className="text-sm text-white/85">El helado de la zona del carbón. Desliza para verlos todos.</p>
+                  <p className="text-sm text-white/85">El helado de la zona del carbón, 125 ml. Desliza para verlos todos.</p>
                 </div>
                 <a href="#g-helados" className="btn-luz rounded-full bg-naranja px-5 py-2.5 text-sm font-extrabold text-white shadow-md active:scale-95">🛒 Pedir Tú y Yo</a>
               </div>
