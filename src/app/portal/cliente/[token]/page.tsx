@@ -7,7 +7,8 @@ import { tarifaDeCliente } from "@/lib/dominio/portal";
 import { imagenDefault } from "@/app/tienda/page";
 import { rutaDeComuna } from "@/lib/dominio/sectores";
 import { fechasVisita, diasDeRuta } from "@/lib/dominio/visitas";
-import { agendarVisita, cancelarVisita, guardarDatosFactura } from "./actions";
+import { agendarVisita, cancelarVisita, guardarDatosFactura, cambiarRed } from "./actions";
+import { preciosRutaDe } from "@/lib/dominio/precios";
 
 export const dynamic = "force-dynamic";
 
@@ -46,13 +47,14 @@ export default async function PortalCliente({
 
   if (!negocio) notFound();
 
-  const [empresa, novedades, visita] = await Promise.all([
+  const [empresa, novedades, visita, preciosRuta] = await Promise.all([
     prisma.empresa.findFirst(),
     prisma.novedad.findMany({ where: { activo: true }, orderBy: { createdAt: "desc" }, take: 10 }),
     prisma.agenda.findFirst({
       where: { negocioId: negocio.id, tipo: "visita", estado: { in: ["pendiente", "en_proceso"] }, fecha: { gte: new Date(Date.now() - 12 * 3600e3) } },
       orderBy: { fecha: "asc" },
     }),
+    preciosRutaDe(negocio.id),
   ]);
 
   // Ruta y días de visita según su comuna.
@@ -138,16 +140,30 @@ export default async function PortalCliente({
           )}
         </section>
 
-        {/* Precios por cantidad */}
+        {/* Precios de ruta (los mismos de la app del vendedor) */}
         <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-crema-2">
-          <h2 className="font-display text-lg font-extrabold text-tinta">💰 Precios por cantidad</h2>
-          <p className="mt-0.5 text-xs text-choco-2">Mientras más llevas, menos pagas por unidad. En tu pedido ya se aplica tu {tarifa.label.toLowerCase()}.</p>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/catalogo/paginas/resumen.webp" alt="Resumen de precios por mayor Benechito" className="mt-3 w-full rounded-xl ring-1 ring-crema-2" />
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <a href="/catalogo/benechito-mayorista.pdf" target="_blank" rel="noopener" className="rounded-xl bg-crema py-2 text-center text-xs font-extrabold text-tinta ring-1 ring-crema-2">📄 Catálogo completo</a>
-            <Link href={linkPedir} className="rounded-xl bg-naranja py-2 text-center text-xs font-extrabold text-white">🛒 Pedir con mi precio</Link>
-          </div>
+          <h2 className="font-display text-lg font-extrabold text-tinta">💰 Tus precios de ruta</h2>
+          <p className="mt-0.5 text-xs text-choco-2">Precio por unidad{preciosRuta.lista ? ` (${preciosRuta.lista})` : ""}.{preciosRuta.productos.some((x) => x.tramos.length > 0) ? " Mientras más llevas, menos pagas." : ""}</p>
+          {preciosRuta.productos.length === 0 ? (
+            <p className="mt-2 text-sm text-choco-2">Estamos cargando tus precios. Escríbenos y te los enviamos.</p>
+          ) : (
+            <div className="mt-3 divide-y divide-crema-2">
+              {preciosRuta.productos.map((p) => (
+                <div key={p.id} className="flex items-start justify-between gap-3 py-2 text-sm">
+                  <div className="min-w-0">
+                    <p className="font-bold leading-tight text-tinta">{p.nombre}</p>
+                    {p.tramos.length > 0 && (
+                      <p className="text-[11px] text-green-700">
+                        {p.tramos.map((t) => `desde ${t.desde.toLocaleString("es-CL")}: ${fmtCLP(t.precio)}`).join(" · ")}
+                      </p>
+                    )}
+                  </div>
+                  <span className="shrink-0 font-extrabold text-azul">{fmtCLP(p.precio)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="mt-2 text-[11px] text-choco-2">El reparto y cualquier descuento extra los conversas con tu vendedor de ruta.</p>
         </section>
 
         {/* Novedades & promos */}
@@ -284,30 +300,47 @@ export default async function PortalCliente({
           <p className="text-xs text-choco-2">Abre el catálogo con tu precio</p>
         </Link>
 
-        {/* Datos para factura */}
+        {/* Datos de facturación */}
         <section id="factura" className="scroll-mt-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-crema-2">
-          <details open={!!sp.factura}>
+          <details open={!!sp.factura || !negocio.rut}>
             <summary className="cursor-pointer list-none">
-              <h2 className="inline font-display text-lg font-extrabold text-tinta">🧾 Datos para factura</h2>
+              <h2 className="inline font-display text-lg font-extrabold text-tinta">🧾 Datos de facturación</h2>
               <p className="text-xs text-choco-2">
-                {negocio.requiereFactura && negocio.rut ? <>✅ Factura a nombre de <b>{negocio.razonSocial}</b> ({negocio.rut}). Toca para cambiar.</> : "¿Necesitas factura? Déjanos tus datos una vez y queda guardado."}
+                {negocio.rut ? <>✅ {negocio.razonSocial} · RUT {negocio.rut}. Toca para cambiar.</> : "Déjalos una vez y en cada pedido eliges boleta o factura."}
               </p>
             </summary>
             {sp.factura === "ok" && <p className="mt-2 rounded-lg bg-green-50 p-2 text-xs font-bold text-green-700">✅ Datos guardados.</p>}
-            {sp.factura === "faltan" && <p className="mt-2 rounded-lg bg-red-50 p-2 text-xs font-bold text-rojo">Para factura necesitamos RUT, razón social y giro.</p>}
+            {sp.factura === "faltan" && <p className="mt-2 rounded-lg bg-red-50 p-2 text-xs font-bold text-rojo">Faltan datos: RUT, razón social y giro.</p>}
             <form action={guardarDatosFactura} className="mt-3 space-y-2 text-sm">
               <input type="hidden" name="token" value={token} />
-              <label className="flex items-center gap-2 font-bold text-tinta">
-                <input type="checkbox" name="requiereFactura" defaultChecked={negocio.requiereFactura} className="accent-azul" /> Necesito factura
-              </label>
-              <input name="rut" defaultValue={negocio.rut ?? ""} placeholder="RUT de la empresa (ej: 76.123.456-7)" className="w-full rounded-xl border border-crema-2 p-2" />
-              <input name="razonSocial" defaultValue={negocio.razonSocial ?? ""} placeholder="Razón social" className="w-full rounded-xl border border-crema-2 p-2" />
-              <input name="giro" defaultValue={negocio.giro ?? ""} placeholder="Giro (ej: venta de abarrotes)" className="w-full rounded-xl border border-crema-2 p-2" />
-              <input name="direccionFacturacion" defaultValue={negocio.direccionFacturacion ?? ""} placeholder="Dirección para la factura" className="w-full rounded-xl border border-crema-2 p-2" />
+              <input name="rut" required defaultValue={negocio.rut ?? ""} placeholder="RUT de la empresa (ej: 76.123.456-7)" className="w-full rounded-xl border border-crema-2 p-2" />
+              <input name="razonSocial" required defaultValue={negocio.razonSocial ?? ""} placeholder="Razón social" className="w-full rounded-xl border border-crema-2 p-2" />
+              <input name="giro" required defaultValue={negocio.giro ?? ""} placeholder="Giro (ej: venta de abarrotes)" className="w-full rounded-xl border border-crema-2 p-2" />
+              <input name="direccionFacturacion" defaultValue={negocio.direccionFacturacion ?? ""} placeholder="Dirección para la factura (si es otra)" className="w-full rounded-xl border border-crema-2 p-2" />
               <input name="emailFacturacion" type="email" defaultValue={negocio.emailFacturacion ?? ""} placeholder="Correo para recibir la factura" className="w-full rounded-xl border border-crema-2 p-2" />
               <button className="w-full rounded-xl bg-azul py-2.5 text-sm font-extrabold text-white active:scale-95">Guardar datos</button>
             </form>
           </details>
+        </section>
+
+        {/* Red de negocios Benechito */}
+        <section id="red" className="scroll-mt-4 rounded-2xl bg-gradient-to-br from-azul to-[#0f5e9c] p-4 text-white shadow-sm">
+          <h2 className="font-display text-lg font-extrabold">🗺️ Red de negocios Benechito</h2>
+          <p className="mt-0.5 text-xs text-white/85">
+            Te mostramos en benechito.com/red para que los clientes de tu barrio sepan que en tu negocio hay helados Benechito.
+          </p>
+          <form action={cambiarRed} className="mt-3">
+            <input type="hidden" name="token" value={token} />
+            {negocio.mostrarEnRed ? (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-bold">{["nuevo", "inactivo"].includes(negocio.estado) ? "⏳ Apareces cuando te confirmemos como socio" : "✅ Apareces en la Red"}</span>
+                <button name="mostrar" value="no" className="rounded-full bg-white/20 px-3 py-1.5 text-xs font-bold">No mostrarme</button>
+              </div>
+            ) : (
+              <button name="mostrar" value="si" className="w-full rounded-xl bg-white py-2.5 text-sm font-extrabold text-azul active:scale-95">Quiero aparecer en la Red</button>
+            )}
+          </form>
+          <a href="/red" className="mt-2 block text-center text-xs font-bold text-white/90 underline">Ver la Red de negocios</a>
         </section>
 
         {/* Contacto */}

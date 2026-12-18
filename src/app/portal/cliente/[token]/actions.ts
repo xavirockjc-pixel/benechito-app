@@ -67,31 +67,44 @@ export async function cancelarVisita(formData: FormData) {
   redirect(`/portal/cliente/${token}#visita`);
 }
 
-/** El cliente deja sus datos para la factura. */
+/** El cliente deja sus datos de facturación (todo negocio puede pedir factura). */
 export async function guardarDatosFactura(formData: FormData) {
   const token = txt(formData, "token", 80);
   const n = await negocioDe(token);
   if (!n) return;
-  const quiere = formData.get("requiereFactura") === "on";
   const rut = txt(formData, "rut", 20);
   const razonSocial = txt(formData, "razonSocial", 120);
   const giro = txt(formData, "giro", 120);
   const direccionFacturacion = txt(formData, "direccionFacturacion", 200);
   const emailFacturacion = txt(formData, "emailFacturacion", 120);
-  if (quiere && (!rut || !razonSocial || !giro)) redirect(`/portal/cliente/${token}?factura=faltan#factura`);
+  if (!rut || !razonSocial || !giro) redirect(`/portal/cliente/${token}?factura=faltan#factura`);
   await prisma.negocio.update({
     where: { id: n.id },
     data: {
-      requiereFactura: quiere,
-      tipoDocumentoDefault: quiere ? "factura" : "boleta",
-      rut: rut || null,
-      razonSocial: razonSocial || null,
-      giro: giro || null,
+      requiereFactura: true,
+      tipoDocumentoDefault: "factura",
+      rut,
+      razonSocial,
+      giro,
       direccionFacturacion: direccionFacturacion || null,
       emailFacturacion: emailFacturacion || null,
     },
   });
-  await prisma.actividad.create({ data: { negocioId: n.id, tipo: "datos", descripcion: quiere ? "Dejó sus datos de factura en el portal" : "Indicó en el portal que no necesita factura" } }).catch(() => {});
+  await prisma.actividad.create({ data: { negocioId: n.id, tipo: "datos", descripcion: "Dejó sus datos de facturación en el portal" } }).catch(() => {});
   revalidatePath(`/portal/cliente/${token}`);
   redirect(`/portal/cliente/${token}?factura=ok#factura`);
+}
+
+/** El socio decide si aparece en la Red de negocios Benechito (página pública). */
+export async function cambiarRed(formData: FormData) {
+  const token = txt(formData, "token", 80);
+  const n = await negocioDe(token);
+  if (!n) return;
+  const si = formData.get("mostrar") === "si";
+  await prisma.negocio.update({ where: { id: n.id }, data: { mostrarEnRed: si } });
+  await prisma.actividad.create({ data: { negocioId: n.id, tipo: "datos", descripcion: si ? "Aceptó aparecer en la Red de negocios" : "Pidió no aparecer en la Red de negocios" } }).catch(() => {});
+  if (si) await notificarTelegram(`🗺️ *${n.nombreNegocio}* quiere aparecer en la Red de negocios Benechito (${n.comuna}).`).catch(() => {});
+  revalidatePath(`/portal/cliente/${token}`);
+  revalidatePath("/red");
+  redirect(`/portal/cliente/${token}#red`);
 }

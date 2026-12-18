@@ -195,3 +195,44 @@ export async function precioParaCliente(
   if (!listaId) return null;
   return resolverPrecio(productoId, listaId, cantidad);
 }
+
+/**
+ * Precios de RUTA de un cliente (los mismos que usa la app del vendedor): su lista
+ * (asignada, por zona o por tipo) con los tramos por cantidad. Para mostrar en su portal.
+ */
+export async function preciosRutaDe(negocioId: string): Promise<{
+  lista: string | null;
+  productos: { id: string; nombre: string; formato: string | null; unidadesPack: number | null; precio: number; tramos: { desde: number; precio: number }[] }[];
+}> {
+  const listaId = await listaParaCliente(negocioId);
+  if (!listaId) return { lista: null, productos: [] };
+  const [lista, precios, tramosRaw] = await Promise.all([
+    prisma.listaPrecio.findUnique({ where: { id: listaId }, select: { nombre: true } }),
+    prisma.precioProducto.findMany({
+      where: { listaId, cantidadMinima: 1 },
+      include: { producto: { select: { id: true, nombre: true, formato: true, activo: true, soloLocal: true, unidadesPack: true } } },
+    }),
+    prisma.precioProducto.findMany({
+      where: { listaId, cantidadMinima: { gt: 1 } },
+      select: { productoId: true, cantidadMinima: true, precio: true, descuento: true },
+    }),
+  ]);
+  const tramosDe = new Map<string, { desde: number; precio: number }[]>();
+  for (const t of tramosRaw) {
+    const arr = tramosDe.get(t.productoId) ?? [];
+    arr.push({ desde: t.cantidadMinima, precio: Number(t.precio) - Number(t.descuento ?? 0) });
+    tramosDe.set(t.productoId, arr);
+  }
+  const productos = precios
+    .filter((p) => p.producto.activo && !p.producto.soloLocal && Number(p.precio) > 0)
+    .map((p) => ({
+      id: p.producto.id,
+      nombre: p.producto.nombre,
+      formato: p.producto.formato,
+      unidadesPack: p.producto.unidadesPack,
+      precio: Number(p.precio),
+      tramos: (tramosDe.get(p.producto.id) ?? []).sort((a, b) => a.desde - b.desde),
+    }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre));
+  return { lista: lista?.nombre ?? null, productos };
+}

@@ -70,6 +70,7 @@ model Negocio {
   motivoNoCobrar    String?
   // Token de acceso al portal del cliente (link único, sin clave). Se comparte por WhatsApp.
   portalToken       String?      @unique
+  mostrarEnRed      Boolean      @default(false) // aceptó aparecer en la Red de negocios Benechito (página pública)
   // Código de distribuidor: lo entrega el dueño por WhatsApp; con él la tienda muestra
   // los precios de distribución. Se apaga dejándolo en null (uno por uno).
   codigoDistribuidor String?     @unique

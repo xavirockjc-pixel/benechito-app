@@ -40,6 +40,12 @@ export async function registrarNegocioPortal(formData: FormData) {
   const tipo = String(formData.get("tipo") ?? "otro").trim();
   const compra = String(formData.get("compra") ?? "").trim(); // dulce | helado | ambos
   const observaciones = String(formData.get("observaciones") ?? "").trim();
+  // Datos de facturación (todo negocio puede pedir factura) y permiso para la Red.
+  const rut = String(formData.get("rut") ?? "").trim().slice(0, 20);
+  const razonSocial = String(formData.get("razonSocial") ?? "").trim().slice(0, 120);
+  const giro = String(formData.get("giro") ?? "").trim().slice(0, 120);
+  const emailFacturacion = String(formData.get("emailFacturacion") ?? "").trim().slice(0, 120);
+  const mostrarEnRed = formData.get("mostrarEnRed") === "on";
   const lat = Number(String(formData.get("lat") ?? "").trim());
   const lng = Number(String(formData.get("lng") ?? "").trim());
   const tieneUbic = Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0;
@@ -64,6 +70,12 @@ export async function registrarNegocioPortal(formData: FormData) {
     compra: compra || null,
     observaciones: observaciones || null,
     ...(tieneUbic ? { latitud: lat, longitud: lng } : {}),
+    // Solo se guardan si los escribió (no borra datos que ya tenía).
+    ...(rut ? { rut, requiereFactura: true, tipoDocumentoDefault: "factura" } : {}),
+    ...(razonSocial ? { razonSocial } : {}),
+    ...(giro ? { giro } : {}),
+    ...(emailFacturacion ? { emailFacturacion } : {}),
+    ...(mostrarEnRed ? { mostrarEnRed: true } : {}),
   };
 
   let negocioId: string;
@@ -89,7 +101,7 @@ export async function registrarNegocioPortal(formData: FormData) {
   {
     const ubicMsg = tieneUbic ? `\n📍 Ubicación: https://www.google.com/maps?q=${lat},${lng}` : "";
     await notificarTelegram(
-      `🤝 *Nuevo negocio en el Portal · Benechito*\n\n🏪 ${nombreNegocio}\n👤 ${nombreContacto || "—"} · ${whatsapp}\n🏷️ ${TIPO_LABEL[tipo] ?? tipo}${compra ? ` · ${COMPRA_LABEL[compra] ?? compra}` : ""}\n📌 ${comuna || "—"}${direccion ? ` · ${direccion}` : ""}${ubicMsg}${observaciones ? `\n📝 ${observaciones}` : ""}\n\n🐝 Revísalo en benechito.com/admin/negocios`,
+      `🤝 *Nuevo negocio en el Portal · Benechito*\n\n🏪 ${nombreNegocio}\n👤 ${nombreContacto || "—"} · ${whatsapp}\n🏷️ ${TIPO_LABEL[tipo] ?? tipo}${compra ? ` · ${COMPRA_LABEL[compra] ?? compra}` : ""}\n📌 ${comuna || "—"}${direccion ? ` · ${direccion}` : ""}${ubicMsg}${rut ? `\n🧾 RUT ${rut}${razonSocial ? ` · ${razonSocial}` : ""}` : ""}${mostrarEnRed ? "\n🗺️ Quiere aparecer en la Red de negocios" : ""}${observaciones ? `\n📝 ${observaciones}` : ""}\n\n🐝 Revísalo en benechito.com/admin/negocios`,
     );
   }
 

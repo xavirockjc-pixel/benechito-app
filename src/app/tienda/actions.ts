@@ -32,6 +32,8 @@ export async function crearPedidoTienda(formData: FormData) {
   const comuna = String(formData.get("comuna") ?? "").trim();
   const direccion = String(formData.get("direccion") ?? "").trim();
   const notasCliente = String(formData.get("notas") ?? "").trim();
+  // Negocios: boleta o factura en cada pedido (los particulares, boleta).
+  const documento = String(formData.get("documento") ?? "").trim() === "factura" ? "factura" : "boleta";
   // Ubicación GPS que compartió el cliente (para el despacho).
   const lat = Number(String(formData.get("lat") ?? "").trim());
   const lng = Number(String(formData.get("lng") ?? "").trim());
@@ -219,6 +221,7 @@ export async function crearPedidoTienda(formData: FormData) {
   const notas = [
     esNegocio ? "Cliente: Negocio" : "Cliente: Particular",
     `Tarifa: ${TARIFA_LABEL[tarifa] ?? tarifa}`,
+    esNegocio ? `Documento: ${documento === "factura" ? "FACTURA" : "Boleta"}` : "",
     entregaTxt,
     nPromos > 0 ? `Comisión de preparación: ${nPromos} promo${nPromos > 1 ? "s" : ""} × $500 = $${(nPromos * COMISION_PROMO).toLocaleString("es-CL")}` : "",
     notasCliente ? `Nota: ${notasCliente}` : "",
@@ -248,7 +251,7 @@ export async function crearPedidoTienda(formData: FormData) {
       ? `\n📅 Para: ${fechaAgenda.toLocaleDateString("es-CL", { weekday: "short", day: "2-digit", month: "short" })} ${fechaAgenda.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })}`
       : "";
     await notificarTelegram(
-      `🛒 *Nuevo pedido web · Benechito*\n📋 A preparar y despachar\n\n👤 ${nombre}${telefono ? ` · ${telefono}` : ""}\n${entregaMsg}${agendaMsg}\n\n${lineasMsg}\n\n💰 Total: $${totalMsg.toLocaleString("es-CL")}\n🐝 Gestiónalo en benechito.com/admin/pedidos`,
+      `🛒 *Nuevo pedido web · Benechito*\n📋 A preparar y despachar\n\n👤 ${nombre}${telefono ? ` · ${telefono}` : ""}\n${entregaMsg}${agendaMsg}${esNegocio ? `\n${documento === "factura" ? "📄 Pide FACTURA" : "🧾 Boleta"}` : ""}\n\n${lineasMsg}\n\n💰 Total: $${totalMsg.toLocaleString("es-CL")}\n🐝 Gestiónalo en benechito.com/admin/pedidos`,
     );
   }
 

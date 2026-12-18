@@ -119,7 +119,7 @@ export default function Tienda({
   codigoDistribuidor, distribuidorNombre, codigoMalo = false, agotadosTyy = [], agotadosPaleta = [],
 }: {
   negocio: string; logoUrl?: string; productos: Prod[]; tarifas?: Tarifa[]; email?: string; sinConfig: boolean;
-  tarifaInicial?: string; clientePrefill?: { nombre: string; telefono: string } | null;
+  tarifaInicial?: string; clientePrefill?: { nombre: string; telefono: string; documento?: string; rut?: string | null } | null;
   mpActivo?: boolean; retiroTxt?: string; horarioRetiro?: string;
   codigoDistribuidor?: string; distribuidorNombre?: string; codigoMalo?: boolean;
   agotadosTyy?: string[]; agotadosPaleta?: string[];
@@ -134,7 +134,7 @@ export default function Tienda({
   const [tarifa, setTarifa] = useState(tarifaInicial ?? tarifas[0]?.codigo ?? "detalle");
   const [abierto, setAbierto] = useState(false);
   // Tipo de cliente: el reparto es SOLO para negocios; los particulares solo retiran.
-  const [tipoCliente, setTipoCliente] = useState<"" | "negocio" | "particular">("");
+  const [tipoCliente, setTipoCliente] = useState<"" | "negocio" | "particular">(clientePrefill ? "negocio" : "");
   const [entrega, setEntrega] = useState("retiro");
   const [comuna, setComuna] = useState(""); // comuna del reparto (día de ruta)
   const [ubicOk, setUbicOk] = useState(false); // ¿el cliente compartió ubicación?
@@ -600,6 +600,9 @@ export default function Tienda({
                   <a href="/portal" className="mt-3 block text-sm font-bold text-white/90 underline underline-offset-4 hover:text-white">
                     🤝 O regístrate como socio en el Portal de Negocios
                   </a>
+                  <a href="/red" className="mt-1 block text-sm font-bold text-white/90 underline underline-offset-4 hover:text-white">
+                    🗺️ Encuentra un negocio Benechito cerca de ti
+                  </a>
                 </div>
                 <div className="flex justify-center">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -680,6 +683,19 @@ export default function Tienda({
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" onClick={() => setEntrega("retiro")} className={`rounded-xl py-3 text-sm font-bold transition ${entregaFinal === "retiro" ? "bg-azul text-white shadow" : "bg-crema text-choco-2 ring-1 ring-crema-2"}`}>🏪 Retiro en local</button>
                   <button type="button" disabled={!puedeReparto} onClick={() => setEntrega("despacho")} className={`rounded-xl py-3 text-sm font-bold transition disabled:opacity-40 ${entregaFinal === "despacho" ? "bg-azul text-white shadow" : "bg-crema text-choco-2 ring-1 ring-crema-2"}`}>🚚 Reparto a negocio</button>
+                </div>
+              )}
+              {tipoCliente === "negocio" && (
+                <div>
+                  <p className="mb-1 text-xs font-bold text-choco-2">¿Boleta o factura para este pedido?</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[["boleta", "🧾 Boleta"], ["factura", "📄 Factura"]].map(([v, l]) => (
+                      <label key={v} className="flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-crema py-3 text-sm font-bold text-choco-2 ring-1 ring-crema-2 has-[:checked]:bg-azul has-[:checked]:text-white">
+                        <input type="radio" name="documento" value={v} defaultChecked={v === (clientePrefill?.documento === "factura" ? "factura" : "boleta")} className="sr-only" />{l}
+                      </label>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-[10px] text-choco-2">{clientePrefill?.rut ? `La factura sale con los datos de tu portal (RUT ${clientePrefill.rut}).` : "Para factura, deja tus datos en tu portal de socio o te los pedimos al confirmar."}</p>
                 </div>
               )}
               {llevaPromo && (

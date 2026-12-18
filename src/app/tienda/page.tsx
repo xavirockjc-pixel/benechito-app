@@ -46,7 +46,7 @@ export default async function TiendaPage({ searchParams }: { searchParams: Promi
   // Si llega desde el portal del cliente (?t=tarifa&c=token): precio y datos precargados.
   const tarifaInicial = distrib ? "distribuidor" : TARIFAS_TIENDA.some((x) => x.codigo === t) ? t : undefined;
   const clientePrefill = c
-    ? await prisma.negocio.findUnique({ where: { portalToken: c }, select: { nombreNegocio: true, whatsapp: true } })
+    ? await prisma.negocio.findUnique({ where: { portalToken: c }, select: { nombreNegocio: true, whatsapp: true, tipoDocumentoDefault: true, rut: true } })
     : null;
 
   // Listas por tarifa (por canal). Guarda qué tarifa corresponde a cada lista.
@@ -197,7 +197,7 @@ export default async function TiendaPage({ searchParams }: { searchParams: Promi
       retiroTxt={site.salaVentas.replace(/^Sala de ventas:\s*/i, "")}
       horarioRetiro={site.horarioRetiro}
       tarifaInicial={tarifaInicial}
-      clientePrefill={distrib ? { nombre: distrib.nombreNegocio, telefono: distrib.whatsapp } : clientePrefill ? { nombre: clientePrefill.nombreNegocio, telefono: clientePrefill.whatsapp } : null}
+      clientePrefill={distrib ? { nombre: distrib.nombreNegocio, telefono: distrib.whatsapp } : clientePrefill ? { nombre: clientePrefill.nombreNegocio, telefono: clientePrefill.whatsapp, documento: clientePrefill.tipoDocumentoDefault, rut: clientePrefill.rut } : null}
       codigoDistribuidor={distrib ? normCodigoDistribuidor(cod) : undefined}
       distribuidorNombre={distrib?.nombreNegocio}
       codigoMalo={!!cod && !distrib}
