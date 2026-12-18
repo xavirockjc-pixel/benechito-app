@@ -94,6 +94,7 @@ const SABORES_PALETA: { slug: string; nombre: string; ing: string }[] = [
 const CATALOGO: { src: string; alt: string; h?: number }[] = [
   { src: "/catalogo/paginas/poster-tu-y-yo.webp", alt: "Tú y Yo, hecho a lo Benechito: 12 sabores", h: 1273 },
   { src: "/catalogo/paginas/poster-paletas.webp", alt: "Paletas de leche de 80 ml: 10 sabores", h: 1273 },
+  { src: "/catalogo/paginas/poster-postres.webp", alt: "Postres helados de 500 ml: 21 sabores", h: 1273 },
   { src: "/catalogo/paginas/resumen.webp", alt: "Resumen de precios por mayor Benechito" },
   { src: "/catalogo/paginas/tu-y-yo.webp", alt: "Tú y Yo: precios por cantidad" },
   { src: "/catalogo/paginas/tu-y-yo-sabores.webp", alt: "Tú y Yo: los 12 sabores" },
@@ -101,6 +102,7 @@ const CATALOGO: { src: string; alt: string; h?: number }[] = [
   { src: "/catalogo/paginas/paleta-leche-sabores.webp", alt: "Paleta de leche: los 10 sabores" },
   { src: "/catalogo/paginas/paleta-agua.webp", alt: "Paleta de agua: precios por cantidad" },
   { src: "/catalogo/paginas/postres.webp", alt: "Postres de 500 ml: precios por cantidad" },
+  { src: "/catalogo/paginas/postres-sabores.webp", alt: "Postres de 500 ml: los 21 sabores" },
   { src: "/catalogo/paginas/bacha-5l.webp", alt: "Bacha de 5 litros: precios por cantidad" },
 ];
 
