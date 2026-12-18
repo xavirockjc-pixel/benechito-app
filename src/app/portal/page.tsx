@@ -6,9 +6,9 @@ export const dynamic = "force-dynamic";
 
 const BENEFICIOS = [
   { icono: "🏷️", titulo: "Precios mayoristas", texto: "Accede a la lista de precios por volumen según tu tipo de negocio." },
-  { icono: "🛵", titulo: "Reparto y retiro", texto: "Coordina despacho a tu local o retiro en fábrica." },
-  { icono: "🍫", titulo: "Catálogo completo", texto: "Trufas, postres, paletas, cuchuflís y más, listos para revender." },
-  { icono: "🤝", titulo: "Atención directa", texto: "Un contacto directo con la fábrica, sin intermediarios." },
+  { icono: "📅", titulo: "Agenda tu visita", texto: "Elige el día en que pasa la ruta por tu zona." },
+  { icono: "🔥", titulo: "Novedades y promos", texto: "Productos nuevos y promociones para socios, antes que nadie." },
+  { icono: "🧾", titulo: "Con factura", texto: "Deja tus datos una vez y te facturamos cada pedido." },
 ];
 
 export default async function PortalPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -23,7 +23,7 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
         <img src="/marca/logo.png" alt={marca} className="mx-auto h-14 w-auto" />
         <h1 className="mt-3 font-display text-2xl font-extrabold">Portal de Negocios</h1>
         <p className="mx-auto mt-1 max-w-md text-sm text-white/85">
-          ¿Tienes un negocio, kiosco o ruta? Únete como revendedor o distribuidor {marca} y compra con precios mayoristas.
+          ¿Tienes un negocio, kiosco o ruta? Hazte socio {marca}: precios por cantidad, visita de la ruta, novedades y factura, todo en tu portal.
         </p>
       </header>
 
@@ -42,7 +42,7 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
         {/* Formulario */}
         <div className="mt-6 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-crema-2">
           <h2 className="font-display text-lg font-extrabold text-choco">Registra tu negocio</h2>
-          <p className="text-xs text-choco-2">Te contactamos para activar tu cuenta y coordinar tu primer pedido.</p>
+          <p className="text-xs text-choco-2">Al registrarte entras a tu portal de socio. Guarda el link que te aparece.</p>
 
           {error === "datos" && (
             <p className="mt-3 rounded-lg bg-naranja/15 px-3 py-2 text-xs font-bold text-naranja">

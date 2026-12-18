@@ -42,3 +42,13 @@ export function rutaDeComuna(comuna?: string | null): { clave: string; label: st
   }
   return { clave: c, label: etiquetaSector(comuna) };
 }
+
+/**
+ * Días fijos de ruta (Javier, dic 2026): 0=domingo … 6=sábado. Las rutas que no
+ * están aquí no tienen día fijo: se agenda un día cuando se juntan pedidos.
+ */
+export const DIAS_RUTA: Record<string, number[]> = {
+  lota: [1, 4], // lunes y jueves
+  "san pedro": [2, 6], // martes y sábado
+  coronel: [3, 5], // miércoles y viernes
+};

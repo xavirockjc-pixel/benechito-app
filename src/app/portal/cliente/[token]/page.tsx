@@ -5,6 +5,9 @@ import { fmtCLP, estadoPedidoLabel, estadoPedidoColor } from "@/lib/dominio/pedi
 import { whatsappLink } from "@/lib/config";
 import { tarifaDeCliente } from "@/lib/dominio/portal";
 import { imagenDefault } from "@/app/tienda/page";
+import { rutaDeComuna } from "@/lib/dominio/sectores";
+import { fechasVisita, diasDeRuta } from "@/lib/dominio/visitas";
+import { agendarVisita, cancelarVisita, guardarDatosFactura } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -15,8 +18,18 @@ const tipoNovedad: Record<string, { label: string; color: string }> = {
   sabor: { label: "🍦 Nuevo sabor", color: "#0f766e" },
 };
 
-export default async function PortalCliente({ params }: { params: Promise<{ token: string }> }) {
+const fmtDia = (d: Date) =>
+  new Date(d).toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Santiago" });
+
+export default async function PortalCliente({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ token: string }>;
+  searchParams: Promise<{ bienvenido?: string; visita?: string; factura?: string }>;
+}) {
   const { token } = await params;
+  const sp = await searchParams;
 
   const negocio = await prisma.negocio.findUnique({
     where: { portalToken: token },
@@ -33,10 +46,19 @@ export default async function PortalCliente({ params }: { params: Promise<{ toke
 
   if (!negocio) notFound();
 
-  const [empresa, novedades] = await Promise.all([
+  const [empresa, novedades, visita] = await Promise.all([
     prisma.empresa.findFirst(),
     prisma.novedad.findMany({ where: { activo: true }, orderBy: { createdAt: "desc" }, take: 10 }),
+    prisma.agenda.findFirst({
+      where: { negocioId: negocio.id, tipo: "visita", estado: { in: ["pendiente", "en_proceso"] }, fecha: { gte: new Date(Date.now() - 12 * 3600e3) } },
+      orderBy: { fecha: "asc" },
+    }),
   ]);
+
+  // Ruta y días de visita según su comuna.
+  const ruta = rutaDeComuna(negocio.sector || negocio.comuna);
+  const diasRuta = diasDeRuta(ruta.clave);
+  const opcionesVisita = fechasVisita(ruta.clave);
 
   const marca = empresa?.nombre ?? "Benechito";
   const tarifa = tarifaDeCliente(negocio.tipoCliente);
@@ -65,6 +87,68 @@ export default async function PortalCliente({ params }: { params: Promise<{ toke
           <p className="font-display text-lg font-extrabold">🛒 Hacer un pedido</p>
           <p className="text-xs text-white/90">Con tu {tarifa.label.toLowerCase()} ya aplicado</p>
         </Link>
+
+        {sp.bienvenido && (
+          <div className="rounded-2xl bg-white p-4 text-sm shadow-sm ring-2 ring-verde/40">
+            <p className="font-extrabold text-verde">🎉 ¡Bienvenido a Benechito!</p>
+            <p className="mt-1 text-choco-2">
+              Este es tu portal de socio. Guarda este link: desde aquí agendas la visita de la ruta, ves los precios por cantidad,
+              las novedades y tus pedidos. Pronto te contactamos por WhatsApp.
+            </p>
+          </div>
+        )}
+
+        {/* Agendar visita de la ruta */}
+        <section id="visita" className="scroll-mt-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-crema-2">
+          <h2 className="font-display text-lg font-extrabold text-tinta">📅 Visita de la ruta</h2>
+          <p className="mt-0.5 text-xs text-choco-2">
+            {ruta.label && ruta.label !== "Sin sector" ? <>Tu zona: <b>{ruta.label}</b>. </> : null}
+            {diasRuta
+              ? <>La ruta pasa los <b>{diasRuta}</b>. Mínimo 50 unidades en día de ruta.</>
+              : <>Tu zona aún no tiene día fijo: agendamos un día cuando se juntan pedidos de la zona y te confirmamos por WhatsApp.</>}
+          </p>
+          {sp.visita === "ok" && <p className="mt-2 rounded-lg bg-green-50 p-2 text-xs font-bold text-green-700">✅ Visita agendada. Te confirmamos por WhatsApp.</p>}
+          {sp.visita === "error" && <p className="mt-2 rounded-lg bg-red-50 p-2 text-xs font-bold text-rojo">Elige uno de los días de la lista.</p>}
+          {visita ? (
+            <div className="mt-3 rounded-xl bg-azul/5 p-3">
+              <p className="text-xs font-bold uppercase tracking-wide text-choco-2">Tu próxima visita</p>
+              <p className="font-display text-lg font-extrabold capitalize text-azul">{fmtDia(visita.fecha)}</p>
+              {visita.notas && <p className="mt-1 whitespace-pre-line text-xs text-choco-2">{visita.notas}</p>}
+              <p className="mt-1 text-[11px] text-choco-2">{visita.estado === "en_proceso" ? "✅ Confirmada" : "⏳ Por confirmar"}</p>
+              <form action={cancelarVisita} className="mt-2">
+                <input type="hidden" name="token" value={token} />
+                <input type="hidden" name="id" value={visita.id} />
+                <button className="text-xs font-bold text-rojo underline">Cancelar o cambiar esta visita</button>
+              </form>
+            </div>
+          ) : (
+            <form action={agendarVisita} className="mt-3 space-y-2">
+              <input type="hidden" name="token" value={token} />
+              <div className="grid grid-cols-2 gap-2">
+                {opcionesVisita.map((o, i) => (
+                  <label key={o.valor} className="flex cursor-pointer items-center gap-2 rounded-xl border border-crema-2 p-2 text-sm has-[:checked]:border-azul has-[:checked]:bg-azul/5">
+                    <input type="radio" name="fecha" value={o.valor} defaultChecked={i === 0} className="accent-azul" />
+                    <span className="capitalize">{o.label}</span>
+                  </label>
+                ))}
+              </div>
+              <textarea name="nota" rows={2} maxLength={500} placeholder="¿Qué necesitas? Ej: 100 Tú y Yo, 50 paletas de leche…" className="w-full rounded-xl border border-crema-2 p-2 text-sm" />
+              <button className="w-full rounded-xl bg-azul py-2.5 text-sm font-extrabold text-white active:scale-95">🗓️ Agendar visita</button>
+            </form>
+          )}
+        </section>
+
+        {/* Precios por cantidad */}
+        <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-crema-2">
+          <h2 className="font-display text-lg font-extrabold text-tinta">💰 Precios por cantidad</h2>
+          <p className="mt-0.5 text-xs text-choco-2">Mientras más llevas, menos pagas por unidad. En tu pedido ya se aplica tu {tarifa.label.toLowerCase()}.</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/catalogo/paginas/resumen.webp" alt="Resumen de precios por mayor Benechito" className="mt-3 w-full rounded-xl ring-1 ring-crema-2" />
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <a href="/catalogo/benechito-mayorista.pdf" target="_blank" rel="noopener" className="rounded-xl bg-crema py-2 text-center text-xs font-extrabold text-tinta ring-1 ring-crema-2">📄 Catálogo completo</a>
+            <Link href={linkPedir} className="rounded-xl bg-naranja py-2 text-center text-xs font-extrabold text-white">🛒 Pedir con mi precio</Link>
+          </div>
+        </section>
 
         {/* Novedades & promos */}
         {novedades.length > 0 && (
@@ -199,6 +283,32 @@ export default async function PortalCliente({ params }: { params: Promise<{ toke
           <p className="font-extrabold">🔁 Volver a pedir</p>
           <p className="text-xs text-choco-2">Abre el catálogo con tu precio</p>
         </Link>
+
+        {/* Datos para factura */}
+        <section id="factura" className="scroll-mt-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-crema-2">
+          <details open={!!sp.factura}>
+            <summary className="cursor-pointer list-none">
+              <h2 className="inline font-display text-lg font-extrabold text-tinta">🧾 Datos para factura</h2>
+              <p className="text-xs text-choco-2">
+                {negocio.requiereFactura && negocio.rut ? <>✅ Factura a nombre de <b>{negocio.razonSocial}</b> ({negocio.rut}). Toca para cambiar.</> : "¿Necesitas factura? Déjanos tus datos una vez y queda guardado."}
+              </p>
+            </summary>
+            {sp.factura === "ok" && <p className="mt-2 rounded-lg bg-green-50 p-2 text-xs font-bold text-green-700">✅ Datos guardados.</p>}
+            {sp.factura === "faltan" && <p className="mt-2 rounded-lg bg-red-50 p-2 text-xs font-bold text-rojo">Para factura necesitamos RUT, razón social y giro.</p>}
+            <form action={guardarDatosFactura} className="mt-3 space-y-2 text-sm">
+              <input type="hidden" name="token" value={token} />
+              <label className="flex items-center gap-2 font-bold text-tinta">
+                <input type="checkbox" name="requiereFactura" defaultChecked={negocio.requiereFactura} className="accent-azul" /> Necesito factura
+              </label>
+              <input name="rut" defaultValue={negocio.rut ?? ""} placeholder="RUT de la empresa (ej: 76.123.456-7)" className="w-full rounded-xl border border-crema-2 p-2" />
+              <input name="razonSocial" defaultValue={negocio.razonSocial ?? ""} placeholder="Razón social" className="w-full rounded-xl border border-crema-2 p-2" />
+              <input name="giro" defaultValue={negocio.giro ?? ""} placeholder="Giro (ej: venta de abarrotes)" className="w-full rounded-xl border border-crema-2 p-2" />
+              <input name="direccionFacturacion" defaultValue={negocio.direccionFacturacion ?? ""} placeholder="Dirección para la factura" className="w-full rounded-xl border border-crema-2 p-2" />
+              <input name="emailFacturacion" type="email" defaultValue={negocio.emailFacturacion ?? ""} placeholder="Correo para recibir la factura" className="w-full rounded-xl border border-crema-2 p-2" />
+              <button className="w-full rounded-xl bg-azul py-2.5 text-sm font-extrabold text-white active:scale-95">Guardar datos</button>
+            </form>
+          </details>
+        </section>
 
         {/* Contacto */}
         <a href={waBenechito} target="_blank" rel="noopener" className="block rounded-2xl bg-[#25D366] p-3 text-center text-sm font-extrabold text-white active:scale-95">💬 Escribir a {marca}</a>

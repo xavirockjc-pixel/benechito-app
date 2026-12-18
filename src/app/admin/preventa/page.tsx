@@ -5,7 +5,7 @@ import {
   estadoPreventaColor,
   MENSAJE_PREVENTA_DEFAULT,
 } from "@/lib/dominio/preventa";
-import { enviarPreventa, marcarResultado, eliminarPreventa } from "./actions";
+import { enviarPreventa, marcarResultado, eliminarPreventa, cambiarEstadoVisita } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -46,8 +46,16 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
     entrega: { l: "📅 Entrega", c: "text-blue-700 bg-blue-50" },
     express: { l: "🛵 Exprés", c: "text-orange-700 bg-orange-50" },
   };
-  const fmtDia = (d: Date) =>
-    new Date(d).toLocaleDateString("es-CL", { weekday: "short", day: "2-digit", month: "short" });
+  const fmtDiaLargo = (d: Date) =>
+    new Date(d).toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Santiago" });
+  // Datos de contacto de los clientes con visita.
+  const idsVisita = [...new Set(agendasTerreno.map((a) => a.negocioId).filter(Boolean))] as string[];
+  const negociosVisita = new Map(
+    (idsVisita.length
+      ? await prisma.negocio.findMany({ where: { id: { in: idsVisita } }, select: { id: true, whatsapp: true, direccion: true, requiereFactura: true } })
+      : []
+    ).map((n) => [n.id, n]),
+  );
 
   return (
     <div>
@@ -103,30 +111,60 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
         </button>
       </form>
 
-      {/* Reservas y visitas agendadas por los vendedores en terreno */}
-      <h2 className="mt-8 mb-1 text-lg font-bold text-slate-900">Reservas y visitas de terreno</h2>
-      <p className="mb-3 text-xs text-slate-500">Lo que los vendedores agendaron en ruta (próximas visitas con reserva, entregas y exprés).</p>
+      {/* Reservas y visitas: las que agendan los vendedores en terreno y los clientes desde su portal, por día */}
+      <h2 className="mt-8 mb-1 text-lg font-bold text-slate-900">Visitas y reservas por día</h2>
+      <p className="mb-3 text-xs text-slate-500">Lo que agendaron los vendedores en ruta y los clientes desde su portal (🌐). Confirma la visita y avísale al cliente.</p>
       {agendasTerreno.length === 0 ? (
         <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
           Sin reservas ni visitas agendadas por ahora.
         </p>
       ) : (
-        <div className="space-y-2">
-          {agendasTerreno.map((a) => {
-            const t = tipoTerreno[a.tipo] ?? { l: a.tipo, c: "text-slate-600 bg-slate-100" };
-            return (
-              <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-                <div className="min-w-0">
-                  <p className="truncate font-semibold text-slate-900">{a.titulo}</p>
-                  {a.notas && <p className="truncate text-xs text-slate-500">📦 {a.notas}</p>}
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="whitespace-nowrap text-xs font-semibold text-slate-500">{fmtDia(a.fecha)}</span>
-                  <span className={`rounded-md px-2 py-1 text-xs font-bold ${t.c}`}>{t.l}</span>
-                </div>
+        <div className="space-y-4">
+          {Object.entries(
+            agendasTerreno.reduce<Record<string, typeof agendasTerreno>>((acc, a) => {
+              const k = fmtDiaLargo(a.fecha);
+              (acc[k] ??= []).push(a);
+              return acc;
+            }, {}),
+          ).map(([dia, items]) => (
+            <div key={dia}>
+              <p className="mb-1.5 text-sm font-extrabold capitalize text-slate-700">📅 {dia} <span className="font-semibold text-slate-400">· {items.length}</span></p>
+              <div className="space-y-2">
+                {items.map((a) => {
+                  const t = tipoTerreno[a.tipo] ?? { l: a.tipo, c: "text-slate-600 bg-slate-100" };
+                  const neg = a.negocioId ? negociosVisita.get(a.negocioId) : undefined;
+                  return (
+                    <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-slate-900">
+                          {a.canal === "portal" && <span title="Agendada por el cliente desde su portal">🌐 </span>}
+                          {a.titulo}
+                        </p>
+                        {a.notas && <p className="whitespace-pre-line text-xs text-slate-500">📦 {a.notas}</p>}
+                        {neg && (
+                          <p className="text-xs text-slate-400">
+                            {neg.whatsapp && <a href={`https://wa.me/${neg.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noopener" className="font-semibold text-green-700">💬 {neg.whatsapp}</a>}
+                            {neg.direccion ? ` · ${neg.direccion}` : ""}
+                            {neg.requiereFactura ? " · 🧾 con factura" : ""}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`rounded-md px-2 py-1 text-xs font-bold ${t.c}`}>{t.l}</span>
+                        {a.estado === "en_proceso" && <span className="rounded-md bg-green-50 px-2 py-1 text-xs font-bold text-green-700">✅ Confirmada</span>}
+                        <form action={cambiarEstadoVisita} className="flex gap-1">
+                          <input type="hidden" name="id" value={a.id} />
+                          {a.estado === "pendiente" && <button name="estado" value="en_proceso" className="rounded-lg bg-blue-600 px-2 py-1 text-xs font-bold text-white">Confirmar</button>}
+                          <button name="estado" value="hecho" className="rounded-lg bg-green-600 px-2 py-1 text-xs font-bold text-white">Hecha</button>
+                          <button name="estado" value="cancelado" className="rounded-lg bg-slate-200 px-2 py-1 text-xs font-bold text-slate-600">Cancelar</button>
+                        </form>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
       )}
 

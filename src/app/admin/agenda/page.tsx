@@ -9,6 +9,7 @@ const tipoMeta: Record<string, { label: string; color: string; bg: string }> = {
   mezclar: { label: "Mezclar", color: "#b45309", bg: "#fef3c7" },
   fabricar: { label: "Fabricar", color: "#0f766e", bg: "#ccfbf1" },
   entrega: { label: "Entrega", color: "#1479c4", bg: "#dbeafe" },
+  visita: { label: "Visita", color: "#7c3aed", bg: "#ede9fe" },
   otro: { label: "Otro", color: "#64748b", bg: "#f1f5f9" },
 };
 const estadoMeta: Record<string, { label: string; color: string }> = {

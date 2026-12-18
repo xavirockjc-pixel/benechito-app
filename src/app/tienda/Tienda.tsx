@@ -597,6 +597,9 @@ export default function Tienda({
                     className="mt-4 inline-block rounded-full bg-white px-6 py-3.5 text-base font-extrabold text-[#1e6b3a] shadow-lg transition active:scale-95 hover:bg-crema">
                     📲 Quiero inscribirme
                   </a>
+                  <a href="/portal" className="mt-3 block text-sm font-bold text-white/90 underline underline-offset-4 hover:text-white">
+                    🤝 O regístrate como socio en el Portal de Negocios
+                  </a>
                 </div>
                 <div className="flex justify-center">
                   {/* eslint-disable-next-line @next/next/no-img-element */}

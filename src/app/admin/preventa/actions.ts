@@ -68,3 +68,19 @@ export async function eliminarPreventa(formData: FormData) {
   await prisma.preventa.delete({ where: { id: preventaId } });
   revalidatePath("/admin/preventa");
 }
+
+/** El equipo confirma, marca hecha o cancela una visita agendada (por portal o en terreno). */
+export async function cambiarEstadoVisita(formData: FormData) {
+  const { usuarioActual } = await import("@/lib/auth");
+  if (!(await usuarioActual())) return;
+  const id = String(formData.get("id") ?? "");
+  const estado = String(formData.get("estado") ?? "");
+  if (!id || !["en_proceso", "hecho", "cancelado"].includes(estado)) return;
+  const a = await prisma.agenda.update({ where: { id }, data: { estado } });
+  if (a.negocioId) {
+    const txt = estado === "en_proceso" ? "Visita confirmada" : estado === "hecho" ? "Visita realizada" : "Visita cancelada por el equipo";
+    await prisma.actividad.create({ data: { negocioId: a.negocioId, tipo: "visita", descripcion: txt } }).catch(() => {});
+  }
+  revalidatePath("/admin/preventa");
+  revalidatePath("/admin/agenda");
+}

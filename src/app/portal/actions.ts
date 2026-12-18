@@ -1,5 +1,6 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -66,12 +67,16 @@ export async function registrarNegocioPortal(formData: FormData) {
   };
 
   let negocioId: string;
+  // Solo un negocio NUEVO entra directo a su portal: si el WhatsApp ya existía, no se
+  // muestra la cuenta (cualquiera podría escribir el teléfono de otro).
+  let tokenNuevo: string | null = null;
   if (existente) {
     await prisma.negocio.update({ where: { id: existente.id }, data: datos });
     negocioId = existente.id;
   } else {
+    tokenNuevo = randomBytes(12).toString("hex");
     const nuevo = await prisma.negocio.create({
-      data: { ...datos, estado: "nuevo", origen: "portal" },
+      data: { ...datos, estado: "nuevo", origen: "portal", portalToken: tokenNuevo },
     });
     negocioId = nuevo.id;
   }
@@ -89,5 +94,6 @@ export async function registrarNegocioPortal(formData: FormData) {
   }
 
   revalidatePath("/admin/negocios");
+  if (tokenNuevo) redirect(`/portal/cliente/${tokenNuevo}?bienvenido=1`);
   redirect("/portal/gracias");
 }
