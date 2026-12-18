@@ -80,6 +80,21 @@ export function ComoCompras() {
             </a>
           ))}
         </div>
+        {/* Portal de socios: registro de negocios */}
+        <a
+          href="/portal"
+          data-revelar
+          className="mt-6 flex flex-col items-center gap-3 rounded-3xl bg-white p-5 text-center shadow-lg ring-2 ring-azul/20 transition hover:-translate-y-0.5 hover:shadow-xl sm:flex-row sm:text-left"
+        >
+          <span className="text-5xl">🤝</span>
+          <span className="flex-1">
+            <span className="block font-display text-xl font-extrabold text-tinta">¿Tienes un negocio? Hazte socio Benechito</span>
+            <span className="mt-1 block text-sm text-tinta/75">
+              Regístrate en el Portal de socios: precios por cantidad, agenda la visita de la ruta, novedades, promociones y factura.
+            </span>
+          </span>
+          <span className="shrink-0 rounded-full bg-azul px-5 py-3 text-sm font-extrabold text-white shadow">Portal de socios →</span>
+        </a>
       </div>
     </section>
   );
