@@ -60,8 +60,25 @@ const VITRINA: { src: string; alt: string; w: number; h: number; s: Var }[] = [
     s: { right: "10%", bottom: "0%", width: "46%", "--z": "150px", "--r": "4deg", "--t": "6.8s", "--dl": "-4s" } },
 ];
 
+// Tú y Yo: los 12 sabores con su foto realista y sus ingredientes a los lados.
+const SABORES_TYY: { slug: string; nombre: string; sub: string; a: string; b: string }[] = [
+  { slug: "vainilla-chocolate", nombre: "Vainilla chocolate", sub: "El tradicional", a: "vainilla", b: "chocolate" },
+  { slug: "menta-chocolate", nombre: "Menta", sub: "chocolate", a: "menta", b: "chocolate" },
+  { slug: "platano-chocolate", nombre: "Plátano", sub: "chocolate", a: "platano", b: "chocolate" },
+  { slug: "frutilla-vainilla", nombre: "Frutilla", sub: "vainilla", a: "frutilla", b: "vainilla" },
+  { slug: "pistacho-mani", nombre: "Pistacho", sub: "maní", a: "pistacho", b: "mani" },
+  { slug: "coco-manjar", nombre: "Coco", sub: "manjar", a: "coco", b: "manjar" },
+  { slug: "mora-crema", nombre: "Mora", sub: "crema", a: "mora", b: "crema" },
+  { slug: "chirimoya-naranja", nombre: "Chirimoya", sub: "naranja", a: "chirimoya", b: "naranja" },
+  { slug: "naranja-chocolate", nombre: "Naranja", sub: "chocolate", a: "naranja", b: "chocolate" },
+  { slug: "pasas-al-ron-vino", nombre: "Pasas al ron", sub: "y vino", a: "pasas", b: "vino" },
+  { slug: "algodon-chicle", nombre: "Algodón", sub: "chicle", a: "algodon", b: "chicle" },
+  { slug: "valentin", nombre: "Valentín", sub: "fruto rojo y chocolate", a: "frutos_rojos", b: "chocolate" },
+];
+
 // Páginas del catálogo por mayor (precios por cantidad), al final de la tienda.
-const CATALOGO = [
+const CATALOGO: { src: string; alt: string; h?: number }[] = [
+  { src: "/catalogo/paginas/poster-tu-y-yo.webp", alt: "Tú y Yo, hecho a lo Benechito: 12 sabores", h: 1273 },
   { src: "/catalogo/paginas/resumen.webp", alt: "Resumen de precios por mayor Benechito" },
   { src: "/catalogo/paginas/tu-y-yo.webp", alt: "Tú y Yo: precios por cantidad" },
   { src: "/catalogo/paginas/paleta-leche.webp", alt: "Paleta de leche: precios por cantidad" },
@@ -427,6 +444,42 @@ export default function Tienda({
               </div>
             )}
 
+            {/* Tú y Yo: los 12 sabores, con foto realista y sus ingredientes (se deslizan) */}
+            <section id="sabores-tuyyo" className="fondo-azul-mov relative mt-6 overflow-hidden rounded-[1.75rem] p-5 text-white shadow-xl sm:p-7">
+              <div className="aurora" aria-hidden><span className="a1" /><span className="a2" /></div>
+              <div className="relative flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <span className="script text-xl text-amber-200">Hecho a lo Benechito</span>
+                  <h2 className="texto-brillo font-display text-3xl font-extrabold sm:text-4xl">Tú y Yo: 12 sabores</h2>
+                  <p className="text-sm text-white/85">El helado de la zona del carbón. Desliza para verlos todos.</p>
+                </div>
+                <a href="#g-helados" className="btn-luz rounded-full bg-naranja px-5 py-2.5 text-sm font-extrabold text-white shadow-md active:scale-95">🛒 Pedir Tú y Yo</a>
+              </div>
+              <div className="relative -mx-5 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:-mx-7 sm:px-7">
+                {SABORES_TYY.map((t, i) => (
+                  <figure key={t.slug} data-entra style={{ "--d": `${Math.min(i, 6) * 70}ms` } as Var}
+                    className="vidrio w-[46%] shrink-0 snap-center rounded-3xl p-3 text-center sm:w-[30%] lg:w-[22%]">
+                    <div className="relative mx-auto aspect-square w-full">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/sabores-tuyyo/ing/${t.a}.webp`} alt="" aria-hidden loading="lazy"
+                        className="absolute bottom-[4%] left-[-2%] w-[40%] -rotate-12 drop-shadow-lg" />
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/sabores-tuyyo/ing/${t.b}.webp`} alt="" aria-hidden loading="lazy"
+                        className="absolute bottom-[2%] right-[-2%] w-[40%] rotate-12 drop-shadow-lg" />
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/sabores-tuyyo/tu-y-yo-${t.slug}.webp`} alt={`Tú y Yo ${t.nombre} ${t.sub}`} width={374} height={420} loading="lazy"
+                        className="flotar absolute left-1/2 top-[2%] w-[62%] -translate-x-1/2 drop-shadow-2xl"
+                        style={{ animationDelay: `${-(i % 5) * 0.9}s`, animationDuration: `${4.6 + (i % 3) * 0.7}s` }} />
+                    </div>
+                    <figcaption className="mt-1 leading-tight">
+                      <b className="font-display block text-lg font-extrabold">{t.nombre}</b>
+                      <span className="text-xs font-semibold text-white/80">{t.sub}</span>
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            </section>
+
             {/* Selección rápida (salta a la sección, no oculta) */}
             {gruposConProd.length > 1 && (
               <div className="sticky top-[57px] z-10 -mx-4 mt-5 flex gap-2 bg-papel/95 px-4 py-2 backdrop-blur">
@@ -465,12 +518,12 @@ export default function Tienda({
                 <a href="/catalogo/benechito-mayorista.pdf" target="_blank" rel="noopener noreferrer"
                   className="btn-luz rounded-full bg-azul px-5 py-2.5 text-sm font-extrabold text-white shadow-md active:scale-95">📄 Descargar catálogo</a>
               </div>
-              <div className="-mx-4 mt-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 [scrollbar-width:none]">
+              <div className="-mx-4 mt-4 flex items-start snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 [scrollbar-width:none]">
                 {CATALOGO.map((c) => (
                   <a key={c.src} href={c.src} target="_blank" rel="noopener noreferrer"
                     className="w-[78%] shrink-0 snap-center overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-crema-2 transition hover:-translate-y-1 sm:w-[42%]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={c.src} alt={c.alt} width={900} height={1125} loading="lazy" className="h-auto w-full" />
+                    <img src={c.src} alt={c.alt} width={900} height={c.h ?? 1125} loading="lazy" className="h-auto w-full" />
                   </a>
                 ))}
               </div>
