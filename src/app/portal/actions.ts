@@ -6,6 +6,13 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { notificarTelegram } from "@/lib/telegram";
 
+/** Busca un negocio por los últimos dígitos del teléfono, sin importar espacios o el +56. */
+async function negocioPorTelefono(cola: string): Promise<string | null> {
+  if (cola.length < 6) return null;
+  const r = await prisma.$queryRaw<{ id: string }[]>`SELECT id FROM "Negocio" WHERE right(regexp_replace(coalesce(whatsapp, ''), '\\D', '', 'g'), ${cola.length}::int) = ${cola} ORDER BY "createdAt" ASC LIMIT 1`;
+  return r[0]?.id ?? null;
+}
+
 /** Últimos 8 dígitos del teléfono, para no duplicar clientes por el prefijo. */
 function colaTelefono(v: string): string {
   return (v || "").replace(/\D/g, "").slice(-8);
@@ -40,12 +47,11 @@ export async function registrarNegocioPortal(formData: FormData) {
   const tipo = String(formData.get("tipo") ?? "otro").trim();
   const compra = String(formData.get("compra") ?? "").trim(); // dulce | helado | ambos
   const observaciones = String(formData.get("observaciones") ?? "").trim();
-  // Datos de facturación (todo negocio puede pedir factura) y permiso para la Red.
+  // Datos de facturación (todo negocio puede pedir factura).
   const rut = String(formData.get("rut") ?? "").trim().slice(0, 20);
   const razonSocial = String(formData.get("razonSocial") ?? "").trim().slice(0, 120);
   const giro = String(formData.get("giro") ?? "").trim().slice(0, 120);
   const emailFacturacion = String(formData.get("emailFacturacion") ?? "").trim().slice(0, 120);
-  const mostrarEnRed = formData.get("mostrarEnRed") === "on";
   const lat = Number(String(formData.get("lat") ?? "").trim());
   const lng = Number(String(formData.get("lng") ?? "").trim());
   const tieneUbic = Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0;
@@ -57,7 +63,7 @@ export async function registrarNegocioPortal(formData: FormData) {
   // Evita duplicar: si ya existe un negocio con ese WhatsApp, lo actualiza.
   const cola = colaTelefono(whatsapp);
   const existente = cola.length >= 6
-    ? await prisma.negocio.findFirst({ where: { whatsapp: { contains: cola } }, select: { id: true } })
+    ? await prisma.negocio.findUnique({ where: { id: (await negocioPorTelefono(cola)) ?? "" }, select: { id: true, rut: true, razonSocial: true, giro: true, emailFacturacion: true, latitud: true, direccion: true } })
     : null;
 
   const datos = {
@@ -75,7 +81,6 @@ export async function registrarNegocioPortal(formData: FormData) {
     ...(razonSocial ? { razonSocial } : {}),
     ...(giro ? { giro } : {}),
     ...(emailFacturacion ? { emailFacturacion } : {}),
-    ...(mostrarEnRed ? { mostrarEnRed: true } : {}),
   };
 
   let negocioId: string;
@@ -83,7 +88,20 @@ export async function registrarNegocioPortal(formData: FormData) {
   // muestra la cuenta (cualquiera podría escribir el teléfono de otro).
   let tokenNuevo: string | null = null;
   if (existente) {
-    await prisma.negocio.update({ where: { id: existente.id }, data: datos });
+    await prisma.negocio.update({
+      where: { id: existente.id },
+      // Cliente que ya existía: cualquiera podría escribir su teléfono, así que NO se cambian su
+      // nombre, comuna ni tipo de cliente (eso lo revisa el equipo con el aviso).
+      // Solo se completan datos que le faltaban.
+      data: {
+        ...(rut && !existente.rut ? { rut, requiereFactura: true, tipoDocumentoDefault: "factura" } : {}),
+        ...(razonSocial && !existente.razonSocial ? { razonSocial } : {}),
+        ...(giro && !existente.giro ? { giro } : {}),
+        ...(emailFacturacion && !existente.emailFacturacion ? { emailFacturacion } : {}),
+        ...(direccion && !existente.direccion ? { direccion } : {}),
+        ...(tieneUbic && existente.latitud == null ? { latitud: lat, longitud: lng } : {}),
+      },
+    });
     negocioId = existente.id;
   } else {
     tokenNuevo = randomBytes(12).toString("hex");
@@ -94,14 +112,16 @@ export async function registrarNegocioPortal(formData: FormData) {
   }
 
   await prisma.actividad.create({
-    data: { negocioId, tipo: "registro", descripcion: `Registro por el Portal de Negocios (${TIPO_LABEL[tipo] ?? tipo})` },
+    data: { negocioId, tipo: "registro", descripcion: existente
+      ? `Volvió a registrarse en el Portal (ya era cliente). Escribió: ${nombreNegocio}, ${comuna || "sin comuna"}${direccion ? `, ${direccion}` : ""} (${TIPO_LABEL[tipo] ?? tipo}). No se cambiaron sus datos.`
+      : `Registro por el Portal de Negocios (${TIPO_LABEL[tipo] ?? tipo})` },
   }).catch(() => {});
 
   // Aviso al dueño para revisar/aprobar al nuevo cliente.
   {
     const ubicMsg = tieneUbic ? `\n📍 Ubicación: https://www.google.com/maps?q=${lat},${lng}` : "";
     await notificarTelegram(
-      `🤝 *Nuevo negocio en el Portal · Benechito*\n\n🏪 ${nombreNegocio}\n👤 ${nombreContacto || "—"} · ${whatsapp}\n🏷️ ${TIPO_LABEL[tipo] ?? tipo}${compra ? ` · ${COMPRA_LABEL[compra] ?? compra}` : ""}\n📌 ${comuna || "—"}${direccion ? ` · ${direccion}` : ""}${ubicMsg}${rut ? `\n🧾 RUT ${rut}${razonSocial ? ` · ${razonSocial}` : ""}` : ""}${mostrarEnRed ? "\n🗺️ Quiere aparecer en la Red de negocios" : ""}${observaciones ? `\n📝 ${observaciones}` : ""}\n\n🐝 Revísalo en benechito.com/admin/negocios`,
+      `🤝 *${existente ? "Cliente que ya existía se registró en el Portal (revisa si hay que cambiar algo)" : "Nuevo negocio en el Portal"} · Benechito*\n\n🏪 ${nombreNegocio}\n👤 ${nombreContacto || "—"} · ${whatsapp}\n🏷️ ${TIPO_LABEL[tipo] ?? tipo}${compra ? ` · ${COMPRA_LABEL[compra] ?? compra}` : ""}\n📌 ${comuna || "—"}${direccion ? ` · ${direccion}` : ""}${ubicMsg}${rut ? `\n🧾 RUT ${rut}${razonSocial ? ` · ${razonSocial}` : ""}` : ""}${observaciones ? `\n📝 ${observaciones}` : ""}\n\n🐝 Revísalo en benechito.com/admin/negocios`,
     );
   }
 

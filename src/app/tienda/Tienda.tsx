@@ -600,9 +600,6 @@ export default function Tienda({
                   <a href="/portal" className="mt-3 block text-sm font-bold text-white/90 underline underline-offset-4 hover:text-white">
                     🤝 O regístrate como socio en el Portal de Negocios
                   </a>
-                  <a href="/red" className="mt-1 block text-sm font-bold text-white/90 underline underline-offset-4 hover:text-white">
-                    🗺️ Encuentra un negocio Benechito cerca de ti
-                  </a>
                 </div>
                 <div className="flex justify-center">
                   {/* eslint-disable-next-line @next/next/no-img-element */}

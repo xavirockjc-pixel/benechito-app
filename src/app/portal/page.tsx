@@ -25,7 +25,6 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
         <p className="mx-auto mt-1 max-w-md text-sm text-white/85">
           ¿Tienes un negocio, kiosco o ruta? Hazte socio {marca}: precios por cantidad, visita de la ruta, novedades y factura, todo en tu portal.
         </p>
-        <a href="/red" className="mt-2 inline-block text-xs font-bold text-white underline">🗺️ Ver la Red de negocios Benechito</a>
       </header>
 
       <div className="mx-auto max-w-md px-4 py-6">
@@ -122,11 +121,6 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
                 <input name="emailFacturacion" type="email" placeholder="Correo para la factura (opcional)" className="mt-1 w-full rounded-lg border border-crema-2 bg-white px-3 py-2.5 text-sm text-choco outline-none focus:border-naranja" />
               </div>
             </fieldset>
-
-            <label className="flex items-start gap-2 rounded-xl bg-azul/5 p-3 text-xs text-choco">
-              <input type="checkbox" name="mostrarEnRed" className="mt-0.5 accent-azul" />
-              <span><b>Quiero aparecer en la Red de negocios Benechito.</b> Mostramos tu negocio (nombre, comuna y dirección) en benechito.com/red para que los clientes encuentren dónde comprar nuestros helados.</span>
-            </label>
 
             <label className="block text-xs font-bold text-choco-2">
               Mensaje (opcional)

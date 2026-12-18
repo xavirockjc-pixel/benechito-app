@@ -7,7 +7,7 @@ import { tarifaDeCliente } from "@/lib/dominio/portal";
 import { imagenDefault } from "@/app/tienda/page";
 import { rutaDeComuna } from "@/lib/dominio/sectores";
 import { fechasVisita, diasDeRuta } from "@/lib/dominio/visitas";
-import { agendarVisita, cancelarVisita, guardarDatosFactura, cambiarRed } from "./actions";
+import { agendarVisita, cancelarVisita, guardarDatosFactura } from "./actions";
 import { preciosRutaDe } from "@/lib/dominio/precios";
 
 export const dynamic = "force-dynamic";
@@ -321,26 +321,6 @@ export default async function PortalCliente({
               <button className="w-full rounded-xl bg-azul py-2.5 text-sm font-extrabold text-white active:scale-95">Guardar datos</button>
             </form>
           </details>
-        </section>
-
-        {/* Red de negocios Benechito */}
-        <section id="red" className="scroll-mt-4 rounded-2xl bg-gradient-to-br from-azul to-[#0f5e9c] p-4 text-white shadow-sm">
-          <h2 className="font-display text-lg font-extrabold">🗺️ Red de negocios Benechito</h2>
-          <p className="mt-0.5 text-xs text-white/85">
-            Te mostramos en benechito.com/red para que los clientes de tu barrio sepan que en tu negocio hay helados Benechito.
-          </p>
-          <form action={cambiarRed} className="mt-3">
-            <input type="hidden" name="token" value={token} />
-            {negocio.mostrarEnRed ? (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-bold">{["nuevo", "inactivo"].includes(negocio.estado) ? "⏳ Apareces cuando te confirmemos como socio" : "✅ Apareces en la Red"}</span>
-                <button name="mostrar" value="no" className="rounded-full bg-white/20 px-3 py-1.5 text-xs font-bold">No mostrarme</button>
-              </div>
-            ) : (
-              <button name="mostrar" value="si" className="w-full rounded-xl bg-white py-2.5 text-sm font-extrabold text-azul active:scale-95">Quiero aparecer en la Red</button>
-            )}
-          </form>
-          <a href="/red" className="mt-2 block text-center text-xs font-bold text-white/90 underline">Ver la Red de negocios</a>
         </section>
 
         {/* Contacto */}

@@ -276,15 +276,3 @@ export async function eliminarNegocio(formData: FormData) {
   await prisma.negocio.delete({ where: { id } });
   redirect("/admin/negocios");
 }
-
-/** Muestra u oculta al cliente en la Red de negocios Benechito (página pública /red). */
-export async function cambiarRedNegocio(formData: FormData) {
-  const { usuarioActual } = await import("@/lib/auth");
-  if (!(await usuarioActual())) return;
-  const id = String(formData.get("id") ?? "").trim();
-  if (!id) return;
-  const si = formData.get("mostrar") === "si";
-  await prisma.negocio.update({ where: { id }, data: { mostrarEnRed: si } });
-  revalidatePath(`/admin/negocios/${id}`);
-  revalidatePath("/red");
-}
