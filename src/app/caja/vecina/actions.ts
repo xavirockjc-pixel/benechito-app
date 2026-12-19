@@ -109,6 +109,22 @@ async function guardarCierre(formData: FormData): Promise<boolean> {
   return true;
 }
 
+/**
+ * Cierra la Caja Vecina en el MISMO paso que la caja del local (cuadre automático).
+ * Cada caja guarda su propia plata: aquí solo se registra el cierre de Caja Vecina
+ * con lo que se contó en sus campos (cvEfectivoContado y cvSaldoMaquina).
+ */
+export async function cerrarCajaVecinaJunto(formData: FormData): Promise<boolean> {
+  const efectivo = val(formData, "cvEfectivoContado");
+  const cupo = val(formData, "cvSaldoMaquina");
+  if (efectivo === "" || cupo === "") return false;
+  const fd = new FormData();
+  fd.set("efectivoContado", efectivo);
+  fd.set("saldoMaquinaFinal", cupo);
+  fd.set("notas", "Cerrada junto con la caja del local");
+  return guardarCierre(fd);
+}
+
 /** Cierra la Caja Vecina y vuelve a la pantalla, que muestra el resumen para enviar. */
 export async function cerrarCajaVecina(formData: FormData) {
   await guardarCierre(formData);

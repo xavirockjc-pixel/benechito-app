@@ -116,6 +116,10 @@ export const POS_CSS = `
 .posx-card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 1px 2px rgba(15,23,42,.06);}
 .posx-card h2{font-size:18px;font-weight:800;margin:0 0 4px;}
 .posx-card p.posx-hint{color:#64748b;font-size:13px;margin:0 0 10px;}
+.posx-alerta{background:#fee2e2;color:#b91c1c;font-weight:700;font-size:13px;border-radius:10px;padding:8px 10px;margin:0 0 10px;}
+.posx-cuadre{background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:8px 10px;margin:0 0 10px;font-size:13px;color:#7c2d12;text-align:left;}
+.posx-cuadre p{margin:0 0 4px;}
+.posx-cuadre-ok{background:#ecfdf5;border-color:#a7f3d0;color:#065f46;}
 .posx-input{width:100%;border:1px solid #cbd5e1;border-radius:12px;padding:12px;font-size:17px;background:#fff;color:#0f172a;min-height:48px;}
 .posx-row{display:-webkit-flex;display:flex;}
 .posx-row > *{-webkit-flex:1;flex:1;}

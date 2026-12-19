@@ -5,6 +5,7 @@ import { turnoCajaVecinaHoy } from "@/lib/dominio/caja-vecina-hoy";
 import { resumenCajaLocal } from "@/lib/dominio/caja-local-resumen";
 import { movimientoCaja, sesionAbierta } from "../actions";
 import CierreCajaForm from "./CierreCajaForm";
+import { CUADRE_ACTIVO } from "@/lib/dominio/cuadre-caja";
 
 export const dynamic = "force-dynamic";
 
@@ -111,10 +112,13 @@ export default async function CierreCajaPage({ searchParams }: { searchParams?: 
       {/* Arqueo */}
       <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <h2 className="mb-2 font-bold text-slate-900">Arqueo</h2>
+        {sp.error === "sin_contar" && (
+          <p className="mb-2 rounded-lg bg-red-100 px-3 py-2 text-center text-sm font-bold text-red-700">No se cerró: falta contar el efectivo. Si sacaste la plata antes, escríbela en &quot;Dinero apartado&quot;.</p>
+        )}
         {sp.error === "contado" && (
           <p className="mb-2 rounded-lg bg-red-100 px-3 py-2 text-center text-sm font-bold text-red-700">Falta contar el efectivo para cerrar.</p>
         )}
-        <CierreCajaForm esperado={esperado} sesionId={sesion.id} debito={debitoVentas} />
+        <CierreCajaForm esperado={esperado} sesionId={sesion.id} debito={debitoVentas} cuadre={CUADRE_ACTIVO} />
         <p className="mt-2 text-center text-[11px] text-slate-400">Al cerrar verás el resumen listo para enviar por WhatsApp.</p>
       </section>
     </div>

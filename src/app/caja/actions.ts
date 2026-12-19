@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { crearDocumentoVenta } from "@/lib/facturacion";
 import { borrarCookieSesion, usuarioActual } from "@/lib/auth";
 import { MEDIOS_PAGO, faltaParaFactura, documentoLegacy } from "@/lib/dominio/ventas";
-import { datosCierre, guardarCierreSesion, quedoUltimoCierre } from "@/lib/dominio/caja-local";
+import { datosCierre, guardarCierreSesion, quedoUltimoCierre, cierreSinContar } from "@/lib/dominio/caja-local";
 
 const fmt = (n: number) => "$" + Math.round(n).toLocaleString("es-CL");
 
@@ -232,6 +232,7 @@ export async function cerrarCaja(formData: FormData) {
   const sesion = await sesionParaCerrar(formData);
   if (!sesion) redirect(id ? `/caja/cierre/listo?id=${encodeURIComponent(id)}` : "/caja");
   if (!(await datosCierre(formData))) redirect("/caja/cierre?error=contado");
+  if (await cierreSinContar(sesion, formData)) redirect("/caja/cierre?error=sin_contar");
   await guardarCierreSesion(sesion, formData);
   redirect(`/caja/cierre/listo?id=${encodeURIComponent(sesion.id)}`);
 }

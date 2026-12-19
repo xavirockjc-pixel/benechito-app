@@ -1,9 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { fmtCLP } from "@/lib/dominio/pedidos";
-import { resumenCajaLocal, mensajeCierreLocal } from "@/lib/dominio/caja-local-resumen";
-import { mensajeCierreCV } from "@/lib/dominio/caja-vecina";
-import { turnoCajaVecinaHoy } from "@/lib/dominio/caja-vecina-hoy";
+import { cierreCompleto } from "@/lib/dominio/cuadre-caja-datos";
 import EnviarWhatsApp from "@/components/EnviarWhatsApp";
 
 export const dynamic = "force-dynamic";
@@ -28,19 +26,9 @@ export default async function CierreListoPage({ searchParams }: { searchParams?:
     );
   }
 
-  const [ventas, movimientos, turnoCV] = await Promise.all([
-    prisma.venta.findMany({ where: { sesionCajaId: sesion.id }, include: { pagos: true } }),
-    prisma.movimientoCaja.findMany({ where: { sesionCajaId: sesion.id } }),
-    turnoCajaVecinaHoy(),
-  ]);
-  const r = resumenCajaLocal(sesion, ventas, movimientos);
-  const fecha = sesion.fechaCierre ?? new Date();
-  const fechaTxt = new Date(fecha).toLocaleDateString("es-CL", { weekday: "long", day: "2-digit", month: "long" });
+  // Resumen + Caja Vecina del día (aparte) + cuadre automático, y el mensaje de WhatsApp.
+  const { r, turnoCV, cuadre, texto, fecha, fechaTxt } = await cierreCompleto(sesion);
   const horaTxt = new Date(fecha).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
-
-  // Caja Vecina: si su turno ya se cerró, va en el mismo mensaje; si sigue abierta, se avisa.
-  const cvCerrada = Boolean(turnoCV.cerrada && turnoCV.cierre && new Date(turnoCV.cierre.fecha).toDateString() === new Date(fecha).toDateString());
-  const texto = mensajeCierreLocal(r, fechaTxt) + (cvCerrada ? "\n\n" + mensajeCierreCV(turnoCV.resumen, fechaTxt) : "");
   const dif = r.contado == null ? null : r.contado + r.apartado - r.esperado;
 
   return (
@@ -62,6 +50,19 @@ export default async function CierreListoPage({ searchParams }: { searchParams?:
         {r.sacado != null && <Row label="💰 Se sacó" valor={fmtCLP(r.sacado)} />}
         {r.queda != null && <Row label="🔐 Queda en caja para mañana" valor={fmtCLP(r.queda)} fuerte />}
       </section>
+
+      {cuadre && (
+        <section className={`mt-3 rounded-2xl border p-4 text-sm shadow-sm ${cuadre.estado === "cuadra" && cuadre.causas.length === 0 ? "border-green-200 bg-green-50" : "border-amber-200 bg-amber-50"}`}>
+          <h2 className="font-extrabold text-slate-900">🧮 Cuadre</h2>
+          {cuadre.causas.length === 0 && cuadre.estado === "cuadra" && <p className="mt-1 text-green-700">Todo cuadra ✓</p>}
+          {cuadre.causas.length > 0 && (
+            <ul className="mt-1 list-disc space-y-1 pl-5 text-slate-700">
+              {cuadre.causas.map((c, i) => <li key={i}>{c}</li>)}
+            </ul>
+          )}
+          {cuadre.avisos.map((a, i) => <p key={i} className="mt-2 text-xs text-slate-500">ℹ️ {a}</p>)}
+        </section>
+      )}
 
       {turnoCV.abiertaAhora && (
         <Link href="/caja/vecina/cierre" className="mt-3 flex items-center justify-between rounded-xl border border-sky-300 bg-sky-50 px-4 py-3 text-sm font-bold text-sky-800">

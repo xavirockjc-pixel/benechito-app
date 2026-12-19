@@ -1,5 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { resumenCajaLocal } from "./caja-local-resumen";
+import { CUADRE_ACTIVO, leerMaquina, notaMaquina } from "./cuadre-caja";
 
 // Caja del local (SesionCaja): cierre con "queda en caja" y apertura que parte de ahí.
 // Funciones de servidor compartidas por la caja normal (/caja) y el POS (/caja/pos).
@@ -55,7 +57,9 @@ export async function datosCierre(formData: FormData) {
 export async function guardarCierreSesion(sesion: { id: string; notas: string | null }, formData: FormData) {
   const d = await datosCierre(formData);
   if (!d) return false;
-  const notas = [sesion.notas, d.notas].filter(Boolean).join(" · ") || null;
+  // Total de la máquina de tarjetas (cuadre automático): va en las notas del cierre.
+  const maquina = CUADRE_ACTIVO ? leerMaquina(formData) : null;
+  const notas = [sesion.notas, d.notas, maquina != null ? notaMaquina(maquina) : null].filter(Boolean).join(" · ") || null;
   const r = await prisma.sesionCaja.updateMany({
     where: { id: sesion.id, estado: "abierta" },
     data: {
@@ -75,6 +79,20 @@ export async function guardarCierreSesion(sesion: { id: string; notas: string | 
   return r.count > 0;
 }
 
+/**
+ * ¿Se está cerrando sin contar el efectivo? (contado y apartado en 0 cuando debería
+ * haber plata en el cajón). Así pasó el 19-12: la caja quedó con "faltan" todo el día.
+ */
+export async function cierreSinContar(sesion: { id: string; fondoInicial: unknown; fechaApertura: Date }, formData: FormData) {
+  const d = await datosCierre(formData);
+  if (!d) return true;
+  if (d.contado > 0 || (d.apartado ?? 0) > 0) return false;
+  const [ventas, movimientos] = await Promise.all([
+    prisma.venta.findMany({ where: { sesionCajaId: sesion.id }, include: { pagos: true } }),
+    prisma.movimientoCaja.findMany({ where: { sesionCajaId: sesion.id } }),
+  ]);
+  return resumenCajaLocal(sesion, ventas, movimientos).esperado > 0;
+}
 
 /** La última caja cerrada del local, con sus ventas y movimientos (para mostrar su resumen). */
 export async function ultimaSesionCerrada() {

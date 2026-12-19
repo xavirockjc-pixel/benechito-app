@@ -5,7 +5,10 @@ import { sesionAbierta } from "../actions";
 import { abrirCajaPOS, venderCajaPOS, cerrarCajaPOS } from "./actions";
 import { POS_CSS } from "./estilos";
 import { quedoUltimoCierre, ultimaSesionCerrada } from "@/lib/dominio/caja-local";
-import { resumenCajaLocal, mensajeCierreLocal } from "@/lib/dominio/caja-local-resumen";
+import { resumenCajaLocal } from "@/lib/dominio/caja-local-resumen";
+import { turnoCajaVecinaHoy } from "@/lib/dominio/caja-vecina-hoy";
+import { CUADRE_ACTIVO } from "@/lib/dominio/cuadre-caja";
+import { cierreCompleto } from "@/lib/dominio/cuadre-caja-datos";
 
 // Siempre datos frescos: al recargar tras vender/abrir/cerrar se ven stock y totales al día.
 export const dynamic = "force-dynamic";
@@ -38,7 +41,8 @@ type ProdPOS = {
   stock: number;
 };
 
-export default async function CajaPOSPage() {
+export default async function CajaPOSPage({ searchParams }: { searchParams?: Promise<{ error?: string }> }) {
+  const sp = (await searchParams) ?? {};
   const sesion = await sesionAbierta();
 
   // ----- Sin caja abierta: pantalla de APERTURA -----
@@ -47,8 +51,11 @@ export default async function CajaPOSPage() {
     const [quedo, ultima] = await Promise.all([quedoUltimoCierre(), ultimaSesionCerrada()]);
     const fechaUlt = ultima?.sesion.fechaCierre ? new Date(ultima.sesion.fechaCierre) : null;
     const diaTxt = (d: Date) => d.toLocaleDateString("es-CL", { weekday: "long", day: "2-digit", month: "long" });
-    const rUlt = ultima ? resumenCajaLocal(ultima.sesion, ultima.ventas, ultima.movimientos) : null;
-    const waUlt = rUlt && fechaUlt ? "https://wa.me/?text=" + encodeURIComponent(mensajeCierreLocal(rUlt, diaTxt(fechaUlt))) : null;
+    // Resumen del último cierre con Caja Vecina y cuadre automático (mismo texto que se envía).
+    const cierreUlt = ultima ? await cierreCompleto(ultima.sesion) : null;
+    const rUlt = cierreUlt ? cierreUlt.r : null;
+    const cuadreUlt = cierreUlt ? cierreUlt.cuadre : null;
+    const waUlt = cierreUlt && fechaUlt ? "https://wa.me/?text=" + encodeURIComponent(cierreUlt.texto) : null;
     return (
       <div className="posx-root">
         <StyleTag />
@@ -61,6 +68,12 @@ export default async function CajaPOSPage() {
                 <p className="posx-hint"><b>Último cierre ({diaTxt(fechaUlt)})</b></p>
                 <p className="posx-hint">Ventas {fmtCLP(rUlt.totalVentas)} · Débito {fmtCLP(rUlt.debito)}</p>
                 {rUlt.contado != null && <p className="posx-hint">Contado {fmtCLP(rUlt.contado + rUlt.apartado)} · Se sacó {fmtCLP(rUlt.sacado ?? 0)} · Quedó {fmtCLP(rUlt.queda ?? 0)}</p>}
+                {cuadreUlt && (
+                  <div className={cuadreUlt.estado === "cuadra" && cuadreUlt.causas.length === 0 ? "posx-cuadre posx-cuadre-ok" : "posx-cuadre"}>
+                    <p><b>🧮 Cuadre: {cuadreUlt.estado === "sin_conteo" ? "no se contó el efectivo" : cuadreUlt.difEfectivo === 0 ? "efectivo cuadra exacto" : (cuadreUlt.difEfectivo ?? 0) > 0 ? `sobran ${fmtCLP(cuadreUlt.difEfectivo ?? 0)}` : `faltan ${fmtCLP(-(cuadreUlt.difEfectivo ?? 0))}`}</b></p>
+                    {cuadreUlt.causas.map((c, i) => <p key={i}>• {c}</p>)}
+                  </div>
+                )}
                 {waUlt && <a href={waUlt} target="_blank" rel="noreferrer" className="posx-btn-primary" style={{ display: "block", textAlign: "center", textDecoration: "none" }}>📲 Enviar resumen por WhatsApp</a>}
               </div>
             )}
@@ -95,6 +108,9 @@ export default async function CajaPOSPage() {
   ]);
   // Lo que debería haber en el cajón y lo vendido con débito (para el cierre).
   const rCaja = resumenCajaLocal(sesion, ventas, movsCaja);
+  // Caja Vecina abierta: se cuenta en el mismo cierre, con su plata aparte.
+  const turnoCV = CUADRE_ACTIVO ? await turnoCajaVecinaHoy() : null;
+  const cvAbierta = Boolean(turnoCV && turnoCV.abiertaAhora);
 
   const preciosDe: Record<string, Record<string, number>> = {};
   for (const p of precios) {
@@ -258,9 +274,23 @@ export default async function CajaPOSPage() {
             <h2>Cerrar caja</h2>
             <button type="button" className="posx-x" id="posxCerrarCierre">✕</button>
           </div>
-          <form action={cerrarCajaPOS}>
+          <form action={cerrarCajaPOS} id="posxFormCierre" data-esperado={String(Math.round(rCaja.esperado))} data-debito={String(Math.round(rCaja.debito))}>
             <input type="hidden" name="sesionId" value={sesion.id} />
-            <p className="posx-hint">Debería haber <b>{fmtCLP(rCaja.esperado)}</b> en efectivo. Débito del día: <b>{fmtCLP(rCaja.debito)}</b> (revisa que coincida con la máquina).</p>
+            {sp.error === "sin_contar" && (
+              <p className="posx-alerta">No se cerró: falta contar el efectivo. Si sacaste la plata antes, escríbela en &quot;Dinero apartado&quot;.</p>
+            )}
+            <p className="posx-alerta" id="posxSinContar" style={{ display: "none" }}>Cuenta el efectivo del cajón antes de cerrar. Si sacaste la plata antes, escríbela en &quot;Dinero apartado&quot;.</p>
+            <p className="posx-hint">Debería haber <b>{fmtCLP(rCaja.esperado)}</b> en efectivo. Débito del día: <b>{fmtCLP(rCaja.debito)}</b>.</p>
+            {CUADRE_ACTIVO && (
+              <>
+                <label className="posx-lbl" htmlFor="maquinaTarjetas">Total que marca la máquina de tarjetas hoy</label>
+                <div className="posx-money">
+                  <span>$</span>
+                  <input id="maquinaTarjetas" name="maquinaTarjetas" type="number" inputMode="numeric" min="0" step="1" placeholder="0" />
+                </div>
+                <p className="posx-hint" id="posxMaquinaDif"></p>
+              </>
+            )}
             <label className="posx-lbl" htmlFor="efectivoContado">Efectivo contado en el cajón</label>
             <div className="posx-money">
               <span>$</span>
@@ -276,6 +306,22 @@ export default async function CajaPOSPage() {
               <span>$</span>
               <input id="efectivoApartado" name="efectivoApartado" type="number" inputMode="numeric" min="0" step="1" defaultValue="0" />
             </div>
+            {cvAbierta && turnoCV && (
+              <div className="posx-cuadre">
+                <p><b>🏧 Caja Vecina (su plata va aparte)</b></p>
+                <p>Debería haber {fmtCLP(turnoCV.resumen.efectivoEsperado)} en efectivo y {fmtCLP(turnoCV.resumen.cupoEsperado)} de cupo en su máquina.</p>
+                <label className="posx-lbl" htmlFor="cvEfectivoContado">Efectivo contado de Caja Vecina</label>
+                <div className="posx-money">
+                  <span>$</span>
+                  <input id="cvEfectivoContado" name="cvEfectivoContado" type="number" inputMode="numeric" min="0" step="1" placeholder="0" required />
+                </div>
+                <label className="posx-lbl" htmlFor="cvSaldoMaquina">Cupo que muestra la máquina de Caja Vecina</label>
+                <div className="posx-money">
+                  <span>$</span>
+                  <input id="cvSaldoMaquina" name="cvSaldoMaquina" type="number" inputMode="numeric" min="0" step="1" placeholder="0" required />
+                </div>
+              </div>
+            )}
             <label className="posx-lbl" htmlFor="notas">Notas (opcional)</label>
             <textarea id="notas" name="notas" className="posx-textarea" rows={2} placeholder="Observaciones del cierre…" />
             <button type="submit" className="posx-btn-primary posx-btn-danger">Cerrar caja del día</button>
@@ -491,6 +537,34 @@ const POS_SCRIPT = `
   if (abrirCierre){ abrirCierre.addEventListener('click', function(){ abrir('posxCierre'); }); }
   var cerrarCierre = document.getElementById('posxCerrarCierre');
   if (cerrarCierre){ cerrarCierre.addEventListener('click', function(){ cerrar('posxCierre'); }); }
+  if (/[?&]error=sin_contar/.test(window.location.search)){ abrir('posxCierre'); }
+
+  // Cierre: no se cierra con el efectivo en 0 si debería haber plata; y la máquina
+  // de tarjetas se compara al tiro con lo anotado como débito.
+  var formCierre = document.getElementById('posxFormCierre');
+  if (formCierre){
+    var esperadoCierre = Number(formCierre.getAttribute('data-esperado')) || 0;
+    var debitoCierre = Number(formCierre.getAttribute('data-debito')) || 0;
+    var valNum = function(id){ var el = document.getElementById(id); return el ? (Number(String(el.value).replace(/[^0-9]/g, '')) || 0) : 0; };
+    var maqEl = document.getElementById('maquinaTarjetas');
+    var maqDif = document.getElementById('posxMaquinaDif');
+    var mostrarMaq = function(){
+      if (!maqEl || !maqDif){ return; }
+      if (String(maqEl.value) === ''){ maqDif.textContent = ''; return; }
+      var d = valNum('maquinaTarjetas') - debitoCierre;
+      maqDif.textContent = d === 0 ? 'Cuadra con las ventas con tarjeta ✓' : (d > 0 ? 'La máquina marca ' + fmt(d) + ' más que las ventas con tarjeta: ¿alguna se marcó como efectivo?' : 'La máquina marca ' + fmt(-d) + ' menos que las ventas con tarjeta.');
+    };
+    if (maqEl){ maqEl.addEventListener('input', mostrarMaq); maqEl.addEventListener('keyup', mostrarMaq); }
+    formCierre.addEventListener('submit', function(ev){
+      if (esperadoCierre > 0 && valNum('efectivoContado') === 0 && valNum('efectivoApartado') === 0){
+        ev.preventDefault();
+        var av = document.getElementById('posxSinContar');
+        if (av){ av.style.display = ''; }
+        var ef = document.getElementById('efectivoContado');
+        if (ef && ef.focus){ ef.focus(); }
+      }
+    });
+  }
 
   // Al enviar la venta: asegurar datos actualizados en los hidden.
   var form = document.getElementById('posxForm');
