@@ -143,7 +143,6 @@ export const POS_CSS = `
 .posx-mov-menos{color:#e11d48;}
 .posx-ok{background:#dcfce7;border:1px solid #86efac;color:#166534;border-radius:12px;padding:12px;font-weight:700;font-size:14px;margin-bottom:12px;}
 .posx-secc-tit{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:#64748b;margin:4px 0 8px;}
-`;
 /* ===== Marca Benechito: logo ===== */
 .posx-logo-img{width:36px;height:36px;border-radius:10px;background:#fff;padding:2px;display:block;-webkit-flex:0 0 auto;flex:0 0 auto;}
 .posx-logo-grande{display:block;margin:0 auto 10px;width:170px;max-width:70%;height:auto;}

@@ -25,7 +25,6 @@ export async function venderCajaPOS(formData: FormData) {
   await venderCaja(formData);
   revalidatePath("/caja/pos");
   redirect("/caja/pos");
-}` : "/caja/pos");
 }
 
 /**
