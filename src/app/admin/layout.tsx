@@ -59,6 +59,7 @@ function construirModulosSimple(L: Etiquetas): Modulo[] {
       items: [
         { href: "/admin/pos", label: "Vender", icon: "🛒" },
         { href: "/admin/ventas", label: "Ventas", icon: "💵" },
+        { href: "/admin/caja", label: "Ventas del local", icon: "🧾" },
         { href: "/admin/salidas-pendientes", label: "Salidas por confirmar", icon: "🚚" },
         { href: "/admin/pedidos-online", label: "Pedidos online", icon: "🛍️" },
         { href: "/admin/negocios", label: "Clientes", icon: "🏪" },
@@ -126,6 +127,7 @@ function construirModulos(L: Etiquetas): Modulo[] {
       items: [
         { href: "/admin/pos", label: L.pos, icon: "🛒" },
         { href: "/admin/ventas", label: "Ventas", icon: "💵" },
+        { href: "/admin/caja", label: "Ventas del local", icon: "🧾" },
         { href: "/admin/salidas-pendientes", label: "Salidas por confirmar", icon: "🚚" },
         { href: "/admin/pedidos-online", label: "Pedidos online", icon: "🛍️" },
         { href: "/admin/pedidos", label: "Pedidos", icon: "🧾" },
@@ -197,7 +199,6 @@ function construirModulos(L: Etiquetas): Modulo[] {
         { href: "/admin/formularios", label: "Checklists / BPM", icon: "✅" },
         { href: "/admin/capacitaciones", label: "Capacitaciones", icon: "🎓" },
         { href: "/admin/higiene", label: "Higiene y EPP", icon: "🧴" },
-        { href: "/admin/caja", label: "Cierres de caja", icon: "🧾" },
         { href: "/admin/caja-vecina", label: "Caja Vecina (aparte)", icon: "🏧" },
         { href: "/admin/rutas", label: L.rutas, icon: "🗺️" },
         { href: "/admin/retiros", label: L.retiros, icon: "📥" },

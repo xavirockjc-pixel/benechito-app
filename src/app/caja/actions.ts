@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { crearDocumentoVenta } from "@/lib/facturacion";
 import { borrarCookieSesion, usuarioActual } from "@/lib/auth";
 import { MEDIOS_PAGO, faltaParaFactura, documentoLegacy } from "@/lib/dominio/ventas";
-import { datosCierre, guardarCierreSesion, quedoUltimoCierre } from "@/lib/dominio/caja-local";
+import { datosCierre, guardarCierreSesion, quedoUltimoCierre, cierreSinContar } from "@/lib/dominio/caja-local";
 
 const fmt = (n: number) => "$" + Math.round(n).toLocaleString("es-CL");
 
@@ -189,6 +189,12 @@ export async function venderCaja(formData: FormData) {
   await crearDocumentoVenta({ ventaId: venta.id, negocioId: cliente.id, tipo: tipoDoc, total, items });
 
   revalidatePath("/caja");
+  // El POS de la máquina del local vuelve directo a vender, con el aviso verde de
+  // venta guardada (el comprobante no se ve bien en ese navegador y es un paso más).
+  if (volver === "/caja/pos") {
+    revalidatePath("/caja/pos");
+    redirect(`/caja/pos?ok=${encodeURIComponent(venta.id)}`);
+  }
   redirect(`/caja/comprobante/${venta.id}?volver=${encodeURIComponent(volver)}`);
 }
 
@@ -232,6 +238,7 @@ export async function cerrarCaja(formData: FormData) {
   const sesion = await sesionParaCerrar(formData);
   if (!sesion) redirect(id ? `/caja/cierre/listo?id=${encodeURIComponent(id)}` : "/caja");
   if (!(await datosCierre(formData))) redirect("/caja/cierre?error=contado");
+  if (await cierreSinContar(sesion, formData)) redirect("/caja/cierre?error=sin_contar");
   await guardarCierreSesion(sesion, formData);
   redirect(`/caja/cierre/listo?id=${encodeURIComponent(sesion.id)}`);
 }

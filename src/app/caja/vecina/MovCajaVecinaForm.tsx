@@ -72,7 +72,7 @@ export default function MovCajaVecinaForm() {
       <div className="mb-2 flex items-center justify-between">
         <h2 className="text-sm font-extrabold text-slate-800">➕ Registrar movimiento</h2>
         {soportado && (
-          <button type="button" onClick={dictar} className={`rounded-lg px-3 py-1.5 text-sm font-bold text-white ${escuchando ? "animate-pulse bg-red-500" : "bg-[#0f7a44]"}`}>
+          <button type="button" onClick={dictar} className={`rounded-lg px-3 py-1.5 text-sm font-bold text-white ${escuchando ? "animate-pulse bg-red-500" : "bg-[#1479c4]"}`}>
             {escuchando ? "🔴 Escuchando…" : "🎤 Dictar"}
           </button>
         )}
@@ -83,7 +83,7 @@ export default function MovCajaVecinaForm() {
       <div className="mb-2 grid grid-cols-3 gap-1.5">
         {([["giro", "📤 Giro"], ["deposito", "📥 Depósito"], ["pago", "💵 Cobro cuenta"]] as const).map(([t, etiqueta]) => (
           <button key={t} type="button" onClick={() => setTipo(t)}
-            className={`rounded-lg px-2 py-2 text-xs font-extrabold transition active:scale-95 ${tipo === t ? "bg-[#0f7a44] text-white" : "bg-slate-100 text-slate-600"}`}>
+            className={`rounded-lg px-2 py-2 text-xs font-extrabold transition active:scale-95 ${tipo === t ? "bg-[#1479c4] text-white" : "bg-slate-100 text-slate-600"}`}>
             {etiqueta}
           </button>
         ))}
@@ -113,7 +113,7 @@ export default function MovCajaVecinaForm() {
         {foto && <button type="button" onClick={() => setFoto("")} className="text-xs text-slate-400 hover:text-red-500">quitar</button>}
       </div>
 
-      <button className="mt-3 w-full rounded-xl bg-[#0f7a44] py-3 text-sm font-extrabold text-white active:brightness-95">Guardar movimiento</button>
+      <button className="mt-3 w-full rounded-xl bg-[#1479c4] py-3 text-sm font-extrabold text-white active:brightness-95">Guardar movimiento</button>
     </form>
   );
 }

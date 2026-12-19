@@ -9,8 +9,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { abrirCaja, venderCaja, sesionParaCerrar } from "../actions";
-import { abrirCajaVecina, registrarMovCajaVecina, cerrarCajaVecinaPOS } from "../vecina/actions";
-import { guardarCierreSesion } from "@/lib/dominio/caja-local";
+import { abrirCajaVecina, registrarMovCajaVecina, cerrarCajaVecinaPOS, cerrarCajaVecinaJunto } from "../vecina/actions";
+import { guardarCierreSesion, cierreSinContar } from "@/lib/dominio/caja-local";
 
 /** Abre la caja (reutiliza la acción original) y refresca el POS. */
 export async function abrirCajaPOS(formData: FormData) {
@@ -21,6 +21,7 @@ export async function abrirCajaPOS(formData: FormData) {
 
 /** Registra una venta de mostrador (reutiliza la acción original) y refresca el POS. */
 export async function venderCajaPOS(formData: FormData) {
+  // venderCaja vuelve al POS con el aviso "✓ Venta guardada" (volver=/caja/pos).
   await venderCaja(formData);
   revalidatePath("/caja/pos");
   redirect("/caja/pos");
@@ -34,7 +35,13 @@ export async function venderCajaPOS(formData: FormData) {
 export async function cerrarCajaPOS(formData: FormData) {
   // Cierra exactamente la caja que se mostraba en el POS (campo oculto sesionId).
   const sesion = await sesionParaCerrar(formData);
-  if (sesion) await guardarCierreSesion(sesion, formData);
+  if (sesion) {
+    // No se cierra con el efectivo en 0 si debería haber plata (no se contó).
+    if (await cierreSinContar(sesion, formData)) redirect("/caja/pos?error=sin_contar");
+    // Caja Vecina en el mismo paso, cada una con su plata (si se llenaron sus campos).
+    await cerrarCajaVecinaJunto(formData);
+    await guardarCierreSesion(sesion, formData);
+  }
   revalidatePath("/caja/pos");
   redirect("/caja/pos");
 }

@@ -14,7 +14,7 @@ const lineaLabel: Record<string, string> = {
   trufa: "Trufas", cuchufli: "Cuchuflís", helado: "Helados", proteico: "Proteicos",
   paleta: "Paletas", cocada: "Cocadas", postre: "Postres", bebida: "Bebidas", snack: "Snacks", otro: "Otro",
 };
-const inp = "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-[#0f7a44]";
+const inp = "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-[#1479c4]";
 
 export default function NuevoProductoCaja({ lineas }: { lineas: string[] }) {
   const [nombre, setNombre] = useState("");
@@ -116,7 +116,7 @@ export default function NuevoProductoCaja({ lineas }: { lineas: string[] }) {
         </label>
       </div>
 
-      <button className="w-full rounded-xl bg-[#0f7a44] py-3 text-base font-extrabold text-white active:scale-95">✅ Agregar al local</button>
+      <button className="w-full rounded-xl bg-[#1479c4] py-3 text-base font-extrabold text-white active:scale-95">✅ Agregar al local</button>
       <p className="text-center text-[11px] text-slate-400">Queda con su foto, aparece en Vender y se descuenta del stock del local.</p>
     </form>
   );

@@ -79,14 +79,14 @@ export default function CierreCajaVecinaForm(p: {
           <input
             name="saldoMaquinaFinal" value={maquinaFinal} onChange={(e) => setMaquinaFinal(e.target.value)}
             inputMode="numeric" placeholder="0"
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800 outline-none focus:border-[#0f7a44]"
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800 outline-none focus:border-[#1479c4]"
           />
         </label>
         {hayMaquina && <Dif real={maqFinal} esperado={p.cupoEsperado} />}
       </section>
 
       <label className="block text-sm font-bold text-slate-700">Notas (opcional)
-        <input name="notas" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800 outline-none focus:border-[#0f7a44]" />
+        <input name="notas" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800 outline-none focus:border-[#1479c4]" />
       </label>
 
       <p className="text-[12px] text-slate-500">Lo que cuentes queda como punto de partida para la próxima apertura. Al cerrar te muestro el resumen para enviarlo por WhatsApp.</p>

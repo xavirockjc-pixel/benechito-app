@@ -60,14 +60,14 @@ export default function AbrirCajaVecinaForm({ quedo = null }: { quedo?: Quedo })
       <label className="block text-sm font-bold text-slate-700">💵 Efectivo para giros
         <input name="efectivo" value={efectivo} onChange={(e) => setEfectivo(e.target.value)}
           inputMode="numeric" placeholder="0"
-          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-lg font-bold text-slate-800 outline-none focus:border-[#0f7a44]" />
+          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-lg font-bold text-slate-800 outline-none focus:border-[#1479c4]" />
         <Diferencia actual={num(efectivo)} quedo={quedo?.efectivo ?? null} />
       </label>
 
       <label className="mt-3 block text-sm font-bold text-slate-700">🏧 Cupo que queda para recibir <span className="font-normal text-slate-400">(de la máquina)</span>
         <input name="saldoMaquina" value={maquina} onChange={(e) => setMaquina(e.target.value)}
           inputMode="numeric" placeholder="0"
-          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-[#0f7a44]" />
+          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-[#1479c4]" />
         <Diferencia actual={num(maquina)} quedo={quedo?.cupo ?? null} />
       </label>
 
@@ -92,7 +92,7 @@ export default function AbrirCajaVecinaForm({ quedo = null }: { quedo?: Quedo })
         </div>
       </div>
 
-      <button className="mt-3 w-full rounded-xl bg-[#0f7a44] py-3 text-base font-extrabold text-white active:brightness-95">
+      <button className="mt-3 w-full rounded-xl bg-[#1479c4] py-3 text-base font-extrabold text-white active:brightness-95">
         Abrir caja
       </button>
     </form>

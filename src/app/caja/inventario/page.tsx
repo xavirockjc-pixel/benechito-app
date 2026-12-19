@@ -41,7 +41,7 @@ export default async function InventarioLocal({ searchParams }: { searchParams: 
           <h1 className="text-xl font-extrabold text-slate-900">📋 Inventario del local</h1>
           <p className="text-sm text-slate-500">Lo que tienes en la sala. Quita lo que ya no vendes.</p>
         </div>
-        <Link href="/caja/nuevo-producto" className="rounded-lg bg-[#0f7a44] px-3 py-2 text-sm font-bold text-white active:scale-95">➕ Nuevo</Link>
+        <Link href="/caja/nuevo-producto" className="rounded-lg bg-[#1479c4] px-3 py-2 text-sm font-bold text-white active:scale-95">➕ Nuevo</Link>
       </div>
 
       {ok && <p className="mt-3 rounded-xl bg-green-100 px-4 py-3 text-center text-sm font-bold text-green-700">✓ Stock actualizado</p>}

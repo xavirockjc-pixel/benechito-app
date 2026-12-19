@@ -105,7 +105,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
     <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
       {/* Búsqueda + voz */}
       <div className="space-y-3">
-        <p className="rounded-lg bg-[#0f7a44]/5 px-3 py-2 text-xs font-semibold text-[#0f7a44] ring-1 ring-[#0f7a44]/15">
+        <p className="rounded-lg bg-[#1479c4]/5 px-3 py-2 text-xs font-semibold text-[#1479c4] ring-1 ring-[#1479c4]/15">
           💡 El precio se activa solo según la cantidad: 1 = unitario · 6+ minorista · 50+ mayorista. Puedes editar el precio de una línea si necesitas.
         </p>
 
@@ -117,7 +117,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
         />
 
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar producto por palabra…"
-          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-slate-800 outline-none focus:border-[#0f7a44]" />
+          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-slate-800 outline-none focus:border-[#1479c4]" />
 
         {query.trim() && (
           <div className="space-y-1">
@@ -135,7 +135,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
                       <span className="block text-xs text-slate-400">{p.formato ?? ""} · stock: {p.stock}</span>
                     </span>
                     <span className="shrink-0 text-right">
-                      <span className="block font-bold text-[#0f7a44]">{unit > 0 ? fmtCLP(unit) : "sin precio"}</span>
+                      <span className="block font-bold text-[#1479c4]">{unit > 0 ? fmtCLP(unit) : "sin precio"}</span>
                       {porMayor && <span className="block text-[10px] font-bold text-green-600">📉 baja por mayor</span>}
                     </span>
                   </button>
@@ -179,7 +179,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
                   <div className="mt-1 text-right text-[11px] font-bold">
                     {l.manual
                       ? <span className="text-amber-600">✎ precio manual</span>
-                      : <span className="text-[#0f7a44]">✓ {l.tramoLabel}</span>}
+                      : <span className="text-[#1479c4]">✓ {l.tramoLabel}</span>}
                   </div>
                 )}
               </li>
@@ -212,7 +212,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
 
           {/* Documento tributario */}
           <select name="tipoDocumento" value={tipoDoc} onChange={(e) => setTipoDoc(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-[#0f7a44]">
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-[#1479c4]">
             {TIPOS_DOCUMENTO.map((t) => <option key={t} value={t}>📄 {tipoDocumentoLabel[t]}</option>)}
           </select>
 
@@ -246,7 +246,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
             <>
               <input value={qCliente} onChange={(e) => setQCliente(e.target.value)}
                 placeholder={tipoDoc === "factura" ? "Cliente con RUT (obligatorio para factura)…" : "Cliente (opcional)…"}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-[#0f7a44]" />
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-[#1479c4]" />
               {clientesFiltrados.length > 0 && (
                 <div className="space-y-1">
                   {clientesFiltrados.map((c) => (
@@ -274,7 +274,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
             <div className="grid grid-cols-3 gap-2">
               {([["efectivo", "💵", "Efectivo"], ["debito", "💳", "Débito"], ["transferencia", "📲", "Transferencia"]] as const).map(([m, ic, lbl]) => (
                 <button key={m} type="button" onClick={() => setMedio(m)}
-                  className={`flex flex-col items-center gap-0.5 rounded-xl border-2 py-2.5 text-xs font-extrabold active:brightness-95 ${medio === m ? "border-[#0f7a44] bg-[#0f7a44]/10 text-[#0f7a44]" : "border-slate-200 bg-white text-slate-500"}`}>
+                  className={`flex flex-col items-center gap-0.5 rounded-xl border-2 py-2.5 text-xs font-extrabold active:brightness-95 ${medio === m ? "border-[#1479c4] bg-[#1479c4]/10 text-[#1479c4]" : "border-slate-200 bg-white text-slate-500"}`}>
                   <span className="text-xl">{ic}</span>{lbl}
                 </button>
               ))}
@@ -282,7 +282,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
             <div className="mt-1.5 flex flex-wrap gap-2">
               {([["tarjeta", "Tarjeta crédito"], ["otro", "Otro"]] as const).map(([m, lbl]) => (
                 <button key={m} type="button" onClick={() => setMedio(m)}
-                  className={`rounded-full border px-3 py-1 text-[11px] font-bold active:brightness-95 ${medio === m ? "border-[#0f7a44] bg-[#0f7a44]/10 text-[#0f7a44]" : "border-slate-200 bg-white text-slate-500"}`}>
+                  className={`rounded-full border px-3 py-1 text-[11px] font-bold active:brightness-95 ${medio === m ? "border-[#1479c4] bg-[#1479c4]/10 text-[#1479c4]" : "border-slate-200 bg-white text-slate-500"}`}>
                   {lbl}
                 </button>
               ))}
@@ -290,7 +290,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
           </div>
 
           <button disabled={lineas.length === 0 || (tipoDoc === "factura" && !cliente && !nuevoCliente)}
-            className="w-full rounded-lg bg-[#0f7a44] px-4 py-3.5 text-lg font-extrabold text-white shadow-sm transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40">
+            className="w-full rounded-lg bg-[#1479c4] px-4 py-3.5 text-lg font-extrabold text-white shadow-sm transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40">
             Cobrar {total > 0 ? fmtCLP(total) : ""} <span className="text-sm font-bold opacity-90">· {medioPagoLabel[medio] ?? medio}</span>
           </button>
         </form>

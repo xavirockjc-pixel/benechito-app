@@ -53,7 +53,7 @@ export default async function CajaVecinaPage() {
         <>
           {/* KPIs del turno abierto */}
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
-            <Kpi label="Efectivo disponible" valor={CLP(r.efectivoEsperado)} color="#0f7a44" />
+            <Kpi label="Efectivo disponible" valor={CLP(r.efectivoEsperado)} color="#1479c4" />
             <Kpi label="Cupo disponible" valor={CLP(r.cupoEsperado)} color="#7c3aed" />
             <Kpi label="Giros (sale)" valor={CLP(r.giros)} color="#e23b2c" />
             <Kpi label="Depósitos + pagos" valor={CLP(r.depositos + r.pagos)} color="#1479c4" />

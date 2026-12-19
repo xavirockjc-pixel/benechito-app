@@ -6,8 +6,11 @@ import { cerrarCaja } from "../actions";
 import ContadorEfectivo from "../ContadorEfectivo";
 import BotonEnviar from "@/app/_shared/BotonEnviar";
 
-export default function CierreCajaForm({ esperado, sesionId, debito }: { esperado: number; sesionId: string; debito: number }) {
+export default function CierreCajaForm({ esperado, sesionId, debito, cuadre = true }: { esperado: number; sesionId: string; debito: number; cuadre?: boolean }) {
   const [contado, setContado] = useState(0);
+  const [maquina, setMaquina] = useState("");
+  const maquinaN = Number(maquina.replace(/[^\d]/g, "")) || 0;
+  const difMaq = maquinaN - debito;
   const [apartado, setApartado] = useState("");
   const [queda, setQueda] = useState("");
   const apartadoN = Number(apartado.replace(/[^\d]/g, "")) || 0;
@@ -49,9 +52,22 @@ export default function CierreCajaForm({ esperado, sesionId, debito }: { esperad
       )}
 
       {/* Débito: no está en el cajón, se compara con el total de la máquina de tarjetas */}
-      <div className="flex items-center justify-between rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm">
-        <span className="font-semibold text-violet-800">💳 Débito del día <span className="font-normal text-violet-600">(revisa que coincida con la máquina)</span></span>
-        <span className="font-extrabold text-violet-900">{fmtCLP(debito)}</span>
+      <div className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm">
+        <div className="flex items-center justify-between">
+          <span className="font-semibold text-violet-800">💳 Ventas con tarjeta</span>
+          <span className="font-extrabold text-violet-900">{fmtCLP(debito)}</span>
+        </div>
+        {cuadre && (
+          <label className="mt-2 block font-bold text-violet-800">Total que marca la máquina de tarjetas hoy
+            <input name="maquinaTarjetas" value={maquina} onChange={(e) => setMaquina(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" placeholder="0"
+              className="mt-1 w-full rounded-lg border border-violet-300 bg-white px-3 py-2 font-normal text-slate-800 outline-none focus:border-violet-500" />
+          </label>
+        )}
+        {cuadre && maquina !== "" && (
+          <p className={`mt-2 rounded-lg px-3 py-1.5 text-center text-xs font-bold ${difMaq === 0 ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-800"}`}>
+            {difMaq === 0 ? "Cuadra con las ventas con tarjeta ✓" : difMaq > 0 ? `La máquina marca ${fmtCLP(difMaq)} más: ¿alguna venta con tarjeta se marcó como efectivo?` : `La máquina marca ${fmtCLP(-difMaq)} menos que las ventas con tarjeta.`}
+          </p>
+        )}
       </div>
 
       {/* Lo que se deja en la caja para mañana; el resto se saca */}
@@ -75,7 +91,7 @@ export default function CierreCajaForm({ esperado, sesionId, debito }: { esperad
       )}
 
       <label className="block text-sm font-bold text-slate-700">Notas (opcional)
-        <input name="notas" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800 outline-none focus:border-[#0f7a44]" />
+        <input name="notas" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800 outline-none focus:border-[#1479c4]" />
       </label>
       <BotonEnviar className="w-full rounded-xl bg-slate-900 py-3 text-base font-extrabold text-white active:brightness-110 disabled:opacity-60" enviando="Cerrando…">
         Cerrar caja

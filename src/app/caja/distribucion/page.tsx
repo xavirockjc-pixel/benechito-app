@@ -6,7 +6,7 @@ import { crearProductoDistribucion } from "../../bodega/actions";
 export const dynamic = "force-dynamic";
 
 const fmtHora = (d: Date) => new Date(d).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
-const inputCls = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-[#0f7a44]";
+const inputCls = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-[#1479c4]";
 
 export default async function DistribucionPage({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
   const { ok } = await searchParams;
@@ -29,8 +29,8 @@ export default async function DistribucionPage({ searchParams }: { searchParams:
           <p className="text-xs text-slate-500">Recibe bebidas, snacks y productos de distribución.</p>
         </div>
         <div className="flex items-center gap-3">
-          <Link href="/caja/inventario" className="rounded-lg bg-[#0f7a44] px-3 py-2 text-sm font-bold text-white active:scale-95">🍫 Productos del local</Link>
-          <Link href="/caja" className="text-sm font-semibold text-[#0f7a44]">← Caja</Link>
+          <Link href="/caja/inventario" className="rounded-lg bg-[#1479c4] px-3 py-2 text-sm font-bold text-white active:scale-95">🍫 Productos del local</Link>
+          <Link href="/caja" className="text-sm font-semibold text-[#1479c4]">← Caja</Link>
         </div>
       </div>
 
@@ -56,7 +56,7 @@ export default async function DistribucionPage({ searchParams }: { searchParams:
               <input type="number" name="cantidad" min="0" step="1" defaultValue="0" inputMode="numeric" className={`mt-1 ${inputCls}`} />
             </label>
           </div>
-          <button className="w-full rounded-xl bg-[#0f7a44] py-2.5 text-sm font-extrabold text-white active:brightness-95">
+          <button className="w-full rounded-xl bg-[#1479c4] py-2.5 text-sm font-extrabold text-white active:brightness-95">
             Crear y recibir
           </button>
         </form>

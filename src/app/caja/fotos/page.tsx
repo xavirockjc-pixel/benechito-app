@@ -19,7 +19,7 @@ export default async function FotosProductosPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Link href="/caja" className="text-sm font-semibold text-[#0f7a44]">← Volver a la caja</Link>
+      <Link href="/caja" className="text-sm font-semibold text-[#1479c4]">← Volver a la caja</Link>
       <h1 className="mt-1 text-xl font-extrabold text-slate-900">📷 Fotos de productos</h1>
       <p className="mt-1 text-sm text-slate-500">
         Tómale una foto a cada producto. Se verá en <b>“vendido por producto”</b> y en el <b>historial de ventas</b>.

@@ -53,13 +53,13 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
         {/* Paso 2 — Caja del local */}
         <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <p className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-            <span className="grid h-6 w-6 place-items-center rounded-full bg-[#0f7a44] text-xs text-white">2</span>
+            <span className="grid h-6 w-6 place-items-center rounded-full bg-[#1479c4] text-xs text-white">2</span>
             🧾 Caja del local
           </p>
           <p className="mt-2 text-xs text-slate-600">Confirma el <b>efectivo que quedó en la caja</b> al último cierre (el efectivo de cambio con el que partes). Si después agregas o sacas plata, regístralo como movimiento.</p>
           <form action={abrirCaja} className="mt-3">
             <AbrirCajaEfectivo quedo={quedo ? { monto: quedo.monto, exacto: quedo.exacto, fecha: quedoFecha } : null} />
-            <BotonEnviar className="mt-4 w-full rounded-xl bg-[#0f7a44] py-3 text-base font-extrabold text-white shadow-sm active:brightness-110 disabled:opacity-60" enviando="Abriendo…">
+            <BotonEnviar className="mt-4 w-full rounded-xl bg-[#1479c4] py-3 text-base font-extrabold text-white shadow-sm active:brightness-110 disabled:opacity-60" enviando="Abriendo…">
               Abrir caja del local
             </BotonEnviar>
           </form>
@@ -187,7 +187,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
         <div className="flex items-end justify-between gap-2">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Vendido hoy · {nVentas} {nVentas === 1 ? "venta" : "ventas"}</p>
-            <p className="text-3xl font-extrabold text-[#0f7a44]">{fmtCLP(totalVendido)}</p>
+            <p className="text-3xl font-extrabold text-[#1479c4]">{fmtCLP(totalVendido)}</p>
           </div>
           <div className="flex gap-2">
             <Link href="/caja/distribucion" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-700 active:bg-slate-50">
@@ -232,7 +232,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="text-lg font-extrabold leading-none text-[#0f7a44]">{p.cantidad}</p>
+                  <p className="text-lg font-extrabold leading-none text-[#1479c4]">{p.cantidad}</p>
                   <p className="text-[11px] text-slate-400">{fmtCLP(p.total)}</p>
                 </div>
               </li>
@@ -245,7 +245,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
       <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-extrabold text-slate-900">🧾 Historial de ventas <span className="text-xs font-normal text-slate-400">({nVentas})</span></h2>
-          <Link href="/admin/registro-dia" className="shrink-0 rounded-lg bg-[#0f7a44]/10 px-3 py-1.5 text-xs font-bold text-[#0f7a44]">📅 Ver por día</Link>
+          <Link href="/admin/caja" className="shrink-0 rounded-lg bg-[#1479c4]/10 px-3 py-1.5 text-xs font-bold text-[#1479c4]">📅 Ver por día</Link>
         </div>
         {ventas.length === 0 ? (
           <p className="mt-2 text-sm text-slate-500">Aún no hay ventas hoy.</p>
@@ -312,7 +312,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
 
       <div className="mt-4"><MovCajaLocalForm /></div>
 
-      <RetirosDepto destino="local" acento="#0f7a44" />
+      <RetirosDepto destino="local" acento="#1479c4" />
     </div>
   );
 }
