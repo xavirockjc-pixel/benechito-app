@@ -189,6 +189,12 @@ export async function venderCaja(formData: FormData) {
   await crearDocumentoVenta({ ventaId: venta.id, negocioId: cliente.id, tipo: tipoDoc, total, items });
 
   revalidatePath("/caja");
+  // El POS de la máquina del local vuelve directo a vender, con el aviso verde de
+  // venta guardada (el comprobante no se ve bien en ese navegador y es un paso más).
+  if (volver === "/caja/pos") {
+    revalidatePath("/caja/pos");
+    redirect(`/caja/pos?ok=${encodeURIComponent(venta.id)}`);
+  }
   redirect(`/caja/comprobante/${venta.id}?volver=${encodeURIComponent(volver)}`);
 }
 

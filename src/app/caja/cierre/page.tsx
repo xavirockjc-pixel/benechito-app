@@ -16,7 +16,7 @@ export default async function CierreCajaPage({ searchParams }: { searchParams?: 
     return (
       <div className="mx-auto max-w-sm text-center">
         <p className="rounded-xl border border-dashed border-slate-300 p-6 text-sm text-slate-500">
-          No hay una caja abierta. <Link href="/caja" className="font-semibold text-[#0f7a44]">Volver</Link>
+          No hay una caja abierta. <Link href="/caja" className="font-semibold text-[#1479c4]">Volver</Link>
         </p>
       </div>
     );
@@ -38,14 +38,14 @@ export default async function CierreCajaPage({ searchParams }: { searchParams?: 
 
   return (
     <div className="mx-auto max-w-md">
-      <Link href="/caja" className="text-sm font-semibold text-[#0f7a44]">← Volver a vender</Link>
+      <Link href="/caja" className="text-sm font-semibold text-[#1479c4]">← Volver a vender</Link>
       <h1 className="mt-1 text-xl font-extrabold text-slate-900">Cerrar caja</h1>
 
       {/* Totales del día: lo que se fue sumando solo durante la jornada. */}
       <section className="mt-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-end justify-between">
           <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Vendido hoy · {ventas.length} {ventas.length === 1 ? "venta" : "ventas"}</p>
-          <p className="text-2xl font-extrabold text-[#0f7a44]">{fmtCLP(totalVentas)}</p>
+          <p className="text-2xl font-extrabold text-[#1479c4]">{fmtCLP(totalVentas)}</p>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2">
           <MedioStat emoji="💵" label="Efectivo" valor={fmtCLP(efectivoVentas)} color="text-emerald-700" bg="bg-emerald-50" />
@@ -55,7 +55,7 @@ export default async function CierreCajaPage({ searchParams }: { searchParams?: 
         {otrosVentas > 0 && <p className="mt-2 text-center text-xs text-slate-500">+ otros medios: <b className="text-slate-700">{fmtCLP(otrosVentas)}</b></p>}
       </section>
 
-      <Link href="/caja/cierre-stock" className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#0f7a44]/30 bg-[#0f7a44]/5 px-4 py-3 text-sm font-bold text-[#0f7a44]">
+      <Link href="/caja/cierre-stock" className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#1479c4]/30 bg-[#1479c4]/5 px-4 py-3 text-sm font-bold text-[#1479c4]">
         <span>🧾 Cerrar también la mercadería (contar stock)</span>
         <span>→</span>
       </Link>
@@ -69,7 +69,7 @@ export default async function CierreCajaPage({ searchParams }: { searchParams?: 
         {egresos > 0 && <Row label="− Salidas / retiros" valor={`- ${fmtCLP(egresos)}`} />}
         <div className="mt-1 flex items-center justify-between border-t border-slate-100 pt-2">
           <span className="font-bold text-slate-700">= Efectivo esperado</span>
-          <span className="text-base font-extrabold text-[#0f7a44]">{fmtCLP(esperado)}</span>
+          <span className="text-base font-extrabold text-[#1479c4]">{fmtCLP(esperado)}</span>
         </div>
         <p className="mt-2 text-[11px] text-slate-400">Transferencia y débito no van en el cajón: ya quedaron sumados arriba.</p>
       </section>

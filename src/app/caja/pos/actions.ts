@@ -21,9 +21,11 @@ export async function abrirCajaPOS(formData: FormData) {
 
 /** Registra una venta de mostrador (reutiliza la acción original) y refresca el POS. */
 export async function venderCajaPOS(formData: FormData) {
+  // venderCaja vuelve al POS con el aviso "✓ Venta guardada" (volver=/caja/pos).
   await venderCaja(formData);
   revalidatePath("/caja/pos");
   redirect("/caja/pos");
+}` : "/caja/pos");
 }
 
 /**

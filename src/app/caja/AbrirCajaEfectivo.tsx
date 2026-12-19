@@ -28,11 +28,11 @@ export default function AbrirCajaEfectivo({ quedo = null }: { quedo?: Quedo }) {
       )}
       <div className="mb-3 grid grid-cols-2 gap-2">
         <button type="button" onClick={() => setModo("total")}
-          className={`rounded-xl border-2 py-2 text-sm font-bold ${modo === "total" ? "border-[#0f7a44] bg-green-50 text-[#0f7a44]" : "border-slate-200 bg-white text-slate-500"}`}>
+          className={`rounded-xl border-2 py-2 text-sm font-bold ${modo === "total" ? "border-[#1479c4] bg-green-50 text-[#1479c4]" : "border-slate-200 bg-white text-slate-500"}`}>
           💵 Monto total
         </button>
         <button type="button" onClick={() => setModo("detalle")}
-          className={`rounded-xl border-2 py-2 text-sm font-bold ${modo === "detalle" ? "border-[#0f7a44] bg-green-50 text-[#0f7a44]" : "border-slate-200 bg-white text-slate-500"}`}>
+          className={`rounded-xl border-2 py-2 text-sm font-bold ${modo === "detalle" ? "border-[#1479c4] bg-green-50 text-[#1479c4]" : "border-slate-200 bg-white text-slate-500"}`}>
           🧮 Contar detallado
         </button>
       </div>

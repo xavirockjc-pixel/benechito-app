@@ -20,7 +20,7 @@ export default async function CierreListoPage({ searchParams }: { searchParams?:
       <div className="mx-auto max-w-sm text-center">
         <p className="rounded-xl border border-dashed border-slate-300 p-6 text-sm text-slate-500">
           {sesion ? "Esta caja todavía está abierta." : "No encontré ese cierre."}{" "}
-          <Link href="/caja" className="font-semibold text-[#0f7a44]">Volver a la caja</Link>
+          <Link href="/caja" className="font-semibold text-[#1479c4]">Volver a la caja</Link>
         </p>
       </div>
     );
@@ -83,7 +83,7 @@ function Row({ label, valor, fuerte }: { label: string; valor: string; fuerte?: 
   return (
     <div className="flex items-center justify-between py-1">
       <span className="text-slate-600">{label}</span>
-      <span className={fuerte ? "text-base font-extrabold text-[#0f7a44]" : "font-semibold text-slate-900"}>{valor}</span>
+      <span className={fuerte ? "text-base font-extrabold text-[#1479c4]" : "font-semibold text-slate-900"}>{valor}</span>
     </div>
   );
 }

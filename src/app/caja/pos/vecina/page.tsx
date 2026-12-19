@@ -37,6 +37,7 @@ export default async function CajaVecinaPOS() {
       </header>
       <nav className="posx-nav">
         <a href="/caja/pos">🛒 Vender</a>
+        <a href="/caja/pos/ventas">🧾 Ventas del día</a>
         <a href="/caja/pos/nuevo">➕ Producto</a>
         <a href="/caja/pos/vecina" className="posx-nav-on">🏧 Caja Vecina</a>
       </nav>

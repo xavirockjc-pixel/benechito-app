@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { fmtCLP } from "@/lib/dominio/pedidos";
-import { MEDIOS_PAGO, medioPagoLabel } from "@/lib/dominio/ventas";
+import { MEDIO_SIMPLE, medioSimple } from "@/lib/dominio/ventas-local-dia";
 import { sesionAbierta } from "../actions";
 import { abrirCajaPOS, venderCajaPOS, cerrarCajaPOS } from "./actions";
 import { POS_CSS } from "./estilos";
@@ -41,7 +41,7 @@ type ProdPOS = {
   stock: number;
 };
 
-export default async function CajaPOSPage({ searchParams }: { searchParams?: Promise<{ error?: string }> }) {
+export default async function CajaPOSPage({ searchParams }: { searchParams?: Promise<{ error?: string; ok?: string }> }) {
   const sp = (await searchParams) ?? {};
   const sesion = await sesionAbierta();
 
@@ -61,7 +61,8 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
         <StyleTag />
         <div className="posx-abrir">
           <div className="posx-abrir-card">
-            <div className="posx-logo">B</div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/marca/logo-caja.png" alt="Benechito" className="posx-logo-grande" />
             <h1>Abrir caja</h1>
             {rUlt && fechaUlt && (
               <div className="posx-card" style={{ textAlign: "left" }}>
@@ -136,6 +137,9 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
 
   const totalVendido = ventas.reduce((s, v) => s + Number(v.total), 0);
   const nVentas = ventas.length;
+  // Venta recién guardada (para el aviso verde de arriba).
+  const recien = sp.ok ? ventas.find((v) => v.id === sp.ok) : undefined;
+  const recienMedio = recien ? MEDIO_SIMPLE[medioSimple(recien.pagos[0]?.medio)] : null;
 
   // Datos para el script (JSON embebido, escapado para no romper </script>).
   const payload = {
@@ -160,8 +164,9 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
       {/* Cabecera con totales de la sesión */}
       <header className="posx-head">
         <div className="posx-head-brand">
-          <span className="posx-logo posx-logo-sm">B</span>
-          <span className="posx-title">Benechito Caja</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/marca/logo-icono-caja.png" alt="Benechito" className="posx-logo-img" />
+          <span className="posx-title">Caja</span>
         </div>
         <div className="posx-stats">
           <div className="posx-stat"><b>{fmtCLP(totalVendido)}</b><span>Vendido</span></div>
@@ -171,9 +176,14 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
         <button type="button" className="posx-close-btn" id="posxAbrirCierre">Cerrar caja</button>
       </header>
 
+      {recien && recienMedio && (
+        <div className="posx-hecho" id="posxHecho">✓ Venta guardada: {fmtCLP(Number(recien.total))} en {recienMedio.emoji} {recienMedio.label}</div>
+      )}
+
       {/* Navegación entre pantallas del POS */}
       <nav className="posx-nav">
         <a href="/caja/pos" className="posx-nav-on">🛒 Vender</a>
+        <a href="/caja/pos/ventas">🧾 Ventas del día</a>
         <a href="/caja/pos/nuevo">➕ Producto</a>
         <a href="/caja/pos/vecina">🏧 Caja Vecina</a>
       </nav>
@@ -210,6 +220,7 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
             data-buscar={p.nombre.toLowerCase()}
             data-precio={precioInicial(p)}
           >
+            <span className="posx-pcant">0</span>
             <span className="posx-pnom">{p.nombre}</span>
             <span className="posx-pmeta">{[p.formato, `stock ${p.stock}`].filter(Boolean).join(" · ")}</span>
             <span className="posx-pprecio">{fmtCLP(precioInicial(p))}</span>
@@ -224,7 +235,7 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
           <span className="posx-barra-n" id="posxBarraN">0 ítems</span>
           <span className="posx-barra-total" id="posxBarraTotal">{fmtCLP(0)}</span>
         </div>
-        <button type="button" className="posx-btn-ver" id="posxVer">Ver venta</button>
+        <button type="button" className="posx-btn-ver" id="posxVer">Cobrar ›</button>
       </div>
 
       {/* Panel de la venta (carrito) */}
@@ -253,15 +264,13 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
             <input type="hidden" name="items" id="posxItems" defaultValue="[]" />
             <input type="hidden" name="descuento" id="posxDescuentoHidden" defaultValue="0" />
             <input type="hidden" name="volver" defaultValue="/caja/pos" />
-            <label className="posx-lbl" htmlFor="posxMedio">Medio de pago</label>
-            <select name="medio" id="posxMedio" className="posx-select posx-select-full" defaultValue="efectivo">
-              {MEDIOS_PAGO.filter((m) => m !== "credito").map((m) => (
-                <option key={m} value={m}>{medioPagoLabel[m]}</option>
-              ))}
-            </select>
-            <button type="submit" className="posx-btn-primary posx-btn-cobrar" id="posxCobrar" disabled>
-              Cobrar
-            </button>
+            {/* Cada botón cobra al tiro con su medio de pago (sin lista que venga marcada). */}
+            <p className="posx-paga" id="posxPaga">Toca productos para vender</p>
+            <div className="posx-medios">
+              <button type="submit" name="medio" value="efectivo" className="posx-medio posx-medio-ef" disabled><i>💵</i>Efectivo</button>
+              <button type="submit" name="medio" value="debito" className="posx-medio posx-medio-tj" disabled><i>💳</i>Tarjeta</button>
+              <button type="submit" name="medio" value="transferencia" className="posx-medio posx-medio-tr" disabled><i>📲</i>Transferencia</button>
+            </div>
           </form>
           <button type="button" className="posx-btn-vaciar" id="posxVaciar">Vaciar venta</button>
         </div>
@@ -444,9 +453,20 @@ const POS_SCRIPT = `
     document.getElementById('posxBarraN').textContent = t.n + (t.n === 1 ? ' ítem' : ' ítems');
     document.getElementById('posxItems').value = JSON.stringify(itemsParaEnviar());
     document.getElementById('posxDescuentoHidden').value = String(t.desc);
-    var cobrar = document.getElementById('posxCobrar');
-    if (t.n === 0){ cobrar.setAttribute('disabled','disabled'); cobrar.textContent = 'Cobrar'; }
-    else { cobrar.removeAttribute('disabled'); cobrar.textContent = 'Cobrar ' + fmt(t.total); }
+    var medios = document.getElementsByClassName('posx-medio');
+    for (var mi=0; mi<medios.length; mi++){
+      if (t.n === 0){ medios[mi].setAttribute('disabled','disabled'); } else { medios[mi].removeAttribute('disabled'); }
+    }
+    var paga = document.getElementById('posxPaga');
+    if (paga){ paga.textContent = t.n === 0 ? 'Toca productos para vender' : '¿Cómo paga los ' + fmt(t.total) + '?'; }
+    // Burbuja con cuántos van de cada producto.
+    var btns = document.getElementsByClassName('posx-pbtn');
+    for (var bi=0; bi<btns.length; bi++){
+      var l2 = cart[btns[bi].getAttribute('data-id')];
+      var bub = btns[bi].getElementsByClassName('posx-pcant')[0];
+      if (bub){ bub.textContent = l2 ? String(l2.cantidad) : '0'; }
+      btns[bi].className = l2 ? 'posx-pbtn posx-pbtn-on' : 'posx-pbtn';
+    }
   }
 
   function itemsParaEnviar(){
@@ -569,12 +589,23 @@ const POS_SCRIPT = `
   // Al enviar la venta: asegurar datos actualizados en los hidden.
   var form = document.getElementById('posxForm');
   if (form){
+    var enviando = false;
     form.addEventListener('submit', function(ev){
       var t = totales();
-      if (t.n === 0){ ev.preventDefault(); return; }
+      // Sin productos, o ya se está guardando (doble toque): no se envía.
+      if (t.n === 0 || enviando){ ev.preventDefault(); return; }
+      enviando = true;
       document.getElementById('posxItems').value = JSON.stringify(itemsParaEnviar());
       document.getElementById('posxDescuentoHidden').value = String(t.desc);
     });
+  }
+
+  var hecho = document.getElementById('posxHecho');
+  if (hecho){
+    setTimeout(function(){
+      hecho.style.display = 'none';
+      if (window.history && window.history.replaceState){ window.history.replaceState(null, '', '/caja/pos'); }
+    }, 6000);
   }
 
   renderCart();

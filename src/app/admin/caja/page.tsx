@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { pagoDelTurno } from "@/lib/dominio/caja-turno";
 import { fmtCLP } from "@/lib/dominio/pedidos";
+import VentasLocalPanel from "@/app/_shared/VentasLocalPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,8 @@ const fmtFecha = (d: Date) =>
  * Historial de cierres de caja (arqueo) para la central: aperturas, cierres,
  * efectivo esperado vs contado y diferencias por turno.
  */
-export default async function AdminCajaPage() {
+export default async function AdminCajaPage({ searchParams }: { searchParams?: Promise<{ desde?: string; hasta?: string }> }) {
+  const sp = (await searchParams) ?? {};
   const sesiones = await prisma.sesionCaja.findMany({
     orderBy: { fechaApertura: "desc" },
     take: 60,
@@ -44,7 +46,14 @@ export default async function AdminCajaPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-2xl font-extrabold text-slate-900">🧾 Cierres de caja</h1>
+      <h1 className="text-2xl font-extrabold text-slate-900">🧾 Ventas del local</h1>
+      <p className="text-sm text-slate-500">Elige un día o un rango: el resumen, lo más vendido y cada venta con su hora. Abajo, los cierres de caja.</p>
+
+      <div className="mt-4">
+        <VentasLocalPanel base="/admin/caja" desde={sp.desde} hasta={sp.hasta} />
+      </div>
+
+      <h2 className="mt-8 text-lg font-extrabold text-slate-900">Cierres de caja</h2>
       <p className="text-sm text-slate-500">Aperturas, cierres, efectivo esperado vs. contado y diferencias por turno.</p>
 
       <div className="mt-4 grid grid-cols-3 gap-2">

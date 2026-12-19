@@ -91,7 +91,7 @@ export default function CierreCajaForm({ esperado, sesionId, debito, cuadre = tr
       )}
 
       <label className="block text-sm font-bold text-slate-700">Notas (opcional)
-        <input name="notas" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800 outline-none focus:border-[#0f7a44]" />
+        <input name="notas" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800 outline-none focus:border-[#1479c4]" />
       </label>
       <BotonEnviar className="w-full rounded-xl bg-slate-900 py-3 text-base font-extrabold text-white active:brightness-110 disabled:opacity-60" enviando="Cerrando…">
         Cerrar caja

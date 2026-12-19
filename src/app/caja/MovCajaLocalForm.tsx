@@ -119,7 +119,7 @@ export default function MovCajaLocalForm() {
         <div className="mt-3 flex items-center justify-between">
           <span className="text-[11px] text-slate-400">Di: <i>“compra de 5 mil en bolsas”</i></span>
           {soportado && (
-            <button type="button" onClick={dictar} className={`rounded-lg px-3 py-1.5 text-sm font-bold text-white ${escuchando ? "animate-pulse bg-red-500" : "bg-[#0f7a44]"}`}>
+            <button type="button" onClick={dictar} className={`rounded-lg px-3 py-1.5 text-sm font-bold text-white ${escuchando ? "animate-pulse bg-red-500" : "bg-[#1479c4]"}`}>
               {escuchando ? "🔴 Escuchando…" : "🎤 Dictar"}
             </button>
           )}

@@ -10,7 +10,7 @@ export default async function NuevoProductoPage() {
 
   return (
     <div className="mx-auto max-w-md">
-      <Link href="/caja" className="text-sm font-semibold text-[#0f7a44]">← Volver a la caja</Link>
+      <Link href="/caja" className="text-sm font-semibold text-[#1479c4]">← Volver a la caja</Link>
       <h1 className="mt-1 text-xl font-extrabold text-slate-900">➕ Nuevo producto</h1>
       <p className="text-sm text-slate-500">Dícta el nombre, tómale una foto, ponle precio y stock del local.</p>
       <div className="mt-4">

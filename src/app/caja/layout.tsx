@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   manifest: "/caja.webmanifest",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "Caja" },
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0f7a44" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#1479c4" };
 
 export default async function CajaLayout({ children }: { children: React.ReactNode }) {
   const usuario = await usuarioActual();
@@ -50,11 +50,12 @@ export default async function CajaLayout({ children }: { children: React.ReactNo
   }
 
   return (
-    <div className="mx-auto flex min-h-screen w-full min-w-0 max-w-3xl flex-col overflow-x-hidden bg-slate-50">
+    <div className="mx-auto flex min-h-screen w-full min-w-0 max-w-3xl flex-col overflow-x-hidden bg-[#fdf8ef]">
       <NotaRapida area="caja" autor={usuario?.nombre ?? ""} />
-      <header className="sticky top-0 z-10 flex items-center justify-between bg-[#0f7a44] px-4 py-3 text-white shadow">
+      <header className="sticky top-0 z-10 flex items-center justify-between bg-[#1479c4] px-4 py-3 text-white shadow">
         <span className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/20 text-sm font-extrabold">B</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/marca/logo-icono-caja.png" alt="Benechito" className="h-9 w-9 shrink-0 rounded-lg bg-white p-0.5" />
           <span className="truncate font-display text-base font-extrabold">
             Benechito <span className="font-normal text-white/80">· {rubro.labels.caja}</span>
           </span>
@@ -67,14 +68,14 @@ export default async function CajaLayout({ children }: { children: React.ReactNo
         </span>
       </header>
       <nav className="flex items-center gap-2 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 text-sm">
-        <NavLink href="/caja" exact>🛒 Caja</NavLink>
+        <NavLink href="/caja" exact acento="#1479c4">🛒 Caja</NavLink>
         <AvisoPedidos />
-        <NavLink href="/caja/vecina">🏧 Caja Vecina</NavLink>
-        <NavLink href="/caja/notas">📔 Notas</NavLink>
-        <NavLink href="/caja/inventario">🍫 Productos</NavLink>
-        <NavLink href="/caja/sabores">🍧 Sabores</NavLink>
-        <NavLink href="/caja/cierre-stock">🧾 Cierre stock</NavLink>
-        <NavLink href="/caja/checklist">🌡️ Higiene</NavLink>
+        <NavLink href="/caja/vecina" acento="#1479c4">🏧 Caja Vecina</NavLink>
+        <NavLink href="/caja/notas" acento="#1479c4">📔 Notas</NavLink>
+        <NavLink href="/caja/inventario" acento="#1479c4">🍫 Productos</NavLink>
+        <NavLink href="/caja/sabores" acento="#1479c4">🍧 Sabores</NavLink>
+        <NavLink href="/caja/cierre-stock" acento="#1479c4">🧾 Cierre stock</NavLink>
+        <NavLink href="/caja/checklist" acento="#1479c4">🌡️ Higiene</NavLink>
       </nav>
       {/* El aviso de apertura se oculta en /caja (ahí ya está el flujo guiado para abrir). */}
       <OcultarEnRutas rutas={["/caja"]}><AvisoAperturas /></OcultarEnRutas>
