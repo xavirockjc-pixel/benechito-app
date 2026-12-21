@@ -71,7 +71,6 @@ export async function textoResumenDia(fecha = new Date()): Promise<{ texto: stri
   const L: string[] = [`🏭 *Producción de hoy* (${dia})`, ""];
   if (turnos.length === 0) {
     L.push("⚠️ Falta actualizar la producción de hoy: nadie la ha anotado en la app.");
-    if (destinosEquipo().length) L.push("", "Le mandé el aviso al equipo para que la anoten.");
   } else {
     L.push(`Total: ${fmtN(unidades)} u. · Pago del día: ${CLP(pago)}`);
     for (const t of turnos) L.push("", ...bloqueTurno(t));
@@ -85,11 +84,16 @@ export async function textoResumenDia(fecha = new Date()): Promise<{ texto: stri
 
 const lista = (v?: string | null) => (v ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 
-/** A quién va cada mensaje. Equipo: PRODUCCION_WHATSAPP (números separados por coma). Dueño: RESUMEN_WHATSAPP o el WhatsApp de la empresa. */
-export function destinosEquipo(): string[] { return lista(process.env.PRODUCCION_WHATSAPP); }
-export function destinosDueno(): string[] {
-  const d = lista(process.env.RESUMEN_WHATSAPP);
-  return d.length ? d : [site.whatsapp];
+/**
+ * A quién llega el aviso de la tarde: el WhatsApp de la fábrica (965 813 188, el de
+ * la empresa en config; o RESUMEN_WHATSAPP si se cambia) y, si se agregan, otros
+ * números en PRODUCCION_WHATSAPP (separados por coma). Sin repetidos.
+ */
+export function destinosAviso(): string[] {
+  const base = lista(process.env.RESUMEN_WHATSAPP);
+  const todos = [...(base.length ? base : [site.whatsapp]), ...lista(process.env.PRODUCCION_WHATSAPP)];
+  const vistos = new Set<string>();
+  return todos.filter((n) => { const k = n.replace(/\D/g, "").slice(-9); if (vistos.has(k)) return false; vistos.add(k); return true; });
 }
 
 // ── Aviso diario automático (lo dispara el programador de src/instrumentation.ts) ──
@@ -111,19 +115,21 @@ export async function avisoDiarioYaEnviado(fecha = new Date()): Promise<boolean>
 }
 
 /**
- * Aviso de la tarde: al dueño siempre le llega el resumen del día (o que falta
- * actualizar la producción); al equipo le llega el aviso SOLO si hoy nadie anotó nada
- * y hay números en PRODUCCION_WHATSAPP. Deja registro en Auditoría.
+ * Aviso de la tarde: si hoy nadie anotó la producción, manda "falta actualizar la
+ * producción de hoy"; si ya se anotó, manda el resumen de lo que se hizo. Un solo
+ * mensaje a cada número de destinosAviso(). Deja registro en Auditoría.
  */
+export async function textoAvisoDiario(): Promise<{ texto: string; unidades: number }> {
+  const r = await textoResumenDia();
+  return { texto: r.unidades === 0 ? textoAvisoEquipo() : r.texto, unidades: r.unidades };
+}
+
 export async function enviarAvisoDiario() {
-  const { texto, unidades } = await textoResumenDia();
-  const equipo = unidades === 0 ? destinosEquipo() : [];
-  const dueno = destinosDueno();
+  const { texto, unidades } = await textoAvisoDiario();
   const resultados: string[] = [];
-  for (const telefono of equipo) resultados.push(`equipo ${(await enviarWhatsApp({ telefono, mensaje: textoAvisoEquipo() })).motivo}`);
-  for (const telefono of dueno) resultados.push(`dueño ${(await enviarWhatsApp({ telefono, mensaje: texto })).motivo}`);
+  for (const telefono of destinosAviso()) resultados.push((await enviarWhatsApp({ telefono, mensaje: texto })).motivo);
   await prisma.auditoria.create({
-    data: { accion: ACCION_AVISO, entidad: "Produccion", detalle: JSON.stringify({ unidades, avisoEquipo: equipo.length > 0, resultados }) },
+    data: { accion: ACCION_AVISO, entidad: "Produccion", detalle: JSON.stringify({ unidades, resultados }) },
   });
-  return { unidades, avisoEquipo: equipo.length > 0, resultados };
+  return { unidades, resultados };
 }
