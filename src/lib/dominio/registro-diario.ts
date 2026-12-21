@@ -1,9 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { site } from "@/lib/config";
+import { enviarWhatsApp } from "@/lib/whatsapp";
 import { pagoPorTurno, NOMBRE_TURNO, NOMBRE_LUGAR, CLP, type PagoTurno } from "@/lib/dominio/pago-produccion";
 
-// Registro diario de producción: lo que cada turno anotó hoy, el aviso al equipo
-// cuando un turno no ha anotado y el resumen de la tarde para el dueño.
+// Registro diario de producción: el resumen de la tarde para el dueño (lo que se
+// hizo, el pago y el stock) y el aviso al equipo cuando nadie anotó la producción.
 // Solo LEE: lo que se anota en Producción ya suma al stock y al pago por sí solo.
 
 const fmtN = (n: number) => Math.round(n).toLocaleString("es-CL");
@@ -15,34 +16,16 @@ export function rangoHoy(fecha = new Date()): { desde: Date; hasta: Date } {
   return { desde, hasta };
 }
 
-export type EstadoTurno = { turno: string; nombre: string; unidades: number; lugares: string[] };
-
-/** Turnos 1, 2 y 3 de hoy: cuánto anotó cada uno (0 = no ha anotado). */
-export async function estadoTurnosHoy(): Promise<EstadoTurno[]> {
-  const { desde, hasta } = rangoHoy();
-  const turnos = await pagoPorTurno(desde, hasta);
-  return ["1", "2", "3"].map((t) => {
-    const delTurno = turnos.filter((x) => x.turno === t);
-    return {
-      turno: t,
-      nombre: NOMBRE_TURNO[t],
-      unidades: delTurno.reduce((s, x) => s + x.unidades, 0),
-      lugares: delTurno.map((x) => NOMBRE_LUGAR[x.maquina ?? ""] ?? x.maquina ?? "").filter(Boolean),
-    };
-  });
-}
-
-/** Mensaje para el equipo cuando un turno no ha anotado lo fabricado. */
-export function textoAvisoTurno(turno: string): string {
-  const nombre = NOMBRE_TURNO[turno] ?? `turno ${turno}`;
+/** Mensaje para el equipo cuando a la hora del aviso nadie ha anotado la producción del día. */
+export function textoAvisoEquipo(): string {
   return [
     "🏭 *Benechito Producción*",
     "",
-    `Hola equipo 👋 El ${nombre} de hoy todavía no anota lo fabricado en la app.`,
+    "Hola equipo 👋 Falta actualizar la producción de hoy en la app.",
     "",
-    "Antes de irse, anótenlo en el tablet: producto, sabor, cantidad y los nombres de quienes trabajaron.",
+    "Antes de irse, anoten en el tablet lo que se hizo: producto, sabor, cantidad y los nombres de quienes trabajaron.",
     "",
-    "Así queda al día el stock y el pago del turno. ¡Gracias!",
+    "Así queda al día el stock y el pago. ¡Gracias!",
   ].join("\n");
 }
 
@@ -87,16 +70,15 @@ export async function textoResumenDia(fecha = new Date()): Promise<{ texto: stri
 
   const L: string[] = [`🏭 *Producción de hoy* (${dia})`, ""];
   if (turnos.length === 0) {
-    L.push("Hoy no se anotó producción en la app.");
+    L.push("⚠️ Falta actualizar la producción de hoy: nadie la ha anotado en la app.");
+    if (destinosEquipo().length) L.push("", "Le mandé el aviso al equipo para que la anoten.");
   } else {
     L.push(`Total: ${fmtN(unidades)} u. · Pago del día: ${CLP(pago)}`);
     for (const t of turnos) L.push("", ...bloqueTurno(t));
-    const sinAnotar = ["1", "2", "3"].filter((n) => !turnos.some((t) => t.turno === n)).map((n) => NOMBRE_TURNO[n]);
     if (stock.length) {
       L.push("", "📦 *Stock en bodega de lo fabricado hoy*");
       for (const s of stock) L.push(`• ${s.nombre}: ${fmtN(s.cantidad)} u.`);
     }
-    if (sinAnotar.length) L.push("", `Turnos sin anotar hoy: ${sinAnotar.join(", ")}.`);
   }
   return { texto: L.join("\n"), unidades, pago };
 }
@@ -108,4 +90,40 @@ export function destinosEquipo(): string[] { return lista(process.env.PRODUCCION
 export function destinosDueno(): string[] {
   const d = lista(process.env.RESUMEN_WHATSAPP);
   return d.length ? d : [site.whatsapp];
+}
+
+// ── Aviso diario automático (lo dispara el programador de src/instrumentation.ts) ──
+
+/** Hora del aviso diario, "HH:MM" (variable PRODUCCION_AVISO_HORA; por defecto 17:30). "off" lo apaga. */
+export function horaAvisoDiario(): string | null {
+  const v = (process.env.PRODUCCION_AVISO_HORA ?? "17:30").trim();
+  if (v.toLowerCase() === "off") return null;
+  return /^\d{1,2}:\d{2}$/.test(v) ? v.padStart(5, "0") : "17:30";
+}
+
+const ACCION_AVISO = "aviso_produccion_diario";
+
+/** ¿Ya salió el aviso de hoy? (queda anotado en Auditoría, así no se repite si la app se reinicia). */
+export async function avisoDiarioYaEnviado(fecha = new Date()): Promise<boolean> {
+  const { desde, hasta } = rangoHoy(fecha);
+  const n = await prisma.auditoria.count({ where: { accion: ACCION_AVISO, createdAt: { gte: desde, lt: hasta } } });
+  return n > 0;
+}
+
+/**
+ * Aviso de la tarde: al dueño siempre le llega el resumen del día (o que falta
+ * actualizar la producción); al equipo le llega el aviso SOLO si hoy nadie anotó nada
+ * y hay números en PRODUCCION_WHATSAPP. Deja registro en Auditoría.
+ */
+export async function enviarAvisoDiario() {
+  const { texto, unidades } = await textoResumenDia();
+  const equipo = unidades === 0 ? destinosEquipo() : [];
+  const dueno = destinosDueno();
+  const resultados: string[] = [];
+  for (const telefono of equipo) resultados.push(`equipo ${(await enviarWhatsApp({ telefono, mensaje: textoAvisoEquipo() })).motivo}`);
+  for (const telefono of dueno) resultados.push(`dueño ${(await enviarWhatsApp({ telefono, mensaje: texto })).motivo}`);
+  await prisma.auditoria.create({
+    data: { accion: ACCION_AVISO, entidad: "Produccion", detalle: JSON.stringify({ unidades, avisoEquipo: equipo.length > 0, resultados }) },
+  });
+  return { unidades, avisoEquipo: equipo.length > 0, resultados };
 }
