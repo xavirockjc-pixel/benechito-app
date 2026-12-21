@@ -3,6 +3,9 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 
 const COOKIE = "benechito_session";
+// Días que dura la sesión. Los tablets de producción y caja se usan a diario: con el
+// uso se renueva sola (proxy.ts), así no quedan de pronto en la pantalla de entrar.
+export const DIAS_SESION = 60;
 const secret = new TextEncoder().encode(
   process.env.AUTH_SECRET ?? "benechito-dev-secret-cambiar"
 );
@@ -14,12 +17,12 @@ export type SesionUsuario = {
   rol: string;
 };
 
-/** Firma un token de sesión (válido 7 días). */
+/** Firma un token de sesión (válido 60 días; se renueva solo con el uso, ver proxy.ts). */
 export async function firmarSesion(payload: SesionUsuario) {
   return new SignJWT({ ...payload })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("7d")
+    .setExpirationTime(`${DIAS_SESION}d`)
     .sign(secret);
 }
 
@@ -44,7 +47,7 @@ export async function crearCookieSesion(token: string) {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: 60 * 60 * 24 * 7,
+    maxAge: 60 * 60 * 24 * DIAS_SESION,
   });
 }
 
