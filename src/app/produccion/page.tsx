@@ -4,7 +4,7 @@ import ProduccionForm from "./ProduccionForm";
 import HeladosProducidos from "./HeladosProducidos";
 import { crearNotaProduccion } from "./actions";
 import { inicioDelDia } from "@/lib/dominio/empresa";
-import { gananciasProduccion, resumenPorPersona, semanaDePago, pagoPorTurno, CLP, fmtU } from "@/lib/dominio/pago-produccion";
+import { gananciasProduccion, resumenPorPersona, semanaDePago, pagoPorTurno, CLP, fmtU, NOMBRE_TURNO } from "@/lib/dominio/pago-produccion";
 import TarjetaTurnoPago from "@/app/_shared/TarjetaTurnoPago";
 
 export const dynamic = "force-dynamic";
@@ -79,6 +79,11 @@ export default async function ProduccionHome({ searchParams }: { searchParams: P
   const turnosHoy = await pagoPorTurno(medianoche, finHoy);
   const pagoHoy = turnosHoy.reduce((s, t) => s + t.monto, 0);
   const unidadesTurnosHoy = turnosHoy.reduce((s, t) => s + t.unidades, 0);
+  // Registro diario: qué turno ya anotó lo fabricado hoy (1er, 2do y 3er turno).
+  const anotadoPorTurno = ["1", "2", "3"].map((n) => ({
+    n, nombre: NOMBRE_TURNO[n], unidades: turnosHoy.filter((t) => t.turno === n).reduce((s, t) => s + t.unidades, 0),
+  }));
+  const nadaAnotadoHoy = diaSemana >= 1 && diaSemana <= 6 && unidadesTurnosHoy === 0;
   // Suma de la semana (sábado a viernes): lo fabricado y el pago.
   const pagoSemana = ganadoSemana.reduce((s, p) => s + p.monto, 0);
   const unidadesSemana = ganadoSemana.reduce((s, p) => s + p.unidades, 0);
@@ -101,6 +106,26 @@ export default async function ProduccionHome({ searchParams }: { searchParams: P
           </form>
         </section>
       )}
+
+      {/* Registro diario: aviso grande si hoy nadie ha anotado lo fabricado, y qué turno ya anotó */}
+      <section className={nadaAnotadoHoy ? "rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 shadow-sm" : "rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"}>
+        {nadaAnotadoHoy ? (
+          <>
+            <p className="text-base font-extrabold text-amber-800">⚠️ Hoy todavía no se anota lo fabricado</p>
+            <p className="mt-1 text-xs text-amber-700">Antes de irse, cada turno anota aquí abajo lo que hizo: producto, sabor, cantidad y quiénes trabajaron. Así se actualiza solo el stock y el pago.</p>
+          </>
+        ) : (
+          <p className="text-xs font-extrabold text-slate-700">📋 Lo anotado hoy</p>
+        )}
+        <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+          {anotadoPorTurno.map((t) => (
+            <div key={t.n} className={t.unidades > 0 ? "rounded-lg bg-emerald-100 px-2 py-1.5 text-emerald-800" : "rounded-lg bg-slate-100 px-2 py-1.5 text-slate-500"}>
+              <p className="text-[11px] font-bold">{t.nombre}</p>
+              <p className="text-xs font-extrabold">{t.unidades > 0 ? `✓ ${fmtU(t.unidades)} u.` : "Sin anotar"}</p>
+            </div>
+          ))}
+        </div>
+      </section>
 
       <Link href="/produccion/mantenimiento" className="flex items-center gap-3 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-500 px-4 py-3 text-amber-950 shadow-sm active:opacity-90">
         <span className="text-2xl">🐝</span>
