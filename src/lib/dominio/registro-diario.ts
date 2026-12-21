@@ -55,7 +55,8 @@ function bloqueTurno(t: PagoTurno): string[] {
   const titulo = [NOMBRE_TURNO[t.turno ?? ""] ?? "Sin turno", NOMBRE_LUGAR[t.maquina ?? ""] ?? t.maquina].filter(Boolean).join(" · ");
   const out = [`*${titulo}*: ${fmtN(t.unidades)} u. · ${CLP(t.monto)}`];
   for (const f of t.filas) out.push(`• ${f.producto}: ${fmtN(f.unidades)} u.`);
-  // Sin lo que gana cada persona: el mensaje llega al teléfono de la fábrica, que ve todo el equipo.
+  // Con lo que gana cada persona: el teléfono de la fábrica lo ve solo el dueño.
+  if (t.porPersona.length) out.push(`👥 ${t.porPersona.map((p) => `${p.persona} ${CLP(p.monto)}`).join(" · ")}`);
   if (t.sinPrecio) out.push("⚠️ Algún producto no tiene valor de pago cargado.");
   return out;
 }
