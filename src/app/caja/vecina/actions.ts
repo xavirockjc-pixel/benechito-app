@@ -45,6 +45,45 @@ export async function registrarMovCajaVecina(formData: FormData) {
 }
 
 /**
+ * Agregar o sacar efectivo de la Caja Vecina mientras está abierta (aparte de los
+ * giros y depósitos, que ya no se anotan). Queda como "ajuste" (agregar) o "retiro"
+ * (sacar) y entra al cuadre del cierre: efectivo + cupo debe dar lo de la apertura,
+ * más lo agregado y menos lo sacado.
+ */
+export async function ajustarEfectivoCV(formData: FormData) {
+  const volver = val(formData, "volver") === "/caja/pos/vecina" ? "/caja/pos/vecina" : "/caja/vecina";
+  const accion = val(formData, "accion");
+  const tipo = accion === "sacar" ? "retiro" : accion === "agregar" ? "ajuste" : null;
+  const monto = numero(val(formData, "monto"));
+  const turno = await turnoCajaVecinaHoy();
+  if (tipo && turno.abiertaAhora && Number.isFinite(monto) && monto > 0) {
+    const u = await usuarioActual();
+    await prisma.movimientoCajaVecina.create({
+      data: {
+        tipo, monto,
+        detalle: val(formData, "detalle") || null,
+        usuarioId: u?.sub ?? null, nombreUsuario: u?.nombre ?? null,
+      },
+    });
+    refrescar();
+  }
+  redirect(volver);
+}
+
+/** Borra un "agregar" o "sacar efectivo" mal escrito (solo con la caja abierta). */
+export async function anularAjusteCV(formData: FormData) {
+  const volver = val(formData, "volver") === "/caja/pos/vecina" ? "/caja/pos/vecina" : "/caja/vecina";
+  const id = val(formData, "id");
+  const turno = await turnoCajaVecinaHoy();
+  const mov = turno.abiertaAhora ? turno.movs.find((m) => m.id === id) : null;
+  if (mov && (mov.tipo === "ajuste" || mov.tipo === "retiro")) {
+    await prisma.movimientoCajaVecina.delete({ where: { id } });
+    refrescar();
+  }
+  redirect(volver);
+}
+
+/**
  * Abre la Caja Vecina: efectivo disponible + cupo de la máquina. La pantalla trae
  * escrito lo que quedó al último cierre, para confirmarlo; si se abre con otros
  * montos, queda anotada la diferencia.

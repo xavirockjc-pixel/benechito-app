@@ -2,6 +2,7 @@ import { turnoCajaVecinaHoy } from "@/lib/dominio/caja-vecina-hoy";
 import { mensajeCierreCV, difTexto } from "@/lib/dominio/caja-vecina";
 import { POS_CSS } from "../estilos";
 import { abrirVecinaPOS, cerrarVecinaPOS } from "../actions";
+import { ajustarEfectivoCV, anularAjusteCV } from "../../vecina/actions";
 
 // Caja Vecina para el POS de la TUU (Chrome viejo): solo abrir y cerrar con dos montos,
 // efectivo disponible y cupo de la máquina, con formularios planos. Mismo backend que
@@ -14,7 +15,7 @@ const hora = (d: Date | string) => new Date(d).toLocaleTimeString("es-CL", { hou
 export default async function CajaVecinaPOS() {
   // Turno actual (desde la última apertura): al cerrar, los números quedan del turno cerrado.
   const turno = await turnoCajaVecinaHoy();
-  const { apertura, cierre, abiertaAhora, abiertaDesdeAntes, quedo, resumen: r } = turno;
+  const { movs, apertura, cierre, abiertaAhora, abiertaDesdeAntes, quedo, resumen: r } = turno;
   const cerrada = !abiertaAhora;
   const dia = (d: Date | string) => new Date(d).toLocaleDateString("es-CL", { weekday: "long", day: "2-digit", month: "long" });
   // Mensaje del último cierre, para enviarlo por WhatsApp con un enlace simple (Chrome viejo).
@@ -49,9 +50,30 @@ export default async function CajaVecinaPOS() {
                 <Kpi label="Abrió con cupo" valor={CLP(r.cupoInicial)} />
                 <Kpi label="Total" valor={CLP(r.totalInicial)} />
               </div>
+              <form action={ajustarEfectivoCV} className="posx-card">
+                <h2>💵 ¿Agregaste o sacaste efectivo?</h2>
+                <input type="hidden" name="volver" value="/caja/pos/vecina" />
+                <label className="posx-lbl"><input type="radio" name="accion" value="agregar" defaultChecked /> Agregué efectivo</label>
+                <label className="posx-lbl"><input type="radio" name="accion" value="sacar" /> Saqué efectivo</label>
+                <div className="posx-money"><span>$</span>
+                  <input name="monto" type="number" inputMode="numeric" min="1" step="1" placeholder="0" required />
+                </div>
+                <input name="detalle" className="posx-input" type="text" placeholder="Motivo (opcional)" autoComplete="off" />
+                <button type="submit" className="posx-btn-primary">Guardar</button>
+                {r.agregado > 0 && <p className="posx-hint">➕ Agregado hoy: <b>{CLP(r.agregado)}</b></p>}
+                {r.sacado > 0 && <p className="posx-hint">➖ Sacado hoy: <b>{CLP(r.sacado)}</b></p>}
+              </form>
+              {movs.filter((m) => m.tipo === "ajuste" || m.tipo === "retiro").map((m) => (
+                <form key={m.id} action={anularAjusteCV} className="posx-badge">
+                  <input type="hidden" name="volver" value="/caja/pos/vecina" />
+                  <input type="hidden" name="id" value={m.id} />
+                  <span>{m.tipo === "ajuste" ? "➕ Agregado" : "➖ Sacado"} {CLP(Number(m.monto))} · {hora(m.fecha)}{m.detalle ? " · " + m.detalle : ""}</span>
+                  <button className="posx-x" style={{ width: 32, height: 32, fontSize: 13, marginLeft: 8 }}>✕</button>
+                </form>
+              ))}
               <form action={cerrarVecinaPOS} className="posx-card">
                 <h2>🔒 Cerrar Caja Vecina</h2>
-                <p className="posx-hint">Efectivo + cupo debe dar <b>{CLP(r.totalEsperado)}</b> (lo mismo que al abrir{r.agregado || r.sacado ? ", con lo agregado o sacado" : ""}).</p>
+                <p className="posx-hint">Efectivo + cupo debe dar <b>{CLP(r.totalEsperado)}</b> (lo de la apertura{r.agregado || r.sacado ? ", más lo agregado y menos lo sacado" : ""}).</p>
                 <label className="posx-lbl" htmlFor="efectivoContado">Efectivo disponible ahora</label>
                 <div className="posx-money"><span>$</span>
                   <input id="efectivoContado" name="efectivoContado" type="number" inputMode="numeric" min="0" step="1" placeholder="0" required />
@@ -60,17 +82,6 @@ export default async function CajaVecinaPOS() {
                 <div className="posx-money"><span>$</span>
                   <input id="saldoMaquinaFinal" name="saldoMaquinaFinal" type="number" inputMode="numeric" min="0" step="1" placeholder="0" required />
                 </div>
-                <details>
-                  <summary className="posx-hint">¿Agregaste o sacaste efectivo hoy? (opcional)</summary>
-                  <label className="posx-lbl" htmlFor="efectivoAgregado">Efectivo que agregaste</label>
-                  <div className="posx-money"><span>$</span>
-                    <input id="efectivoAgregado" name="efectivoAgregado" type="number" inputMode="numeric" min="0" step="1" placeholder="0" />
-                  </div>
-                  <label className="posx-lbl" htmlFor="efectivoSacado">Efectivo que sacaste</label>
-                  <div className="posx-money"><span>$</span>
-                    <input id="efectivoSacado" name="efectivoSacado" type="number" inputMode="numeric" min="0" step="1" placeholder="0" />
-                  </div>
-                </details>
                 <label className="posx-lbl" htmlFor="notas">Notas (opcional)</label>
                 <textarea id="notas" name="notas" className="posx-textarea" rows={2} placeholder="Observaciones…" />
                 <button type="submit" className="posx-btn-primary posx-btn-danger">Cerrar Caja Vecina</button>
