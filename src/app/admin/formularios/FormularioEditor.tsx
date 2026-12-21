@@ -38,6 +38,11 @@ export default function FormularioEditor({
         tipo: c.tipo,
         requerido: !!c.requerido,
         ...(c.tipo === "opcion" ? { opciones: (c.opciones ?? []).filter(Boolean) } : {}),
+        // Se conservan lo normal y qué hacer si sale mal (no se editan aquí todavía).
+        ...(c.tipo === "numero" && typeof c.min === "number" ? { min: c.min } : {}),
+        ...(c.tipo === "numero" && typeof c.max === "number" ? { max: c.max } : {}),
+        ...(c.tipo === "si_no" && c.esperado ? { esperado: c.esperado } : {}),
+        ...(c.siFalla ? { siFalla: c.siFalla } : {}),
       })),
   );
 

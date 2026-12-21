@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { parseCampos, categoriaFormIcon, frecuenciaLabel } from "@/lib/dominio/checklists";
+import { parseCampos, categoriaFormIcon, frecuenciaLabel, CHECKIN_ENTRADA_ID, REVISION_BODEGA_ID } from "@/lib/dominio/checklists";
 import { responderFormulario } from "@/app/admin/formularios/actions";
 
 /**
@@ -8,7 +8,8 @@ import { responderFormulario } from "@/app/admin/formularios/actions";
  */
 export default async function ChecklistSeccion({ rol, volver }: { rol: string; volver: string }) {
   const formularios = await prisma.formulario.findMany({
-    where: { activo: true, rol: { in: [rol, "todos"] } },
+    // El check-in de entrada y la revisión de la mañana tienen su propia pantalla rápida.
+    where: { activo: true, rol: { in: [rol, "todos"] }, id: { notIn: [CHECKIN_ENTRADA_ID, REVISION_BODEGA_ID] } },
     orderBy: { orden: "asc" },
   });
 
