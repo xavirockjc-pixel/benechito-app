@@ -85,12 +85,10 @@ export default async function CierreCajaPage({ searchParams }: { searchParams?: 
               <Link href="/caja/vecina/cierre" className="text-xs font-bold text-sky-700">Cerrar caja vecina →</Link>
             )}
           </div>
-          <Row label="Efectivo esperado" valor={fmtCLP(cv.efectivoEsperado)} />
-          <Row label="Cupo esperado en máquina" valor={fmtCLP(cv.cupoEsperado)} />
-          <Row label="Giros (salió)" valor={fmtCLP(cv.giros)} />
-          <Row label="Depósitos (entró)" valor={fmtCLP(cv.depositos)} />
-          <Row label="Pagos de cuentas (entró)" valor={fmtCLP(cv.pagos)} />
-          {cv.comision > 0 && <Row label="Comisión" valor={fmtCLP(cv.comision)} />}
+          <Row label="Abrió con efectivo" valor={fmtCLP(cv.efectivoInicial)} />
+          <Row label="Abrió con cupo" valor={fmtCLP(cv.cupoInicial)} />
+          <Row label="Efectivo + cupo debe dar" valor={fmtCLP(cv.totalEsperado)} />
+          {cv.totalFinal != null && <Row label="Cerró con (efectivo + cupo)" valor={fmtCLP(cv.totalFinal)} />}
         </section>
       )}
 

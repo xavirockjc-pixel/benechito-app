@@ -45,6 +45,45 @@ export async function registrarMovCajaVecina(formData: FormData) {
 }
 
 /**
+ * Agregar o sacar efectivo de la Caja Vecina mientras está abierta (aparte de los
+ * giros y depósitos, que ya no se anotan). Queda como "ajuste" (agregar) o "retiro"
+ * (sacar) y entra al cuadre del cierre: efectivo + cupo debe dar lo de la apertura,
+ * más lo agregado y menos lo sacado.
+ */
+export async function ajustarEfectivoCV(formData: FormData) {
+  const volver = val(formData, "volver") === "/caja/pos/vecina" ? "/caja/pos/vecina" : "/caja/vecina";
+  const accion = val(formData, "accion");
+  const tipo = accion === "sacar" ? "retiro" : accion === "agregar" ? "ajuste" : null;
+  const monto = numero(val(formData, "monto"));
+  const turno = await turnoCajaVecinaHoy();
+  if (tipo && turno.abiertaAhora && Number.isFinite(monto) && monto > 0) {
+    const u = await usuarioActual();
+    await prisma.movimientoCajaVecina.create({
+      data: {
+        tipo, monto,
+        detalle: val(formData, "detalle") || null,
+        usuarioId: u?.sub ?? null, nombreUsuario: u?.nombre ?? null,
+      },
+    });
+    refrescar();
+  }
+  redirect(volver);
+}
+
+/** Borra un "agregar" o "sacar efectivo" mal escrito (solo con la caja abierta). */
+export async function anularAjusteCV(formData: FormData) {
+  const volver = val(formData, "volver") === "/caja/pos/vecina" ? "/caja/pos/vecina" : "/caja/vecina";
+  const id = val(formData, "id");
+  const turno = await turnoCajaVecinaHoy();
+  const mov = turno.abiertaAhora ? turno.movs.find((m) => m.id === id) : null;
+  if (mov && (mov.tipo === "ajuste" || mov.tipo === "retiro")) {
+    await prisma.movimientoCajaVecina.delete({ where: { id } });
+    refrescar();
+  }
+  redirect(volver);
+}
+
+/**
  * Abre la Caja Vecina: efectivo disponible + cupo de la máquina. La pantalla trae
  * escrito lo que quedó al último cierre, para confirmarlo; si se abre con otros
  * montos, queda anotada la diferencia.
@@ -80,21 +119,30 @@ export async function abrirCajaVecina(formData: FormData) {
 }
 
 /**
- * Guarda el cierre del turno abierto: efectivo contado y cupo leído en la máquina.
- * Devuelve false si no había turno abierto (ya se cerró): así un segundo toque no
- * crea otro cierre.
+ * Guarda el cierre del turno abierto: efectivo disponible y cupo de la máquina, y si
+ * durante el día se agregó o sacó efectivo de afuera. Devuelve false si no había
+ * turno abierto (ya se cerró): así un segundo toque no crea otro cierre.
  */
 async function guardarCierre(formData: FormData): Promise<boolean> {
-  const efectivoContado = numero(val(formData, "efectivoContado")) || 0;
-  const saldoMaquinaFinal = numero(val(formData, "saldoMaquinaFinal")) || 0;
+  const efectivoTxt = val(formData, "efectivoContado");
+  const cupoTxt = val(formData, "saldoMaquinaFinal");
+  // Sin los dos montos no se cierra (antes se guardaba un 0 y el cuadre salía mal).
+  if (efectivoTxt === "" || cupoTxt === "") return false;
+  const efectivoContado = numero(efectivoTxt) || 0;
+  const saldoMaquinaFinal = numero(cupoTxt) || 0;
+  const agregado = numero(val(formData, "efectivoAgregado")) || 0;
+  const sacado = numero(val(formData, "efectivoSacado")) || 0;
   const notas = val(formData, "notas");
   const turno = await turnoCajaVecinaHoy();
   if (!turno.abiertaAhora) return false;
   const u = await usuarioActual();
   const r = turno.resumen;
+  const totalEsperado = r.totalEsperado + agregado - sacado;
   const detalle =
     `Efectivo contado: ${efectivoContado} · Saldo máquina final: ${saldoMaquinaFinal}` +
-    ` · Esperado: efectivo ${r.efectivoEsperado}, cupo ${r.cupoEsperado}` +
+    (agregado ? ` · Agregado: ${agregado}` : "") +
+    (sacado ? ` · Sacado: ${sacado}` : "") +
+    ` · Total esperado (efectivo + cupo): ${totalEsperado}` +
     (notas ? ` · ${notas}` : "");
   await prisma.movimientoCajaVecina.create({
     data: {
@@ -121,13 +169,18 @@ export async function cerrarCajaVecinaJunto(formData: FormData): Promise<boolean
   const fd = new FormData();
   fd.set("efectivoContado", efectivo);
   fd.set("saldoMaquinaFinal", cupo);
+  fd.set("efectivoAgregado", val(formData, "cvAgregado"));
+  fd.set("efectivoSacado", val(formData, "cvSacado"));
   fd.set("notas", "Cerrada junto con la caja del local");
   return guardarCierre(fd);
 }
 
 /** Cierra la Caja Vecina y vuelve a la pantalla, que muestra el resumen para enviar. */
 export async function cerrarCajaVecina(formData: FormData) {
-  await guardarCierre(formData);
+  const ok = await guardarCierre(formData);
+  // Si faltó un monto, vuelve al cierre con aviso; si ya estaba cerrada, a la pantalla principal.
+  const turno = ok ? null : await turnoCajaVecinaHoy();
+  if (turno?.abiertaAhora) redirect("/caja/vecina/cierre?error=montos");
   redirect("/caja/vecina?cerrada=1");
 }
 
