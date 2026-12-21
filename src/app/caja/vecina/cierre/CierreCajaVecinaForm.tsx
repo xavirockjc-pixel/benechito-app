@@ -2,94 +2,67 @@
 
 import { useState } from "react";
 import { cerrarCajaVecina } from "../actions";
-import ContadorEfectivo from "../../ContadorEfectivo";
 
 const CLP = (n: number) => "$" + Math.round(n).toLocaleString("es-CL");
-
-function Fila({ label, valor, fuerte = false }: { label: string; valor: number; fuerte?: boolean }) {
-  return (
-    <div className="flex items-center justify-between py-1 text-sm">
-      <span className={fuerte ? "font-bold text-slate-700" : "text-slate-500"}>{label}</span>
-      <span className={`tabular-nums ${fuerte ? "font-extrabold text-slate-900" : "font-semibold text-slate-700"}`}>{CLP(valor)}</span>
-    </div>
-  );
-}
-
-function Dif({ real, esperado }: { real: number; esperado: number }) {
-  const d = real - esperado;
-  return (
-    <div className={`mt-2 rounded-lg px-3 py-2 text-center text-sm font-bold ${d === 0 ? "bg-green-100 text-green-700" : d > 0 ? "bg-blue-100 text-blue-700" : "bg-red-100 text-red-700"}`}>
-      {d === 0 ? "Cuadra exacto ✓" : d > 0 ? `Sobran ${CLP(d)}` : `Faltan ${CLP(-d)}`}
-    </div>
-  );
-}
+const num = (s: string) => Number((s || "").replace(/[^\d]/g, "")) || 0;
+const input = "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-lg font-bold text-slate-800 outline-none focus:border-[#1479c4]";
 
 /**
- * Cierre de la Caja Vecina. Muestra el resumen del turno (giros, depósitos, pagos)
- * y compara lo contado con lo esperado. El mensaje de WhatsApp se arma DESPUÉS de
- * cerrar, con lo que quedó guardado (así nunca sale con montos en cero).
+ * Cierre simple de Caja Vecina: efectivo disponible y cupo de la máquina. Efectivo +
+ * cupo debe dar lo mismo que al abrir (los giros y depósitos solo pasan plata de uno
+ * al otro). Si se agregó o sacó efectivo de afuera, se escribe aquí y entra al cuadre.
  */
 export default function CierreCajaVecinaForm(p: {
-  efectivoInicial: number; cupoInicial: number;
-  giros: number; depositos: number; pagos: number; comision: number;
-  agregado: number; sacado: number;
-  efectivoEsperado: number; cupoEsperado: number;
+  efectivoInicial: number; cupoInicial: number; agregadoAntes: number; sacadoAntes: number;
 }) {
-  const [contado, setContado] = useState(0);
-  const [maquinaFinal, setMaquinaFinal] = useState("");
+  const [efectivo, setEfectivo] = useState("");
+  const [cupo, setCupo] = useState("");
+  const [agregado, setAgregado] = useState("");
+  const [sacado, setSacado] = useState("");
   const [enviando, setEnviando] = useState(false);
 
-  const maqFinal = Number(maquinaFinal.replace(/[^\d]/g, "")) || 0;
-  const hayMaquina = maquinaFinal !== "";
+  const esperado = p.efectivoInicial + p.cupoInicial + p.agregadoAntes - p.sacadoAntes + num(agregado) - num(sacado);
+  const total = num(efectivo) + num(cupo);
+  const listo = efectivo !== "" && cupo !== "";
+  const dif = total - esperado;
 
   return (
     <form action={cerrarCajaVecina} onSubmit={() => setEnviando(true)} className="space-y-4">
-      {/* Resumen del turno */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <p className="mb-1 text-sm font-extrabold text-slate-800">Resumen del turno</p>
-        <Fila label="Partió con efectivo" valor={p.efectivoInicial} />
-        <Fila label="Partió con cupo en máquina" valor={p.cupoInicial} />
-        <div className="my-1 border-t border-slate-100" />
-        <Fila label="📤 Total giros" valor={p.giros} />
-        <Fila label="📥 Total depósitos" valor={p.depositos} />
-        <Fila label="💵 Total pagos de cuentas" valor={p.pagos} />
-        {p.comision > 0 && <Fila label="🎁 Comisión" valor={p.comision} />}
-        {p.agregado > 0 && <Fila label="➕ Efectivo agregado" valor={p.agregado} />}
-        {p.sacado > 0 && <Fila label="➖ Efectivo sacado" valor={p.sacado} />}
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
+        <div className="flex justify-between"><span className="text-slate-600">💵 Abrió con efectivo</span><b className="tabular-nums">{CLP(p.efectivoInicial)}</b></div>
+        <div className="flex justify-between"><span className="text-slate-600">🏧 Abrió con cupo</span><b className="tabular-nums">{CLP(p.cupoInicial)}</b></div>
+        {p.agregadoAntes > 0 && <div className="flex justify-between"><span className="text-slate-600">➕ Agregado antes</span><b className="tabular-nums">{CLP(p.agregadoAntes)}</b></div>}
+        {p.sacadoAntes > 0 && <div className="flex justify-between"><span className="text-slate-600">➖ Sacado antes</span><b className="tabular-nums">{CLP(p.sacadoAntes)}</b></div>}
+        <div className="mt-1 flex justify-between border-t border-slate-100 pt-1"><span className="font-bold text-slate-700">Efectivo + cupo debe dar</span><b className="tabular-nums">{CLP(esperado)}</b></div>
       </section>
 
-      {/* Efectivo */}
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm">
-          <span className="font-semibold text-slate-600">💵 Efectivo que debería haber</span>
-          <span className="font-extrabold text-slate-900">{CLP(p.efectivoEsperado)}</span>
-        </div>
-        <p className="mt-3 text-sm font-bold text-slate-700">Cuenta el efectivo real (billetes y monedas):</p>
-        <div className="mt-1"><ContadorEfectivo name="efectivoContado" onChange={setContado} /></div>
-        {contado > 0 && <Dif real={contado} esperado={p.efectivoEsperado} />}
-      </section>
-
-      {/* Máquina */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm">
-          <span className="font-semibold text-slate-600">🏧 Cupo que debería tener la máquina</span>
-          <span className="font-extrabold text-slate-900">{CLP(p.cupoEsperado)}</span>
-        </div>
-        <label className="mt-3 block text-sm font-bold text-slate-700">🏧 Cupo que muestra la máquina ahora
-          <input
-            name="saldoMaquinaFinal" value={maquinaFinal} onChange={(e) => setMaquinaFinal(e.target.value)}
-            inputMode="numeric" placeholder="0"
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800 outline-none focus:border-[#1479c4]"
-          />
+        <label className="block text-sm font-bold text-slate-700">💵 Efectivo disponible ahora
+          <input name="efectivoContado" value={efectivo} onChange={(e) => setEfectivo(e.target.value)} inputMode="numeric" placeholder="0" required className={input} />
         </label>
-        {hayMaquina && <Dif real={maqFinal} esperado={p.cupoEsperado} />}
+        <label className="mt-3 block text-sm font-bold text-slate-700">🏧 Cupo disponible en la máquina ahora
+          <input name="saldoMaquinaFinal" value={cupo} onChange={(e) => setCupo(e.target.value)} inputMode="numeric" placeholder="0" required className={input} />
+        </label>
+        {listo && (
+          <div className={`mt-3 rounded-lg px-3 py-2 text-center text-sm font-bold ${dif === 0 ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
+            Total {CLP(total)} · {dif === 0 ? "Cuadra ✓" : dif > 0 ? `Sobran ${CLP(dif)}` : `Faltan ${CLP(-dif)}`}
+          </div>
+        )}
       </section>
+
+      <details className="rounded-2xl border border-slate-200 bg-white p-3">
+        <summary className="cursor-pointer text-sm font-bold text-slate-700">¿Agregaste o sacaste efectivo hoy? (opcional)</summary>
+        <label className="mt-2 block text-sm font-bold text-slate-700">➕ Efectivo que agregaste
+          <input name="efectivoAgregado" value={agregado} onChange={(e) => setAgregado(e.target.value)} inputMode="numeric" placeholder="0" className={input} />
+        </label>
+        <label className="mt-2 block text-sm font-bold text-slate-700">➖ Efectivo que sacaste
+          <input name="efectivoSacado" value={sacado} onChange={(e) => setSacado(e.target.value)} inputMode="numeric" placeholder="0" className={input} />
+        </label>
+      </details>
 
       <label className="block text-sm font-bold text-slate-700">Notas (opcional)
         <input name="notas" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800 outline-none focus:border-[#1479c4]" />
       </label>
-
-      <p className="text-[12px] text-slate-500">Lo que cuentes queda como punto de partida para la próxima apertura. Al cerrar te muestro el resumen para enviarlo por WhatsApp.</p>
 
       <button disabled={enviando} className="w-full rounded-xl bg-slate-900 py-3 text-base font-extrabold text-white active:brightness-110 disabled:opacity-60">
         {enviando ? "Cerrando…" : "🔒 Cerrar Caja Vecina"}

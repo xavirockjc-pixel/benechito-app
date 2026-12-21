@@ -318,13 +318,13 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
             {cvAbierta && turnoCV && (
               <div className="posx-cuadre">
                 <p><b>🏧 Caja Vecina (su plata va aparte)</b></p>
-                <p>Debería haber {fmtCLP(turnoCV.resumen.efectivoEsperado)} en efectivo y {fmtCLP(turnoCV.resumen.cupoEsperado)} de cupo en su máquina.</p>
-                <label className="posx-lbl" htmlFor="cvEfectivoContado">Efectivo contado de Caja Vecina</label>
+                <p>Efectivo + cupo debe dar {fmtCLP(turnoCV.resumen.totalEsperado)} (lo mismo que al abrir).</p>
+                <label className="posx-lbl" htmlFor="cvEfectivoContado">Efectivo disponible de Caja Vecina</label>
                 <div className="posx-money">
                   <span>$</span>
                   <input id="cvEfectivoContado" name="cvEfectivoContado" type="number" inputMode="numeric" min="0" step="1" placeholder="0" required />
                 </div>
-                <label className="posx-lbl" htmlFor="cvSaldoMaquina">Cupo que muestra la máquina de Caja Vecina</label>
+                <label className="posx-lbl" htmlFor="cvSaldoMaquina">Cupo disponible en la máquina de Caja Vecina</label>
                 <div className="posx-money">
                   <span>$</span>
                   <input id="cvSaldoMaquina" name="cvSaldoMaquina" type="number" inputMode="numeric" min="0" step="1" placeholder="0" required />

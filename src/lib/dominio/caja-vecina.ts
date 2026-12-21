@@ -72,6 +72,12 @@ export function efectivoDeCierre(cierre: { detalle?: string | null }): number | 
   return m ? Number(m[1]) : null;
 }
 
+/** Efectivo agregado o sacado durante el turno que se anotó al cerrar ("Agregado: N", "Sacado: N"). */
+function extraDeCierre(cierre: { detalle?: string | null } | null, campo: "Agregado" | "Sacado"): number {
+  const m = cierre?.detalle?.match(new RegExp(campo + ":\\s*(\\d+)"));
+  return m ? Number(m[1]) : 0;
+}
+
 /** Lo que quedó al cerrar: efectivo contado y cupo leído en la máquina. */
 export function quedoDeCierre(cierre: MovCVDatos | null) {
   if (!cierre) return null;
@@ -83,24 +89,40 @@ export function quedoDeCierre(cierre: MovCVDatos | null) {
 }
 
 /**
- * Totales de un turno de Caja Vecina (desde la apertura hasta ahora o hasta el cierre):
- * giros, depósitos, cobros de cuenta, comisión, efectivo agregado y sacado, efectivo
- * esperado y cupo esperado en la máquina; y si está cerrado, lo contado y lo leído.
+ * Totales de un turno de Caja Vecina. Desde el 21 dic la Caja Vecina solo se abre y
+ * se cierra con dos montos: efectivo disponible y cupo de la máquina. El cuadre usa
+ * que efectivo + cupo se mantiene igual durante el día (un giro saca efectivo y sube
+ * el cupo; un depósito o pago entra efectivo y baja el cupo). Solo cambia si se
+ * agregó o sacó efectivo de afuera, que se anota al cerrar.
+ *
+ * Turnos antiguos pueden tener movimientos (giros, depósitos…): se siguen leyendo,
+ * pero ya no hacen falta para cuadrar.
  */
 export function resumenTurnoCV(movs: MovCVDatos[], apertura: MovCVDatos | null, cierre: MovCVDatos | null) {
   const suma = (t: string) => movs.filter((m) => m.tipo === t).reduce((s, m) => s + n(m.monto), 0);
   const efectivoInicial = apertura ? n(apertura.monto) : 0;
   const cupoInicial = apertura ? n(apertura.saldoMaquina) : 0;
-  const efectivoEsperado = movs.reduce((s, m) => s + signoCV(m.tipo) * n(m.monto), 0);
-  const cupoEsperado = cupoInicial + movs.reduce((s, m) => s + signoCupo(m.tipo) * n(m.monto), 0);
   const quedo = quedoDeCierre(cierre);
+  const efectivoContado = quedo?.efectivo ?? null;
+  const cupoFinal = quedo?.cupo ?? null;
+  // Efectivo de afuera: movimientos antiguos (ajuste, comisión, retiro) + lo anotado al cerrar.
+  const agregado = suma("ajuste") + suma("comision") + extraDeCierre(cierre, "Agregado");
+  const sacado = suma("retiro") + extraDeCierre(cierre, "Sacado");
+  const totalInicial = efectivoInicial + cupoInicial;
+  const totalEsperado = totalInicial + agregado - sacado;
+  const totalFinal = efectivoContado != null && cupoFinal != null ? efectivoContado + cupoFinal : null;
+  // Por movimientos (solo turnos antiguos que los tienen).
+  const efectivoPorMovs = movs.reduce((s, m) => s + signoCV(m.tipo) * n(m.monto), 0);
+  const cupoPorMovs = cupoInicial + movs.reduce((s, m) => s + signoCupo(m.tipo) * n(m.monto), 0);
+  // Con el cierre hecho, lo esperado de cada parte sale del total: así la diferencia es la del total.
+  const efectivoEsperado = cupoFinal != null ? totalEsperado - cupoFinal : efectivoPorMovs;
+  const cupoEsperado = efectivoContado != null ? totalEsperado - efectivoContado : cupoPorMovs;
   return {
-    efectivoInicial, cupoInicial,
+    efectivoInicial, cupoInicial, totalInicial,
     giros: suma("giro"), depositos: suma("deposito"), pagos: suma("pago"), comision: suma("comision"),
-    agregado: suma("ajuste"), sacado: suma("retiro"),
+    agregado, sacado, totalEsperado, totalFinal,
     efectivoEsperado, cupoEsperado,
-    efectivoContado: quedo?.efectivo ?? null,
-    cupoFinal: quedo?.cupo ?? null,
+    efectivoContado, cupoFinal,
     nMovs: movs.filter((m) => m.tipo !== "apertura" && m.tipo !== "cierre").length,
   };
 }
@@ -116,18 +138,13 @@ export function mensajeCierreCV(r: ReturnType<typeof resumenTurnoCV>, fechaTxt: 
   const lineas: (string | null)[] = [
     `🏧 *Cierre Caja Vecina* — ${fechaTxt}`,
     "",
-    `📤 Total giros: ${CLP(r.giros)}`,
-    `📥 Total depósitos: ${CLP(r.depositos)}`,
-    `💵 Total pagos de cuentas: ${CLP(r.pagos)}`,
-    r.comision ? `🎁 Comisión: ${CLP(r.comision)}` : null,
+    `Abrió con: efectivo ${CLP(r.efectivoInicial)} · cupo ${CLP(r.cupoInicial)} (total ${CLP(r.totalInicial)})`,
     r.agregado ? `➕ Efectivo agregado: ${CLP(r.agregado)}` : null,
     r.sacado ? `➖ Efectivo sacado: ${CLP(r.sacado)}` : null,
-    "",
-    `Partió con: efectivo ${CLP(r.efectivoInicial)} · cupo máquina ${CLP(r.cupoInicial)}`,
-    `💵 Efectivo esperado: ${CLP(r.efectivoEsperado)}`,
-    r.efectivoContado != null ? `💵 Cerró con efectivo: ${CLP(r.efectivoContado)} (${difTexto(r.efectivoContado, r.efectivoEsperado)})` : null,
-    `🏧 Cupo esperado en máquina: ${CLP(r.cupoEsperado)}`,
-    r.cupoFinal != null ? `🏧 Cerró con cupo en máquina: ${CLP(r.cupoFinal)} (${difTexto(r.cupoFinal, r.cupoEsperado)})` : null,
+    r.efectivoContado != null && r.cupoFinal != null
+      ? `Cerró con: efectivo ${CLP(r.efectivoContado)} · cupo ${CLP(r.cupoFinal)} (total ${CLP(r.efectivoContado + r.cupoFinal)})`
+      : null,
+    r.totalFinal != null ? `Cuadre: ${difTexto(r.totalFinal, r.totalEsperado)}${r.totalFinal !== r.totalEsperado ? ` (debía dar ${CLP(r.totalEsperado)})` : ""}` : null,
   ];
   return lineas.filter((l): l is string => l !== null).join("\n").trim();
 }
