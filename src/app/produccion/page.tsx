@@ -6,6 +6,7 @@ import { crearNotaProduccion } from "./actions";
 import { inicioDelDia } from "@/lib/dominio/empresa";
 import { gananciasProduccion, resumenPorPersona, semanaDePago, pagoPorTurno, CLP, fmtU, NOMBRE_TURNO } from "@/lib/dominio/pago-produccion";
 import TarjetaTurnoPago from "@/app/_shared/TarjetaTurnoPago";
+import AvisoChecklistHoy from "@/app/_shared/AvisoChecklistHoy";
 
 export const dynamic = "force-dynamic";
 
@@ -94,6 +95,9 @@ export default async function ProduccionHome({ searchParams }: { searchParams: P
         <h1 className="text-xl font-extrabold text-slate-900">🏭 Producción</h1>
         <p className="text-xs text-slate-500">Anota el reporte del turno. Simple y rápido.</p>
       </div>
+
+      {/* Check-in de entrada de cada trabajador (lavado de manos, implementos, aseo) */}
+      <AvisoChecklistHoy area="produccion" />
 
       {/* Nota OBLIGATORIA de lunes a viernes: qué se hizo en el día */}
       {faltaNota && (

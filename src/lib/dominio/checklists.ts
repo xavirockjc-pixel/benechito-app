@@ -35,7 +35,60 @@ export const tipoCampoLabel: Record<string, string> = {
   si_no: "Sí / No", texto: "Texto", numero: "Número", opcion: "Opciones",
 };
 
-export type CampoForm = { id: string; label: string; tipo: string; requerido?: boolean; opciones?: string[] };
+export type CampoForm = {
+  id: string;
+  label: string;
+  tipo: string;
+  requerido?: boolean;
+  opciones?: string[];
+  /** Número: valor mínimo normal (bajo esto, aviso). */
+  min?: number;
+  /** Número: valor máximo normal (sobre esto, aviso). */
+  max?: number;
+  /** Sí/No: la respuesta que está bien ("si" o "no"). Si se responde lo otro, aviso. */
+  esperado?: "si" | "no";
+  /** Qué hacer si la respuesta sale fuera de lo normal (se muestra a quien responde y en el panel). */
+  siFalla?: string;
+};
+
+/** Plantillas fijas creadas por migración (se pueden editar desde el panel). */
+export const CHECKIN_ENTRADA_ID = "checkin_entrada";
+export const REVISION_BODEGA_ID = "revision_bodega_manana";
+
+export type AvisoChecklist = { campoId: string; label: string; valor: string; queHacer: string };
+
+/**
+ * Revisa las respuestas contra lo normal de cada campo (rango de números o respuesta
+ * esperada en Sí/No) y devuelve los avisos. Sin avisos = todo en orden.
+ */
+export function avisosDe(campos: CampoForm[], respuestas: Record<string, string>): AvisoChecklist[] {
+  const avisos: AvisoChecklist[] = [];
+  for (const c of campos) {
+    const v = (respuestas[c.id] ?? "").trim();
+    let fuera = false;
+    if (c.tipo === "si_no" && c.esperado && (v === "si" || v === "no")) fuera = v !== c.esperado;
+    if (c.tipo === "numero" && v !== "") {
+      const n = Number(v.replace(",", "."));
+      if (Number.isFinite(n)) {
+        if (typeof c.min === "number" && n < c.min) fuera = true;
+        if (typeof c.max === "number" && n > c.max) fuera = true;
+      }
+    }
+    if (fuera) avisos.push({ campoId: c.id, label: c.label, valor: v === "si" ? "Sí" : v === "no" ? "No" : v, queHacer: c.siFalla ?? "Avisar al encargado." });
+  }
+  return avisos;
+}
+
+/** Texto corto del rango normal de un número ("-18 °C o más frío", "entre 0 y 5"). */
+export function rangoTexto(c: CampoForm): string | null {
+  const hasMin = typeof c.min === "number", hasMax = typeof c.max === "number";
+  // Cámaras y congeladores: lo que importa es no pasar del máximo bajo cero.
+  if (hasMax && (c.max as number) < 0) return `${c.max} °C o más frío`;
+  if (hasMin && hasMax) return `entre ${c.min} y ${c.max}`;
+  if (hasMax) return `${c.max} o menos`;
+  if (hasMin) return `${c.min} o más`;
+  return null;
+}
 
 /** Parsea el JSON de campos de una plantilla de forma segura. */
 export function parseCampos(json: string | null | undefined): CampoForm[] {

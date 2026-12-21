@@ -13,6 +13,11 @@ function normalizarCampos(json: string): string {
     tipo: ["si_no", "texto", "numero", "opcion"].includes(c.tipo) ? c.tipo : "si_no",
     requerido: !!c.requerido,
     ...(Array.isArray(c.opciones) && c.opciones.length ? { opciones: c.opciones.map((o) => String(o)) } : {}),
+    // Lo normal y qué hacer si sale mal (se conservan al editar desde el panel).
+    ...(typeof c.min === "number" && Number.isFinite(c.min) ? { min: c.min } : {}),
+    ...(typeof c.max === "number" && Number.isFinite(c.max) ? { max: c.max } : {}),
+    ...(c.esperado === "si" || c.esperado === "no" ? { esperado: c.esperado } : {}),
+    ...(c.siFalla && String(c.siFalla).trim() ? { siFalla: String(c.siFalla).trim() } : {}),
   }));
   return JSON.stringify(campos);
 }

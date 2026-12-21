@@ -15,6 +15,7 @@ import { POSTRE_LINEAS } from "@/lib/dominio/produccion";
 import { palabraPack } from "@/lib/dominio/empaque";
 import { esEntrada, esSalida, esCorreccion, motivoDe, motivoLabel, MOTIVOS_SALIDA } from "@/lib/dominio/movimientos";
 import TuyYoPorSabor from "./TuyYoPorSabor";
+import AvisoChecklistHoy from "@/app/_shared/AvisoChecklistHoy";
 import { empezarNuevoDia, productosPostre, registrarDineroBodega, cerrarDineroBodega } from "./actions";
 
 const CLP = (n: number) => "$" + Math.round(n).toLocaleString("es-CL");
@@ -151,6 +152,9 @@ export default async function BodegaHome({ searchParams }: { searchParams: Promi
           <Link href="/bodega/checklist" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-600 active:bg-slate-50">🧼 Higiene</Link>
         </div>
       </div>
+
+      {/* Revisión de la mañana: cámaras, temperatura y estado del helado, máquinas */}
+      <AvisoChecklistHoy area="bodega" />
 
       {ok && <p className="rounded-xl bg-green-100 px-4 py-3 text-center text-sm font-bold text-green-700">✓ Stock actualizado</p>}
 

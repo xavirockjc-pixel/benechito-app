@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { parseCampos, parseRespuestas, categoriaFormLabel, rolFormLabel } from "@/lib/dominio/checklists";
+import { parseCampos, parseRespuestas, categoriaFormLabel, rolFormLabel, avisosDe } from "@/lib/dominio/checklists";
 import PrintButton from "@/components/PrintButton";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +20,8 @@ export default async function RespuestaDetallePage({ params }: { params: Promise
 
   const campos = parseCampos(r.formulario.campos);
   const resp = parseRespuestas(r.respuestas);
+  const avisos = avisosDe(campos, resp);
+  const fuera = new Map(avisos.map((a) => [a.campoId, a]));
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -39,12 +41,18 @@ export default async function RespuestaDetallePage({ params }: { params: Promise
         </div>
 
         <div className="mt-5 divide-y divide-slate-100">
-          {campos.map((c) => (
-            <div key={c.id} className="flex items-start justify-between gap-4 py-2.5">
-              <span className="text-sm font-semibold text-slate-700">{c.label}</span>
-              <span className="text-right text-sm font-bold text-slate-900">{mostrar(resp[c.id] ?? "")}</span>
-            </div>
-          ))}
+          {campos.map((c) => {
+            const a = fuera.get(c.id);
+            return (
+              <div key={c.id} className={`py-2.5 ${a ? "bg-red-50 px-2" : ""}`}>
+                <div className="flex items-start justify-between gap-4">
+                  <span className="text-sm font-semibold text-slate-700">{c.label}</span>
+                  <span className={`text-right text-sm font-bold ${a ? "text-red-700" : "text-slate-900"}`}>{a ? "⚠️ " : ""}{mostrar(resp[c.id] ?? "")}</span>
+                </div>
+                {a && <p className="mt-0.5 text-xs font-semibold text-red-700">Qué hacer: {a.queHacer}</p>}
+              </div>
+            );
+          })}
         </div>
 
         {r.notas && (
