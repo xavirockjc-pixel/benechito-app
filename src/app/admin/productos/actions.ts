@@ -193,7 +193,6 @@ export async function marcarSaboresRevisados() {
   // Quita el aviso amarillo de arriba en la caja y en bodega.
   revalidatePath("/caja", "layout");
   revalidatePath("/bodega", "layout");
-  revalidatePath("/admin", "layout");
 }
 
 /** Recargo (pesos) cuando el cliente elige el sabor en vez de "al azar". */
