@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { mpConfigurado, crearPreferencia } from "@/lib/mercadopago";
 import { notificarTelegram } from "@/lib/telegram";
 import { enviarWhatsApp } from "@/lib/whatsapp";
+import { site } from "@/lib/config";
 import { MIXTO, conEleccion, leerComponentes, leerEleccion, listaSabores, textoEleccion } from "@/lib/sabores-eleccion";
 
 type LineaCarro = { productoId: string; cantidad: number; sabor?: string };
@@ -261,14 +262,19 @@ export async function crearPedidoTienda(formData: FormData) {
   {
     const totalMsg = pedido.items.reduce((s, it) => s + Number(it.precioUnit) * it.cantidad, 0);
     const lineasMsg = pedido.items.map((it) => `• ${it.cantidad}x ${it.producto.nombre}`).join("\n");
+    // Para el aviso al equipo se muestra también el sabor elegido de cada producto.
+    const lineasEquipo = pedido.items.map((it) => `• ${it.cantidad}x ${it.producto.nombre}${it.sabor ? ` (${it.sabor})` : ""}`).join("\n");
     const paraVendedor = destino === "reparto";
-    const destinoNum = paraVendedor ? process.env.NOTIF_VENDEDOR_WHATSAPP : process.env.NOTIF_LOCAL_WHATSAPP;
+    // Si no hay número propio del local o del vendedor, avisa al WhatsApp de la empresa
+    // (el mismo del aviso de producción de la tarde), para que ningún pedido pase piola.
+    const respaldo = (process.env.RESUMEN_WHATSAPP ?? "").split(",").map((x) => x.trim()).filter(Boolean)[0] || site.whatsapp;
+    const destinoNum = (paraVendedor ? process.env.NOTIF_VENDEDOR_WHATSAPP : process.env.NOTIF_LOCAL_WHATSAPP) || respaldo;
     if (destinoNum) {
       const quien = paraVendedor ? "🚚 RUTA (vendedor)" : "🏪 LOCAL";
       const entregaMsg = tipoEntrega === "retiro" ? "🏪 Retiro en local" : `🚚 ${tipoReparto} · ${comuna}`;
       await enviarWhatsApp({
         telefono: destinoNum,
-        mensaje: `🔔 *NUEVO PEDIDO WEB* — ${quien}\n👤 ${nombre}${telefono ? ` · ${telefono}` : ""}\n${entregaMsg}${direccion ? `\n🏠 ${direccion}` : ""}\n\n${lineasMsg}\n💰 $${totalMsg.toLocaleString("es-CL")} ${pedido.pagado ? "(pagado)" : "(por cobrar)"}\n\n→ Confírmalo en la app.`,
+        mensaje: `🔔 *NUEVO PEDIDO WEB* — ${quien}\n👤 ${nombre}${telefono ? ` · ${telefono}` : ""}\n${entregaMsg}${direccion ? `\n🏠 ${direccion}` : ""}\n\n${lineasEquipo}\n💰 $${totalMsg.toLocaleString("es-CL")} ${pedido.pagado ? "(pagado)" : "(por cobrar)"}\n\n→ Míralo en la app, en Pedidos.`,
       }).catch(() => {});
     }
     // Acuse de recibo al cliente (la app le verifica el pedido).

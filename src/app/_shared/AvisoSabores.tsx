@@ -16,7 +16,7 @@ export default async function AvisoSabores({ href }: { href: string }) {
       href={href}
       className="flex items-center justify-between gap-3 border-b border-amber-300 bg-amber-100 px-4 py-2.5 text-sm text-amber-900 active:bg-amber-200"
     >
-      <span>⏰ <b>Falta revisar los sabores de hoy.</b> Marca lo que no hay, para que no lo pidan en la tienda.</span>
+      <span>⏰ <b>Falta marcar los sabores disponibles de hoy.</b> Marca lo que no hay, para que no lo pidan en la tienda.</span>
       <span className="shrink-0 rounded-full bg-amber-500 px-3 py-1 text-xs font-extrabold text-white">Revisar →</span>
     </Link>
   );

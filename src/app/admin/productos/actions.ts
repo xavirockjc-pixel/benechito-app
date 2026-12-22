@@ -148,6 +148,28 @@ export async function marcarTodosDisponibles(formData: FormData) {
   revalidarSabores();
 }
 
+/**
+ * Marca TODOS los sabores de un producto como agotados de una vez (no queda nada de
+ * ese producto hoy). En la tienda sale "Sin sabores hoy" y no se puede pedir.
+ * Usa los sabores propios del producto o, si no tiene, los de su línea (como la tienda).
+ */
+export async function marcarTodosAgotados(formData: FormData) {
+  if (!(await esEquipo())) return;
+  const id = val(formData, "id");
+  if (!id) return;
+  const prod = await prisma.producto.findUnique({ where: { id }, select: { saboresTienda: true, linea: true } });
+  if (!prod) return;
+  let sabores = listaSabores(prod.saboresTienda);
+  if (sabores.length === 0) {
+    const deLinea = await prisma.sabor.findMany({ where: { activo: true, linea: prod.linea }, select: { nombre: true } });
+    sabores = deLinea.map((s) => s.nombre);
+  }
+  if (sabores.length === 0) return;
+  await prisma.producto.update({ where: { id }, data: { saboresNoDisp: sabores.join(", ") } });
+  revalidatePath("/admin/productos/disponibilidad");
+  revalidarSabores();
+}
+
 /** Quien cambia sabores, promos y recargos debe tener sesión del equipo (no un cliente). */
 async function esEquipo() {
   const u = await usuarioActual();

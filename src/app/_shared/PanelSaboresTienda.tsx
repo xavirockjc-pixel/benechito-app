@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import {
-  toggleSaborDisponible, marcarTodosDisponibles, togglePermiteMixto, toggleTiendaPronto, guardarRecargoSabor, marcarSaboresRevisados,
+  toggleSaborDisponible, marcarTodosDisponibles, marcarTodosAgotados, togglePermiteMixto, toggleTiendaPronto, guardarRecargoSabor, marcarSaboresRevisados,
 } from "@/app/admin/productos/actions";
 import { listaSabores } from "@/lib/sabores-eleccion";
 import { site } from "@/lib/config";
@@ -94,20 +94,36 @@ export default async function PanelSaboresTienda({ volver, pedidosHref, acento }
             const sabores = saboresDe(p);
             const noDisp = new Set(listaSabores(p.saboresNoDisp));
             const hay = sabores.filter((s) => !noDisp.has(s)).length;
+            const nada = hay === 0;
+            const todos = hay === sabores.length;
             return (
-              <div key={p.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div key={p.id} className={`rounded-2xl border p-4 shadow-sm ${nada ? "border-red-200 bg-red-50/60" : "border-slate-200 bg-white"}`}>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-extrabold text-slate-900">{p.nombre} <span className="text-xs font-normal text-slate-400">· {hay}/{sabores.length} disponibles</span></p>
-                  <div className="flex items-center gap-2">
-                    <form action={togglePermiteMixto}>
-                      <input type="hidden" name="id" value={p.id} />
-                      <button className={`rounded-lg px-2.5 py-1 text-xs font-bold ${p.permiteMixto ? "bg-purple-600 text-white" : "bg-slate-100 text-slate-500"}`}>🎲 Al azar</button>
-                    </form>
-                    <form action={marcarTodosDisponibles}>
-                      <input type="hidden" name="id" value={p.id} />
-                      <button className="rounded-lg bg-green-50 px-2.5 py-1 text-xs font-bold text-green-700">✓ Todos</button>
-                    </form>
+                  <div>
+                    <p className="font-extrabold text-slate-900">{p.nombre}</p>
+                    <p className={`text-xs font-bold ${nada ? "text-red-600" : todos ? "text-green-700" : "text-amber-700"}`}>
+                      {nada ? "✕ No queda nada hoy (no se puede pedir)" : todos ? `✓ Hay todos los sabores (${sabores.length})` : `Hay ${hay} de ${sabores.length} sabores`}
+                    </p>
                   </div>
+                  <form action={togglePermiteMixto}>
+                    <input type="hidden" name="id" value={p.id} />
+                    <button className={`rounded-lg px-2.5 py-1 text-xs font-bold ${p.permiteMixto ? "bg-purple-600 text-white" : "bg-slate-100 text-slate-500"}`}>🎲 Al azar</button>
+                  </form>
+                </div>
+                {/* Todo el producto de una vez: hay de todo, o no queda nada. Después se ajusta de a uno. */}
+                <div className="mb-3 grid grid-cols-2 gap-2">
+                  <form action={marcarTodosDisponibles}>
+                    <input type="hidden" name="id" value={p.id} />
+                    <button disabled={todos} className={`w-full rounded-xl py-2 text-sm font-extrabold transition active:scale-95 ${todos ? "bg-green-100 text-green-700 ring-2 ring-green-400" : "bg-white text-green-700 ring-1 ring-green-300"}`}>
+                      ✓ Hay todos
+                    </button>
+                  </form>
+                  <form action={marcarTodosAgotados}>
+                    <input type="hidden" name="id" value={p.id} />
+                    <button disabled={nada} className={`w-full rounded-xl py-2 text-sm font-extrabold transition active:scale-95 ${nada ? "bg-red-100 text-red-700 ring-2 ring-red-400" : "bg-white text-red-600 ring-1 ring-red-300"}`}>
+                      ✕ No queda nada
+                    </button>
+                  </form>
                 </div>
                 {p.permiteMixto && (
                   <form action={guardarRecargoSabor} className="mb-2 flex flex-wrap items-center gap-2 rounded-xl bg-purple-50 px-3 py-2 text-xs text-purple-800">
@@ -166,7 +182,7 @@ export default async function PanelSaboresTienda({ volver, pedidosHref, acento }
       )}
       {conSabores.length > 0 && <MensajeSaboresHoy texto={mensaje} archivo={archivo} acento={acento} />}
 
-      <p className="mt-4 text-[11px] text-slate-400">💡 Toca un sabor para marcarlo agotado (queda tachado) o volver a activarlo. Cambia al instante en la tienda online.</p>
+      <p className="mt-4 text-[11px] text-slate-400">💡 Usa “Hay todos” o “No queda nada” para todo el producto de una vez, y después toca un sabor para marcarlo agotado (queda tachado) o volver a activarlo. Cambia al instante en la tienda online.</p>
       <Link href={volver.href} className="mt-3 inline-block text-sm font-semibold" style={{ color: acento }}>← {volver.label}</Link>
     </div>
   );
