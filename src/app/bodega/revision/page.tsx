@@ -49,6 +49,9 @@ export default async function RevisionBodegaPage({ searchParams }: { searchParam
             </ul>
           )}
         </div>
+        <Link href="/bodega/maquinas" className="block rounded-2xl border border-blue-200 bg-blue-50 py-3 text-center text-sm font-bold text-blue-700">
+          ➕ Agregar o cambiar máquinas
+        </Link>
         <Link href={`${volver}?otra=1`} className="block rounded-2xl border border-slate-300 bg-white py-3 text-center text-sm font-bold text-slate-700">
           Hacer otra revisión (por ejemplo, después de arreglar algo)
         </Link>
@@ -60,7 +63,7 @@ export default async function RevisionBodegaPage({ searchParams }: { searchParam
     <div>
       <h1 className="font-display text-xl font-extrabold text-slate-900">🌡️ Revisión de la mañana</h1>
       <p className="mb-3 text-sm text-slate-500">Mira el termómetro de cada cámara, anota el número y responde Sí o No.</p>
-      <ChecklistRapido formularioId={form.id} campos={parseCampos(form.campos)} volver={volver} acento="#1d4ed8" />
+      <ChecklistRapido formularioId={form.id} campos={parseCampos(form.campos)} volver={volver} acento="#1d4ed8" enlaceMaquinas="/bodega/maquinas" />
     </div>
   );
 }

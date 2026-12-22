@@ -43,6 +43,8 @@ export default function FormularioEditor({
         ...(c.tipo === "numero" && typeof c.max === "number" ? { max: c.max } : {}),
         ...(c.tipo === "si_no" && c.esperado ? { esperado: c.esperado } : {}),
         ...(c.siFalla ? { siFalla: c.siFalla } : {}),
+        ...(c.maquina ? { maquina: true } : {}),
+        ...(c.sector ? { sector: c.sector } : {}),
       })),
   );
 

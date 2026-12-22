@@ -18,6 +18,8 @@ function normalizarCampos(json: string): string {
     ...(typeof c.max === "number" && Number.isFinite(c.max) ? { max: c.max } : {}),
     ...(c.esperado === "si" || c.esperado === "no" ? { esperado: c.esperado } : {}),
     ...(c.siFalla && String(c.siFalla).trim() ? { siFalla: String(c.siFalla).trim() } : {}),
+    ...(c.maquina ? { maquina: true } : {}),
+    ...(c.sector && String(c.sector).trim() ? { sector: String(c.sector).trim() } : {}),
   }));
   return JSON.stringify(campos);
 }

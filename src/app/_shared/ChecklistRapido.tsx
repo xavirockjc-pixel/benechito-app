@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { avisosDe, rangoTexto, type CampoForm } from "@/lib/dominio/checklists";
+import { avisosDe, rangoTexto, esMaquina, type CampoForm } from "@/lib/dominio/checklists";
 import { guardarRespuestaRapida } from "./respuestaRapida";
 
 /**
@@ -14,12 +14,15 @@ export default function ChecklistRapido({
   volver,
   trabajador,
   acento = "#0f766e",
+  enlaceMaquinas,
 }: {
   formularioId: string;
   campos: CampoForm[];
   volver: string;
   trabajador?: { id: string; nombre: string };
   acento?: string;
+  /** Si viene, muestra "Agregar o cambiar máquinas" en el control de temperatura. */
+  enlaceMaquinas?: string;
 }) {
   const [resp, setResp] = useState<Record<string, string>>({});
   // Temperaturas: por defecto bajo cero (las cámaras siempre están bajo cero).
@@ -48,8 +51,26 @@ export default function ChecklistRapido({
 
       {campos.map((c, i) => {
         const aviso = avisoDe(c.id);
+        const ant = campos[i - 1];
+        const maq = esMaquina(c);
+        const hayMaquinas = campos.some(esMaquina);
+        // Títulos: "Control de temperatura" con sus sectores, y luego "Revisión general".
+        const tituloControl = maq && (!ant || !esMaquina(ant));
+        const tituloSector = maq && !!c.sector && (tituloControl || ant?.sector !== c.sector);
+        const tituloGeneral = !maq && hayMaquinas && !!ant && esMaquina(ant);
         return (
-          <div key={c.id} className={`rounded-2xl border bg-white p-3 shadow-sm ${aviso ? "border-red-300" : "border-slate-200"}`}>
+          <div key={c.id} className="space-y-2">
+          {tituloControl && (
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <p className="font-display text-base font-extrabold text-slate-900">🌡️ Control de temperatura</p>
+              {enlaceMaquinas && (
+                <a href={enlaceMaquinas} className="shrink-0 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-bold text-blue-700">➕ Agregar o cambiar máquinas</a>
+              )}
+            </div>
+          )}
+          {tituloSector && <p className="text-xs font-extrabold uppercase tracking-wide text-slate-500">📍 {c.sector}</p>}
+          {tituloGeneral && <p className="pt-2 font-display text-base font-extrabold text-slate-900">✅ Revisión general</p>}
+          <div className={`rounded-2xl border bg-white p-3 shadow-sm ${aviso ? "border-red-300" : "border-slate-200"}`}>
             <p className="text-sm font-bold text-slate-800">
               <span className="mr-1 text-slate-400">{i + 1}.</span>{c.label}
               {!c.requerido && <span className="ml-1 text-xs font-normal text-slate-400">(si aplica)</span>}
@@ -119,6 +140,7 @@ export default function ChecklistRapido({
             {aviso && (
               <p className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">⚠️ {aviso.queHacer}</p>
             )}
+          </div>
           </div>
         );
       })}
