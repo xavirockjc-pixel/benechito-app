@@ -49,7 +49,57 @@ export type CampoForm = {
   esperado?: "si" | "no";
   /** Qué hacer si la respuesta sale fuera de lo normal (se muestra a quien responde y en el panel). */
   siFalla?: string;
+  /** Máquina del control de temperatura (la agrega el bodeguero desde su app). */
+  maquina?: boolean;
+  /** Sector o lugar donde está la máquina (ej. "Villa Mora", "Jovilo", "Local"). */
+  sector?: string;
 };
+
+/** Temperaturas de la primera versión de la revisión (ya son máquinas, se pueden renombrar). */
+const MAQUINAS_INICIALES = ["t_camara1", "t_camara2", "t_camioneta"];
+
+/** ¿Este campo es una máquina del control de temperatura? */
+export function esMaquina(c: CampoForm): boolean {
+  return !!c.maquina || MAQUINAS_INICIALES.includes(c.id);
+}
+
+/** Tipos de máquina que el bodeguero puede agregar, con lo normal y qué hacer si falla. */
+export const TIPOS_MAQUINA = {
+  congelador: {
+    label: "Cámara o congelador (bajo cero)",
+    campo: { tipo: "numero", min: -35, max: -18, siFalla: "Revisa que la puerta cierre bien y no la abras de más. Si en una hora sigue sobre -18, avisa a Javier y pasa el helado a otra cámara." },
+  },
+  refrigerador: {
+    label: "Refrigerador (entre 0 y 5 °C)",
+    campo: { tipo: "numero", min: 0, max: 5, siFalla: "Revisa que la puerta cierre bien. Si sigue fuera de 0 a 5 °C en una hora, avisa a Javier." },
+  },
+  sin_temperatura: {
+    label: "Sin temperatura (solo ver que funcione)",
+    campo: { tipo: "si_no", esperado: "si" as const, siFalla: "No la uses hasta que la revisen. Escribe en Notas qué le pasa y avisa al encargado." },
+  },
+} as const;
+export type TipoMaquina = keyof typeof TIPOS_MAQUINA;
+
+/** Nombre corto de la máquina a partir de su pregunta ("Temperatura Cámara 1 (°C)" → "Cámara 1"). */
+export function nombreMaquina(c: CampoForm): string {
+  return c.label
+    .replace(/^¿(.*) funciona bien\?$/, "$1")
+    .replace(/^Temperatura\s+/i, "")
+    .replace(/\s*\(°C\).*$/, "")
+    .trim();
+}
+
+/** Pregunta que se muestra para una máquina según su tipo. */
+export function etiquetaMaquina(nombre: string, tipo: TipoMaquina): string {
+  return tipo === "sin_temperatura" ? `¿${nombre} funciona bien?` : `Temperatura ${nombre} (°C)`;
+}
+
+/** Tipo de una máquina según su campo (para mostrarlo y editarlo). */
+export function tipoDeMaquina(c: CampoForm): TipoMaquina {
+  if (c.tipo === "si_no") return "sin_temperatura";
+  if (typeof c.max === "number" && c.max >= 0) return "refrigerador";
+  return "congelador";
+}
 
 /** Plantillas fijas creadas por migración (se pueden editar desde el panel). */
 export const CHECKIN_ENTRADA_ID = "checkin_entrada";
@@ -84,9 +134,9 @@ export function rangoTexto(c: CampoForm): string | null {
   const hasMin = typeof c.min === "number", hasMax = typeof c.max === "number";
   // Cámaras y congeladores: lo que importa es no pasar del máximo bajo cero.
   if (hasMax && (c.max as number) < 0) return `${c.max} °C o más frío`;
-  if (hasMin && hasMax) return `entre ${c.min} y ${c.max}`;
-  if (hasMax) return `${c.max} o menos`;
-  if (hasMin) return `${c.min} o más`;
+  if (hasMin && hasMax) return `entre ${c.min} y ${c.max} °C`;
+  if (hasMax) return `${c.max} °C o menos`;
+  if (hasMin) return `${c.min} °C o más`;
   return null;
 }
 
