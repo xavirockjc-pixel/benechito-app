@@ -6,6 +6,8 @@ import { logout } from "./actions";
 import NotaRapida from "@/components/NotaRapida";
 import BottomNav from "@/app/_shared/BottomNav";
 import AutoActualizar from "@/app/_shared/AutoActualizar";
+import AvisoSabores from "@/app/_shared/AvisoSabores";
+import OcultarEnRutas from "@/app/caja/OcultarEnRutas";
 
 export const metadata: Metadata = {
   title: "Benechito Bodega",
@@ -34,6 +36,8 @@ export default async function BodegaLayout({ children }: { children: React.React
           <form action={logout}><button className="text-xs font-semibold text-white/80">Salir</button></form>
         </span>
       </header>
+      {/* Recordatorio diario de sabores (se oculta en la propia pestaña Sabores). */}
+      <OcultarEnRutas rutas={["/bodega/sabores"]}><AvisoSabores href="/bodega/sabores" /></OcultarEnRutas>
       <main className="flex-1 p-4 pb-24">{children}</main>
 
       {/* Barra inferior (navegación) */}

@@ -168,6 +168,10 @@ export async function marcarSaboresRevisados() {
   if (!e) return;
   await prisma.empresa.update({ where: { id: e.id }, data: { saboresRevisadosEn: new Date(), saboresRevisadosPor: u?.nombre ?? null } });
   revalidarSabores();
+  // Quita el aviso amarillo de arriba en la caja y en bodega.
+  revalidatePath("/caja", "layout");
+  revalidatePath("/bodega", "layout");
+  revalidatePath("/admin", "layout");
 }
 
 /** Recargo (pesos) cuando el cliente elige el sabor en vez de "al azar". */

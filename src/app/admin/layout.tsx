@@ -12,6 +12,7 @@ import SidebarNav from "./SidebarNav";
 import NotaRapida from "@/components/NotaRapida";
 import BottomNav from "@/app/_shared/BottomNav";
 import MicDictado from "@/components/MicDictado";
+import AvisoSabores from "@/app/_shared/AvisoSabores";
 import type { Metadata, Viewport } from "next";
 
 export const metadata: Metadata = {
@@ -320,6 +321,9 @@ export default async function AdminLayout({
             </form>
           </span>
         </div>
+
+        {/* Recordatorio diario de sabores de la tienda (se marca en la caja o bodega). */}
+        {esFull && <AvisoSabores href="/caja/sabores" />}
 
         <main className="mx-auto max-w-5xl p-4 pb-24 md:p-8 md:pb-8">{children}</main>
 
