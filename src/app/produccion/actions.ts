@@ -223,6 +223,16 @@ export async function setPrecioTrato(formData: FormData) {
   revalidatePath("/produccion");
 }
 
+/** "AAAA-MM-DD" de un día anterior (hasta 14 días) → ese día a las 12:00. Hoy, futuro o vacío → null (ahora). */
+function fechaRegistro(v: string): Date | null {
+  const m = v.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const min = new Date(hoy); min.setDate(hoy.getDate() - 14);
+  return d < hoy && d >= min ? d : null;
+}
+
 export async function registrarProduccion(formData: FormData) {
   const linea = String(formData.get("linea") ?? "").trim() || "otro";
   let items: ItemProd[] = [];
@@ -268,6 +278,8 @@ export async function registrarProduccion(formData: FormData) {
   const overrun = Number(String(formData.get("overrun") ?? "").replace(",", ".")) || 0;
   const valorUnit = Number(String(formData.get("valorUnit") ?? "").replace(/[^0-9]/g, "")) || 0;
   const obsBase = String(formData.get("observaciones") ?? "").trim();
+  // Día del registro: vacío = ahora. Si viene un día anterior (hasta 14 días), se guarda a las 12:00 de ese día.
+  const fechaReg = fechaRegistro(String(formData.get("fecha") ?? ""));
 
   for (const it of items) {
     let saborId = it.saborId?.trim();
@@ -287,6 +299,7 @@ export async function registrarProduccion(formData: FormData) {
         detalle: operarios, // quién lo produjo (para el registro del día)
         turno, maquina,
         usuarioId: u?.sub ?? null, nombreUsuario: u?.nombre ?? null, participantes, participantesTrab,
+        ...(fechaReg ? { fecha: fechaReg } : {}),
       },
     });
   }
@@ -333,6 +346,7 @@ export async function registrarProduccion(formData: FormData) {
       cantidad: total, base: litros > 0 ? litros : null, baseUnidad: litros > 0 ? "l" : null,
       operarios, preparador: operarios, observaciones,
       usuarioId: u?.sub ?? null, nombreUsuario: u?.nombre ?? null,
+      ...(fechaReg ? { fecha: fechaReg } : {}),
     },
   });
 

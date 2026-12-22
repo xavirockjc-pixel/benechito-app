@@ -65,6 +65,12 @@ export default function ProduccionForm({ saboresPorLinea = {}, equipo = [], reco
 }) {
   const [turno, setTurno] = useState("1");
   const [maquina, setMaquina] = useState("yobilo");
+  // Día del registro: "" = hoy. Sirve para anotar lo de ayer (o hasta 14 días atrás) que no se anotó a tiempo.
+  const [fecha, setFecha] = useState("");
+  const ymdLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const diaHoy = ymdLocal(new Date());
+  const diaAyer = ymdLocal(new Date(Date.now() - 864e5));
+  const diaMin = ymdLocal(new Date(Date.now() - 14 * 864e5));
   const [linea, setLinea] = useState<string>(""); // "" = pantalla de elegir producto
   // Bloqueo por PIN: producto que espera código + lo tecleado + error.
   const [pinPara, setPinPara] = useState<string>("");
@@ -229,6 +235,7 @@ export default function ProduccionForm({ saboresPorLinea = {}, equipo = [], reco
     <form action={registrarProduccion} className="overflow-hidden rounded-2xl border-2 bg-white shadow-sm" style={{ borderColor: accent }}>
       <input type="hidden" name="turno" value={turno} />
       <input type="hidden" name="maquina" value={maquina} />
+      <input type="hidden" name="fecha" value={fecha} />
       <input type="hidden" name="linea" value={lineaFinal} />
       <input type="hidden" name="items" value={JSON.stringify(items)} />
       <input type="hidden" name="nombres" value={nombres.join(",")} />
@@ -249,6 +256,23 @@ export default function ProduccionForm({ saboresPorLinea = {}, equipo = [], reco
             className="w-full rounded-lg border-2 px-3 py-2.5 text-sm" style={{ borderColor: accent }} />
         )}
         {cfg?.hint && <p className="rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: `${accent}14`, color: accent }}>💡 {cfg.hint}</p>}
+
+        {/* Día (hoy, ayer u otro día de las últimas 2 semanas) */}
+        <div>
+          <p className="mb-1.5 text-sm font-bold text-slate-700">Día</p>
+          <div className="flex gap-2">
+            {[{ id: "", label: "Hoy" }, { id: diaAyer, label: "Ayer" }].map((d) => (
+              <button key={d.label} type="button" onClick={() => setFecha(d.id)}
+                className="flex-1 rounded-xl border-2 py-2 text-sm font-bold"
+                style={fecha === d.id ? { borderColor: accent, background: `${accent}14`, color: accent } : { borderColor: "#e2e8f0", color: "#64748b" }}>
+                {d.label}
+              </button>
+            ))}
+            <input type="date" value={fecha} max={diaHoy} min={diaMin} onChange={(e) => setFecha(e.target.value === diaHoy ? "" : e.target.value)}
+              aria-label="Otro día" className="min-w-0 flex-1 rounded-xl border-2 border-slate-200 px-2 py-2 text-sm text-slate-600" />
+          </div>
+          {fecha && <p className="mt-1 text-[11px] font-bold text-amber-700">Se guarda en el calendario del {fecha.split("-").reverse().join("-")}.</p>}
+        </div>
 
         {/* Turno */}
         <div>
