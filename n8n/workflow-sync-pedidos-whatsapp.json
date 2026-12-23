@@ -1,0 +1,135 @@
+{
+  "name": "Benechito · Copiar estado de pedidos WhatsApp (cada noche)",
+  "nodes": [
+    {
+      "id": "c38a9857-7557-4c1d-a5e3-3af760bc7941",
+      "name": "Cada noche 23:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 23
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ed36b1db-1fc5-41a1-9301-b27b540f6430",
+      "name": "Leer pedidos de la app",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://benechito.com/api/reparto/whatsapp?dias=14",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-token",
+              "value": "REEMPLAZAR_REPARTO_TOKEN"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3e644def-35cb-41c5-86f7-61bdc426cec0",
+      "name": "¿Hay pedidos?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const p = ($input.first().json.pedidos) || [];\nreturn p.length ? [{ json: { pedidos: p } }] : [];"
+      }
+    },
+    {
+      "id": "b3bfd0b8-84ff-4d46-8380-83d0dff5cae0",
+      "name": "Actualizar copia (Supabase)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://hzmrdurmlfjrquzabbxp.supabase.co/rest/v1/benechito_pedidos_whatsapp?on_conflict=app_id",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates,return=minimal"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.pedidos) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Cada noche 23:00": {
+      "main": [
+        [
+          {
+            "node": "Leer pedidos de la app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer pedidos de la app": {
+      "main": [
+        [
+          {
+            "node": "¿Hay pedidos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay pedidos?": {
+      "main": [
+        [
+          {
+            "node": "Actualizar copia (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Santiago"
+  },
+  "active": false
+}

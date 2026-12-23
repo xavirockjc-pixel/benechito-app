@@ -1,0 +1,136 @@
+{
+  "name": "Benechito · Pedidos de WhatsApp con \"lo agendo\"",
+  "nodes": [
+    {
+      "id": "f6bf1473-bc21-4fc1-b0e6-f5c9f70d4478",
+      "name": "WhatsApp (Evolution)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "5d8762e1-b2c7-4ad5-89a8-c363446b714e",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-agenda",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "87a9f042-f149-46bc-acaf-c4eaab08c5b6",
+      "name": "Memoria del chat y palabra clave",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Guarda los últimos mensajes de cada chat (solo en la memoria de este flujo, 7 días)\n// y cuando TÚ escribes la palabra clave en un chat, manda ese chat a la app.\n// No responde nada al cliente. Ignora grupos, estados y canales.\nconst PALABRA = 'lo agendo';           // cámbiala aquí si quieres otra\nconst MAX_MENSAJES = 15;               // por chat\nconst DIAS_MEMORIA = 7;\n\nconst norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/\\s+/g, ' ').trim();\nconst esClave = (t) => { const x = norm(t); return x.includes(norm(PALABRA)) || (PALABRA === 'lo agendo' && /\\blo agendamos\\b/.test(x)); };\n\nfunction textoDe(msg) {\n  if (!msg) return '';\n  if (msg.conversation) return msg.conversation;\n  if (msg.extendedTextMessage && msg.extendedTextMessage.text) return msg.extendedTextMessage.text;\n  if (msg.imageMessage && msg.imageMessage.caption) return msg.imageMessage.caption;\n  if (msg.videoMessage && msg.videoMessage.caption) return msg.videoMessage.caption;\n  const loc = msg.locationMessage || msg.liveLocationMessage;\n  if (loc && loc.degreesLatitude != null) {\n    const extra = [loc.name, loc.address].filter(Boolean).join(', ');\n    return `📍 Ubicación ${extra} https://maps.google.com/?q=${loc.degreesLatitude},${loc.degreesLongitude}`.replace(/\\s+/g, ' ');\n  }\n  if (msg.audioMessage) return '[audio]';\n  return '';\n}\n\nconst memoria = $getWorkflowStaticData('global');\nmemoria.chats = memoria.chats || {};\nconst ahora = Date.now();\nconst limite = ahora - DIAS_MEMORIA * 24 * 3600 * 1000;\nconst salida = [];\n\nfor (const item of $input.all()) {\n  const b = item.json.body || item.json;\n  const evento = String(b.event || '').toLowerCase().replace(/_/g, '.');\n  if (evento && evento !== 'messages.upsert') continue;\n  const lista = Array.isArray(b.data) ? b.data : (b.data && Array.isArray(b.data.messages) ? b.data.messages : [b.data]);\n  for (const d of lista) {\n    if (!d || !d.key) continue;\n    const jid = String(d.key.remoteJid || '');\n    if (!jid || jid.endsWith('@g.us') || jid === 'status@broadcast' || jid.endsWith('@newsletter') || jid.endsWith('@broadcast')) continue;\n    const texto = textoDe(d.message);\n    if (!texto) continue;\n    const deMi = !!d.key.fromMe;\n    // Número real del cliente (WhatsApp a veces manda un id \"@lid\" en vez del número)\n    let numeroJid = jid;\n    if (jid.endsWith('@lid')) numeroJid = d.key.remoteJidAlt || d.key.senderPn || d.senderPn || jid;\n    const telefono = numeroJid.endsWith('@lid') ? '' : numeroJid.split('@')[0].replace(/\\D/g, '');\n\n    const chat = memoria.chats[jid] || { nombre: '', telefono: '', msgs: [] };\n    if (!deMi && d.pushName) chat.nombre = d.pushName;\n    if (telefono) chat.telefono = telefono;\n    const t = Number(d.messageTimestamp) ? Number(d.messageTimestamp) * 1000 : ahora;\n    chat.msgs.push({ de: deMi ? 'yo' : 'cliente', texto: texto.slice(0, 1000), t });\n    chat.msgs = chat.msgs.filter((m) => m.t >= limite).slice(-MAX_MENSAJES);\n    memoria.chats[jid] = chat;\n\n    if (deMi && esClave(texto)) {\n      salida.push({ json: { telefono: chat.telefono, nombre: chat.nombre, mensajes: chat.msgs, textoClave: texto } });\n    }\n  }\n}\n\n// Limpieza: borra chats sin mensajes en los últimos días.\nfor (const [jid, c] of Object.entries(memoria.chats)) {\n  if (!c.msgs || !c.msgs.length || c.msgs[c.msgs.length - 1].t < limite) delete memoria.chats[jid];\n}\n\nreturn salida;\n"
+      }
+    },
+    {
+      "id": "eef7a477-387e-4a16-9aad-7ddc34d2cc51",
+      "name": "Anotar en la app (Pedidos online)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://benechito.com/api/reparto/whatsapp",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-token",
+              "value": "REEMPLAZAR_REPARTO_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ telefono: $json.telefono, nombre: $json.nombre, mensajes: $json.mensajes, textoClave: $json.textoClave }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "feb86a7c-21c9-4289-a363-b5857c3542dc",
+      "name": "Copia para planificar rutas (Supabase)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://hzmrdurmlfjrquzabbxp.supabase.co/rest/v1/benechito_pedidos_whatsapp?on_conflict=app_id",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates,return=minimal"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.copia) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "WhatsApp (Evolution)": {
+      "main": [
+        [
+          {
+            "node": "Memoria del chat y palabra clave",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memoria del chat y palabra clave": {
+      "main": [
+        [
+          {
+            "node": "Anotar en la app (Pedidos online)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anotar en la app (Pedidos online)": {
+      "main": [
+        [
+          {
+            "node": "Copia para planificar rutas (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Santiago",
+    "saveDataSuccessExecution": "none"
+  },
+  "active": false
+}
