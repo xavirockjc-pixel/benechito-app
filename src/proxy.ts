@@ -18,7 +18,7 @@ const UN_DIA = 60 * 60 * 24;
 async function renovar(payload: JWTPayload): Promise<string | null> {
   const ahora = Math.floor(Date.now() / 1000);
   if (typeof payload.iat === "number" && ahora - payload.iat < UN_DIA) return null;
-  const { sub, email, nombre, rol } = payload as Record<string, unknown>;
+  const { sub, email, nombre, rol } = payload;
   return new SignJWT({ sub, email, nombre, rol })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
