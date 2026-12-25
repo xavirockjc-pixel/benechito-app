@@ -7,7 +7,7 @@ const fmtFH = (d: Date) => new Date(d).toLocaleString("es-CL", { day: "2-digit",
 
 export default async function SalidasPendientes() {
   const [pendientes, negocios] = await Promise.all([
-    prisma.salidaBodega.findMany({ where: { estado: "pendiente" }, orderBy: { fecha: "desc" }, take: 100 }),
+    prisma.salidaBodega.findMany({ where: { estado: "pendiente", paraLocal: false }, orderBy: { fecha: "desc" }, take: 100 }),
     prisma.negocio.findMany({ select: { nombreNegocio: true, nombreContacto: true }, take: 400 }),
   ]);
   const clientes = [...new Set(negocios.map((n) => n.nombreNegocio || n.nombreContacto).filter((x): x is string => !!x))].sort();

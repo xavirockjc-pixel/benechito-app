@@ -138,6 +138,8 @@ export async function registrarSalidaDestino(formData: FormData) {
   const motivosOk = new Set(["pedido", "camion", "venta", "local", "fabrica", "distribuidor", "otro"]);
   const motivoRaw = String(formData.get("motivo") ?? "").trim();
   const motivo = motivosOk.has(motivoRaw) ? motivoRaw : "otro";
+  // Al local: queda en camino hasta que allá cuentan lo que llegó (/caja/llego), y ahí suma.
+  const alLocal = motivo === "local";
   type It = { id: string; nombre?: string; cantidad: number };
   let items: It[] = [];
   try { items = JSON.parse(String(formData.get("items") ?? "[]")); } catch { return; }
@@ -167,19 +169,20 @@ export async function registrarSalidaDestino(formData: FormData) {
       await prisma.stockSabor.upsert({ where: { saborId_ubicacionId: { saborId: refId, ubicacionId: bodUb } }, update: { cantidad: { decrement: baja } }, create: { saborId: refId, ubicacionId: bodUb, cantidad: -baja } });
       if (!nombre) nombre = (await prisma.sabor.findUnique({ where: { id: refId }, select: { nombre: true } }))?.nombre ?? "—";
       await prisma.movimientoBodega.create({ data: { zona: "bodega", ubicacionId: bodUb, tipo: "salida", motivo, clase: "sabor", refId, nombre, cantidad: -baja, detalle: destino ? `Para: ${destino}` : "Salida", usuarioId: u?.sub ?? null, nombreUsuario: u?.nombre ?? null } });
-      await prisma.salidaBodega.create({ data: { clase: "sabor", refId, nombre, cantidad: baja, destinoTexto: destino || null, negocioId, usuarioId: u?.sub ?? null, nombreUsuario: u?.nombre ?? null } });
+      await prisma.salidaBodega.create({ data: { clase: "sabor", refId, nombre, cantidad: alLocal ? it.cantidad : baja, paraLocal: alLocal, destinoTexto: destino || null, negocioId, usuarioId: u?.sub ?? null, nombreUsuario: u?.nombre ?? null } });
     } else {
       const row = await prisma.stock.findUnique({ where: { productoId_ubicacionId: { productoId: refId, ubicacionId: bodUb } } });
       const baja = Math.min(it.cantidad, row?.cantidad ?? it.cantidad);
       await prisma.stock.upsert({ where: { productoId_ubicacionId: { productoId: refId, ubicacionId: bodUb } }, update: { cantidad: { decrement: baja } }, create: { productoId: refId, ubicacionId: bodUb, cantidad: -baja } });
       if (!nombre) nombre = (await prisma.producto.findUnique({ where: { id: refId }, select: { nombre: true } }))?.nombre ?? "—";
       await prisma.movimientoBodega.create({ data: { zona: "bodega", ubicacionId: bodUb, tipo: "salida", motivo, clase: "producto", refId, nombre, cantidad: -baja, detalle: destino ? `Para: ${destino}` : "Salida", usuarioId: u?.sub ?? null, nombreUsuario: u?.nombre ?? null } });
-      await prisma.salidaBodega.create({ data: { clase: "producto", refId, nombre, cantidad: baja, destinoTexto: destino || null, negocioId, usuarioId: u?.sub ?? null, nombreUsuario: u?.nombre ?? null } });
+      await prisma.salidaBodega.create({ data: { clase: "producto", refId, nombre, cantidad: alLocal ? it.cantidad : baja, paraLocal: alLocal, destinoTexto: destino || null, negocioId, usuarioId: u?.sub ?? null, nombreUsuario: u?.nombre ?? null } });
     }
   }
 
   revalidatePath("/bodega");
   revalidatePath("/admin/salidas-pendientes");
+  if (alLocal) revalidatePath("/caja/llego");
   revalidatePath("/admin");
   redirect("/bodega?ok=1");
 }
@@ -314,8 +317,8 @@ export async function fijarStockConteo(formData: FormData) {
       if (delta === 0) continue;
       await prisma.stock.upsert({
         where: { productoId_ubicacionId: { productoId: realId, ubicacionId: ubic } },
-        update: { cantidad: nueva },
-        create: { productoId: realId, ubicacionId: ubic, cantidad: nueva },
+        update: { cantidad: nueva, contadoEn: new Date() },
+        create: { productoId: realId, ubicacionId: ubic, cantidad: nueva, contadoEn: new Date() },
       });
       const prod = await prisma.producto.findUnique({ where: { id: realId }, select: { nombre: true } });
       await prisma.movimientoStock.create({

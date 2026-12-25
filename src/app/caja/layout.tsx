@@ -70,13 +70,13 @@ export default async function CajaLayout({ children }: { children: React.ReactNo
       </header>
       <nav className="flex items-center gap-2 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 text-sm">
         <NavLink href="/caja" exact acento="#1479c4">🛒 Caja</NavLink>
+        <NavLink href="/caja/llego" acento="#1479c4">📦 Llegó</NavLink>
+        <NavLink href="/caja/stock" acento="#1479c4">🍫 Stock</NavLink>
         <AvisoPedidos />
         <NavLink href="/caja/pedidosya" acento="#1479c4">🛵 PedidosYa</NavLink>
         <NavLink href="/caja/vecina" acento="#1479c4">🏧 Caja Vecina</NavLink>
         <NavLink href="/caja/notas" acento="#1479c4">📔 Notas</NavLink>
-        <NavLink href="/caja/inventario" acento="#1479c4">🍫 Productos</NavLink>
         <NavLink href="/caja/sabores" acento="#1479c4">🍧 Sabores</NavLink>
-        <NavLink href="/caja/cierre-stock" acento="#1479c4">🧾 Cierre stock</NavLink>
         <NavLink href="/caja/checklist" acento="#1479c4">🌡️ Higiene</NavLink>
       </nav>
       {/* El aviso de apertura se oculta en /caja (ahí ya está el flujo guiado para abrir). */}

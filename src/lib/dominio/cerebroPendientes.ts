@@ -34,7 +34,7 @@ export async function pendientesCerebro(): Promise<PendienteCerebro[]> {
     // 5) Productos bajo su mínimo (para reponer).
     prisma.producto.findMany({ where: { activo: true, stockMinimo: { gt: 0 } }, select: { id: true, stockMinimo: true } }),
     // 6) Salidas de bodega con destino, sin confirmar (¿se vendió? ¿a quién?).
-    prisma.salidaBodega.count({ where: { estado: "pendiente" } }).catch(() => 0),
+    prisma.salidaBodega.count({ where: { estado: "pendiente", paraLocal: false } }).catch(() => 0),
   ]);
 
   // Stock bajo mínimo: suma el stock por producto y compara con su mínimo.

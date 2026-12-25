@@ -25,12 +25,12 @@ export default async function DistribucionPage({ searchParams }: { searchParams:
     <div className="space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-extrabold text-slate-900">📦 Distribución del local</h1>
-          <p className="text-xs text-slate-500">Recibe bebidas, snacks y productos de distribución.</p>
+          <h1 className="text-xl font-extrabold text-slate-900">🎤 Sumar sin documento</h1>
+          <p className="text-xs text-slate-500">Para bebidas, snacks y otros productos que llegaron sin boleta.</p>
         </div>
         <div className="flex items-center gap-3">
-          <Link href="/caja/inventario" className="rounded-lg bg-[#1479c4] px-3 py-2 text-sm font-bold text-white active:scale-95">🍫 Productos del local</Link>
-          <Link href="/caja" className="text-sm font-semibold text-[#1479c4]">← Caja</Link>
+          <Link href="/caja/stock" className="rounded-lg bg-[#1479c4] px-3 py-2 text-sm font-bold text-white active:scale-95">🍫 Stock</Link>
+          <Link href="/caja/llego" className="text-sm font-semibold text-[#1479c4]">← Llegó</Link>
         </div>
       </div>
 
@@ -103,7 +103,7 @@ export default async function DistribucionPage({ searchParams }: { searchParams:
           </ul>
         )}
         <p className="mt-2 text-[11px] leading-tight text-slate-400">
-          Solo ves lo registrado hoy. El stock total se ve únicamente en el panel.
+          Solo ves lo registrado hoy. Lo que queda está en Stock.
         </p>
       </section>
     </div>

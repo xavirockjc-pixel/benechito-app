@@ -67,8 +67,8 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
           {!vecinaAbierta && <p className="mt-2 text-center text-[11px] text-amber-600">💡 Mejor abre primero la Caja Vecina (paso 1).</p>}
         </div>
 
-        <Link href="/caja/distribucion" className="mt-3 block rounded-xl border border-slate-300 bg-white py-2.5 text-center text-sm font-bold text-slate-700 active:bg-slate-50">
-          📦 Recibir distribución
+        <Link href="/caja/llego" className="mt-3 block rounded-xl border border-slate-300 bg-white py-2.5 text-center text-sm font-bold text-slate-700 active:bg-slate-50">
+          📦 Llegó mercadería
         </Link>
       </div>
     );
@@ -205,7 +205,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
             <p className="text-3xl font-extrabold text-[#1479c4]">{fmtCLP(totalVendido)}</p>
           </div>
           <div className="flex gap-2">
-            <Link href="/caja/distribucion" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-700 active:bg-slate-50">
+            <Link href="/caja/llego" aria-label="Llegó mercadería" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-700 active:bg-slate-50">
               📦
             </Link>
             <Link href="/caja/cierre" className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white active:brightness-110">
