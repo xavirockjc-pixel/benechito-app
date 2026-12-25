@@ -153,7 +153,8 @@ export default function AlarmaPedidos() {
   const activar = async () => {
     despertar();
     try { if (typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission(); } catch { /* queda el sonido */ }
-    setTimeout(sonar, 150); // que se escuche al activar
+    try { await ctx.current?.resume(); } catch { /* el aviso rojo sigue a la vista */ }
+    sonar(); // que se escuche al activar, recién cuando el equipo ya deja sonar
   };
   const campana = <span className="animate-bounce" aria-hidden>🔔</span>;
   const barra = "flex w-full items-center justify-center gap-2 px-4 py-3 text-center text-sm font-extrabold";
@@ -161,10 +162,10 @@ export default function AlarmaPedidos() {
   return (
     <div className="sticky top-[60px] z-10" aria-live="assertive">
       {hayNuevo && (enPedidos
-        ? <p className={`${barra} bg-amber-400 text-amber-950`}>{campana} Entró un pedido nuevo. Toca la pantalla para que deje de sonar.</p>
+        ? <p className={`${barra} bg-amber-400 text-amber-950`}>{campana} Entró un pedido nuevo. Toca para callarlo.</p>
         : <button type="button" onClick={() => { visto(); router.push("/caja/pedidos"); }} className={`${barra} bg-amber-400 text-amber-950`}>{campana} Entró un pedido nuevo. Toca para verlo.</button>)}
-      {suena === false && <button type="button" onClick={activar} className={`${barra} bg-red-700 text-white`}>🔇 Los pedidos no van a sonar. Toca aquí para activar el sonido.</button>}
-      {sinConexion && <p className={`${barra} bg-red-700 text-white`}>Sin conexión: los pedidos nuevos no van a avisar.</p>}
+      {suena === false && <button type="button" onClick={activar} className={`${barra} bg-red-700 text-white`}>🔇 Sonido apagado. Toca para activarlo.</button>}
+      {sinConexion && <p className={`${barra} bg-red-700 text-white`}>Sin conexión: los pedidos no avisan.</p>}
     </div>
   );
 }

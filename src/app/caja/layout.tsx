@@ -11,10 +11,11 @@ import AvisoPedidos from "./AvisoPedidos";
 import AvisoAperturas from "./AvisoAperturas";
 import AvisoSabores from "@/app/_shared/AvisoSabores";
 import OcultarEnRutas from "./OcultarEnRutas";
+import Pildora from "./Pildora";
 import NotaRapida from "@/components/NotaRapida";
-import NavLink from "@/app/_shared/NavLink";
 import AutoActualizar from "@/app/_shared/AutoActualizar";
 import MicDictado from "@/components/MicDictado";
+import "./local.css";
 
 export const metadata: Metadata = {
   title: "Benechito Caja",
@@ -52,41 +53,40 @@ export default async function CajaLayout({ children }: { children: React.ReactNo
   }
 
   return (
-    <div className="mx-auto flex min-h-screen w-full min-w-0 max-w-3xl flex-col overflow-x-hidden bg-[#fdf8ef]">
+    <div className="local-app mx-auto flex min-h-screen w-full min-w-0 max-w-3xl flex-col overflow-x-clip">
       <NotaRapida area="caja" autor={usuario?.nombre ?? ""} />
-      <header className="sticky top-0 z-10 flex items-center justify-between bg-[#1479c4] px-4 py-3 text-white shadow">
-        <span className="flex min-w-0 flex-1 items-center gap-2">
+      <header className="l-cab sticky top-0 z-10 flex items-center justify-between gap-2 px-4 py-2.5">
+        <span className="flex min-w-0 flex-1 items-center gap-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/marca/logo-icono-caja.png" alt="Benechito" className="h-9 w-9 shrink-0 rounded-lg bg-white p-0.5" />
-          <span className="truncate font-display text-base font-extrabold">
-            Benechito <span className="font-normal text-white/80">· {rubro.labels.caja}</span>
-          </span>
+          <img src="/marca/logo-icono-caja.png" alt="Benechito" className="h-10 w-10 shrink-0 rounded-xl bg-white p-0.5" />
+          <span className="truncate font-display text-xl font-extrabold">{rubro.labels.caja.split("/")[0].trim()}</span>
         </span>
         <span className="flex shrink-0 items-center gap-3">
           {/* Voz global: enfoca un campo y dicta para llenarlo por voz. */}
           <MicDictado etiqueta="🎤" />
-          <span className="hidden text-xs text-white/80 sm:inline">{usuario?.nombre}</span>
-          <form action={logout}><button className="text-xs font-semibold text-white/80">Salir</button></form>
+          <form action={logout}><button className="py-2 text-sm font-bold text-white">Salir</button></form>
         </span>
       </header>
-      <nav className="flex items-center gap-2 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 text-sm">
-        <NavLink href="/caja" exact acento="#1479c4">🛒 Caja</NavLink>
-        <NavLink href="/caja/llego" acento="#1479c4">📦 Llegó</NavLink>
-        <NavLink href="/caja/stock" acento="#1479c4">🍫 Stock</NavLink>
+      <nav className="l-cab flex gap-2 overflow-x-auto px-4 pb-3 pt-1 text-[15px]">
+        <Pildora href="/caja" exact>Vender</Pildora>
         <AvisoPedidos />
-        <NavLink href="/caja/pedidosya" acento="#1479c4">🛵 PedidosYa</NavLink>
-        <NavLink href="/caja/vecina" acento="#1479c4">🏧 Caja Vecina</NavLink>
-        <NavLink href="/caja/notas" acento="#1479c4">📔 Notas</NavLink>
-        <NavLink href="/caja/sabores" acento="#1479c4">🍧 Sabores</NavLink>
-        <NavLink href="/caja/checklist" acento="#1479c4">🌡️ Higiene</NavLink>
+        <Pildora href="/caja/llego">Llegó</Pildora>
+        <Pildora href="/caja/stock">Stock</Pildora>
+        <Pildora href="/caja/pedidosya">PedidosYa</Pildora>
+        <Pildora href="/caja/vecina">Caja Vecina</Pildora>
+        <Pildora href="/caja/sabores">Sabores</Pildora>
+        <Pildora href="/caja/checklist">Higiene</Pildora>
+        <Pildora href="/caja/notas">Notas</Pildora>
       </nav>
       <AlarmaPedidos />
-      {/* El aviso de apertura se oculta en /caja (ahí ya está el flujo guiado para abrir). */}
-      <OcultarEnRutas rutas={["/caja"]}><AvisoAperturas /></OcultarEnRutas>
-      {/* Recordatorio diario de sabores (se oculta en la propia pestaña Sabores). */}
-      <OcultarEnRutas rutas={["/caja/sabores"]}><AvisoSabores href="/caja/sabores" /></OcultarEnRutas>
       <AutoActualizar />
-      <main className="flex-1 p-4">{children}</main>
+      <main className="l-hoja flex-1 px-4 pb-24 pt-5">
+        {/* El aviso de apertura se oculta en /caja (ahí ya está el flujo guiado para abrir). */}
+        <OcultarEnRutas rutas={["/caja"]}><AvisoAperturas /></OcultarEnRutas>
+        {/* Recordatorio diario de sabores (se oculta en la propia pestaña Sabores). */}
+        <OcultarEnRutas rutas={["/caja/sabores"]}><AvisoSabores href="/caja/sabores" corto /></OcultarEnRutas>
+        {children}
+      </main>
     </div>
   );
 }

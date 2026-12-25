@@ -2,6 +2,7 @@
 // Todo pasa en una sola operación: o queda completo (stock, caja y gasto) o no queda nada.
 
 import { Prisma } from "@prisma/client";
+import { fotoCorta } from "@/lib/dominio/fotos-producto";
 import { prisma } from "@/lib/prisma";
 import {
   MEDIOS_COMPRA, TIPOS_DOC, UNIDADES_INSUMO, categoriaInsumo, claveDocumento, factorAlTotal, lineaReventa,
@@ -355,11 +356,17 @@ export async function recibirDeFabrica(id: string, cantidad: number, productoId:
 /* ------------------------------------ Stock ------------------------------------ */
 
 export type FilaStock = {
-  id: string; nombre: string; propio: boolean; cantidad: number; contado: boolean; minimo: number; costo: number | null;
+  id: string; nombre: string; fotoUrl: string | null; propio: boolean; cantidad: number; contado: boolean; minimo: number; costo: number | null;
   entro: number; salio: number; movs: { texto: string; delta: number }[];
 };
 
 const CANAL: Record<string, string> = { local: "Mesón", web: "Tu página", pedidosya: "PedidosYa" };
+
+/** El formato se muestra solo si dice algo que el nombre no dice: "Bebida cola · 350 ml", pero "Paleta de Agua". */
+function nombreCorto(nombre: string, formato: string | null): string {
+  const f = (formato ?? "").replace(/\s*\(.*\)\s*$/, "").trim();
+  return !f || /^unidad$/i.test(f) || nombre.toLowerCase().includes(f.toLowerCase()) ? nombre : `${nombre} · ${f}`;
+}
 
 /** Todo lo que hay para vender en el local, con lo que entró y salió hoy. */
 export async function stockDelLocal(): Promise<FilaStock[]> {
@@ -367,7 +374,7 @@ export async function stockDelLocal(): Promise<FilaStock[]> {
   if (!sala) return [];
   const desde = new Date(); desde.setHours(0, 0, 0, 0);
   const [productos, stock, movs] = await Promise.all([
-    prisma.producto.findMany({ where: { activo: true, seccion: { notIn: ["ruta", "promo"] } }, orderBy: [{ linea: "asc" }, { nombre: "asc" }], select: { id: true, nombre: true, formato: true, tipo: true, stockMinimo: true, costo: true } }),
+    prisma.producto.findMany({ where: { activo: true, seccion: { notIn: ["ruta", "promo"] } }, orderBy: [{ linea: "asc" }, { nombre: "asc" }], select: { id: true, nombre: true, formato: true, fotoUrl: true, tipo: true, stockMinimo: true, costo: true } }),
     prisma.stock.findMany({ where: { ubicacionId: sala.id } }),
     prisma.movimientoStock.findMany({ where: { fecha: { gte: desde }, OR: [{ ubicacionDestinoId: sala.id }, { ubicacionOrigenId: sala.id }] }, orderBy: { fecha: "desc" } }),
   ]);
@@ -389,7 +396,7 @@ export async function stockDelLocal(): Promise<FilaStock[]> {
   return productos.map((p) => {
     const s = stockDe.get(p.id), f = porProducto.get(p.id);
     return {
-      id: p.id, nombre: [p.nombre, p.formato].filter(Boolean).join(" · "), propio: p.tipo === "propio", cantidad: s?.cantidad ?? 0, contado: Boolean(s?.contadoEn),
+      id: p.id, fotoUrl: fotoCorta(p.id, p.fotoUrl), nombre: nombreCorto(p.nombre, p.formato), propio: p.tipo === "propio", cantidad: s?.cantidad ?? 0, contado: Boolean(s?.contadoEn),
       minimo: p.stockMinimo, costo: p.costo == null ? null : Number(p.costo), entro: f?.entro ?? 0, salio: f?.salio ?? 0,
       movs: [...(f?.movs ?? [])].map(([texto, delta]) => ({ texto, delta })),
     };

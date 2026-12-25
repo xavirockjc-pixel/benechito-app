@@ -22,25 +22,21 @@ export default function AbrirCajaEfectivo({ quedo = null }: { quedo?: Quedo }) {
   return (
     <div>
       {quedo && (
-        <div className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-          🔐 {quedo.exacto ? "Quedó en la caja" : "Se contó en la caja"} al cierre{quedo.fecha ? <> del <span className="capitalize">{quedo.fecha}</span></> : null}: <b>{CLP(quedo.monto)}</b>
-        </div>
+        <p className="mb-3">Al último cierre {quedo.exacto ? "quedaron" : "se contaron"} <b>{CLP(quedo.monto)}</b></p>
       )}
       <div className="mb-3 grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => setModo("total")}
-          className={`rounded-xl border-2 py-2 text-sm font-bold ${modo === "total" ? "border-[#1479c4] bg-green-50 text-[#1479c4]" : "border-slate-200 bg-white text-slate-500"}`}>
-          💵 Monto total
+        <button type="button" aria-pressed={modo === "total"} onClick={() => setModo("total")} className="l-op">
+          Total
         </button>
-        <button type="button" onClick={() => setModo("detalle")}
-          className={`rounded-xl border-2 py-2 text-sm font-bold ${modo === "detalle" ? "border-[#1479c4] bg-green-50 text-[#1479c4]" : "border-slate-200 bg-white text-slate-500"}`}>
-          🧮 Contar detallado
+        <button type="button" aria-pressed={modo === "detalle"} onClick={() => setModo("detalle")} className="l-op">
+          Billete por billete
         </button>
       </div>
 
       {modo === "total" ? (
-        <label className="block text-sm font-bold text-slate-700">¿Cuánto efectivo hay en la caja?
+        <label className="block font-bold">Efectivo en la caja
           <input value={monto} onChange={(e) => setMonto(e.target.value.replace(/[^0-9]/g, ""))} inputMode="numeric" placeholder="Ej: 20000"
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base font-bold" />
+            className="l-in l-num mt-1 text-2xl" />
           <input type="hidden" name="fondo" value={monto} />
         </label>
       ) : (

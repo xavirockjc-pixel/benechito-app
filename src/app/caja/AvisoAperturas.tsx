@@ -19,17 +19,15 @@ export default async function AvisoAperturas() {
   if (!faltaLocal && !faltaCV) return null;
 
   return (
-    <div className="space-y-2 px-4 pt-3">
+    <div className="mb-4 space-y-2">
       {faltaLocal && (
-        <Link href="/caja" className="flex items-center justify-between rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm shadow-sm active:brightness-95">
-          <span className="font-bold text-amber-800">⚠️ Falta abrir la <b>Caja Local</b> (con el efectivo de cambio)</span>
-          <span className="shrink-0 rounded-lg bg-amber-500 px-3 py-1 text-xs font-extrabold text-white">Abrir</span>
+        <Link href="/caja" className="flex items-center justify-between gap-3 rounded-2xl bg-[#ffe2bd] px-4 py-3 text-[15px] font-bold text-[#5a3000]">
+          La caja está cerrada<span className="shrink-0 font-extrabold underline">Abrir</span>
         </Link>
       )}
       {faltaCV && (
-        <Link href="/caja/vecina" className="flex items-center justify-between rounded-xl border border-sky-300 bg-sky-50 px-4 py-2.5 text-sm shadow-sm active:brightness-95">
-          <span className="font-bold text-sky-800">🏧 Si hoy usarás <b>Caja Vecina</b>, ábrela (efectivo + saldo de la máquina)</span>
-          <span className="shrink-0 rounded-lg bg-sky-500 px-3 py-1 text-xs font-extrabold text-white">Abrir</span>
+        <Link href="/caja/vecina" className="flex items-center justify-between gap-3 rounded-2xl bg-[#d9edfb] px-4 py-3 text-[15px] font-bold text-[#0d3f69]">
+          Caja Vecina sin abrir<span className="shrink-0 font-extrabold underline">Abrir</span>
         </Link>
       )}
     </div>

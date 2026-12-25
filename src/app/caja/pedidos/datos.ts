@@ -22,7 +22,7 @@ export async function pedidosDelLocal() {
     include: {
       negocio: { select: { nombreNegocio: true, whatsapp: true, latitud: true, longitud: true, direccion: true } },
       venta: { select: { estadoPago: true } },
-      items: { include: { producto: { select: { nombre: true } } } },
+      items: { include: { producto: { select: { nombre: true, fotoUrl: true } } } },
     },
   });
   return pedidos.map((p) => {
@@ -34,6 +34,8 @@ export async function pedidosDelLocal() {
       // Los pedidos antiguos traían "Comisión de preparación" en la nota: ya no se usa.
       notas: (p.notas ?? "").split(" · ").filter((t) => t && !t.startsWith("Comisión de preparación")).join(" · ") || null,
       aviso: textoAviso(p),
+      // Lo que escribió el cliente, sin los datos que la pantalla ya muestra (tarifa, entrega, documento).
+      nota: (p.notas ?? "").split(" · ").find((t) => t.startsWith("Nota: "))?.slice(6) ?? (/Tarifa: /.test(p.notas ?? "") ? null : p.notas),
       listo: p.estado === "listo",
       siguiente: i >= 0 && i < ESTADOS_PEDIDO.length - 1 ? ESTADOS_PEDIDO[i + 1] : null,
     };

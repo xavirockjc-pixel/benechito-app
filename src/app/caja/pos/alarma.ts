@@ -29,8 +29,8 @@ export const ALARMA_POS = `
   function pintar(){
     var h='';
     if(sinVer.length)h+='<a class="posx-alarma-n" href="/caja/pos/pedidos">🔔 Entró un pedido nuevo. Toca para verlo.</a>';
-    if(!suena())h+='<div class="posx-alarma-x">🔇 Los pedidos no van a sonar. Toca aquí para activar el sonido.</div>';
-    if(fallas>=3)h+='<div class="posx-alarma-x">Sin conexión: los pedidos nuevos no van a avisar.</div>';
+    if(!suena())h+='<div class="posx-alarma-x">🔇 Sonido apagado. Toca para activarlo.</div>';
+    if(fallas>=3)h+='<div class="posx-alarma-x">Sin conexión: los pedidos no avisan.</div>';
     if(caja.innerHTML!==h)caja.innerHTML=h;
     if(sinVer.length&&suena()){if(!reloj){sonar();reloj=setInterval(sonar,8000);}}
     else if(reloj){clearInterval(reloj);reloj=null;}

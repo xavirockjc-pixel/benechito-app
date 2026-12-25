@@ -10,13 +10,13 @@ import { buscarSalidas, guardar, leerFoto } from "./actions";
 
 const pesos = (n: number) => "$" + Math.round(n).toLocaleString("es-CL");
 const N = (n: number) => n.toLocaleString("es-CL");
-const inp = "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-800 outline-none focus:border-[#1479c4]";
-const chico = "w-20 rounded-lg border border-slate-300 bg-white px-2 py-2 text-center text-base font-bold text-slate-900 outline-none focus:border-[#1479c4]";
-const lbl = "block text-xs font-bold text-slate-600";
-const tarjeta = "rounded-2xl border border-slate-200 bg-white p-4 shadow-sm";
-const azul = "w-full rounded-xl bg-[#1479c4] py-3 text-base font-extrabold text-white active:brightness-110 disabled:opacity-50";
-const borde = "w-full rounded-xl border-2 border-[#1479c4] bg-white py-2.5 text-sm font-extrabold text-[#0f5f9c] active:bg-slate-50";
-const enlace = "py-2 text-sm font-bold text-[#0f5f9c] underline";
+const inp = "l-in mt-1";
+const chico = "l-in !w-20 !px-2 text-center";
+const lbl = "block font-bold";
+const tarjeta = "l-carta";
+const azul = "l-b";
+const borde = "l-g";
+const enlace = "py-2 font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]";
 
 type Linea = LineaPropuesta & { key: number; lista: boolean; precio: string; unidad: string; esNuevo: boolean; aMano: boolean };
 type Cabeza = { proveedor: string; rut: string; tipo: TipoDoc; numero: string; fecha: string; total: string; iva: number };
@@ -132,14 +132,14 @@ export default function Documento({ productos, insumos, proveedores, hayLector }
   if (!cab) {
     return (
       <section className={tarjeta}>
-        <h2 className="text-base font-extrabold text-slate-900">Con boleta, factura o vale</h2>
-        <p className="mt-0.5 text-sm text-slate-500">{hayLector ? "Saca una foto derecha, con todo el papel a la vista. Después revisas antes de sumar." : "Saca una foto para guardarla y escribe los productos."}</p>
-        {listo && <p role="status" className="mt-3 rounded-xl bg-green-100 px-4 py-3 text-sm font-bold text-green-800">{listo}</p>}
-        {aviso && <p role="alert" className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900 ring-1 ring-amber-200">{aviso}</p>}
+        <h2 className="text-xl">Con boleta o factura</h2>
+        {!hayLector && <p className="mt-0.5 text-slate-500">La foto se guarda y tú escribes los productos.</p>}
+        {listo && <p role="status" className="mt-3 rounded-2xl bg-[#dff4e6] px-4 py-3 font-bold text-[#125c30]">{listo}</p>}
+        {aviso && <p role="alert" className="mt-3 rounded-2xl bg-[#ffe2bd] px-4 py-3 font-bold text-[#5a3000]">{aviso}</p>}
         <button type="button" disabled={leyendo} onClick={() => camara.current?.click()} className={`mt-3 ${azul}`}>{leyendo ? "Leyendo la foto…" : "📷 Sacar foto"}</button>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <button type="button" disabled={leyendo} onClick={() => galeria.current?.click()} className={borde}>Elegir de la galería</button>
-          <button type="button" disabled={leyendo} onClick={() => { setAviso(""); aMano(); }} className={borde}>Escribirla</button>
+        <div className="mt-2 flex justify-around">
+          <button type="button" disabled={leyendo} onClick={() => galeria.current?.click()} className={enlace}>Galería</button>
+          <button type="button" disabled={leyendo} onClick={() => { setAviso(""); aMano(); }} className={enlace}>Escribirla</button>
         </div>
         <input ref={camara} type="file" accept="image/*" capture="environment" className="hidden" aria-label="Sacar foto" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; conFoto(f); }} />
         <input ref={galeria} type="file" accept="image/*" className="hidden" aria-label="Elegir foto" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; conFoto(f); }} />
@@ -175,11 +175,11 @@ export default function Documento({ productos, insumos, proveedores, hayLector }
     <div className="space-y-3">
       <section className={tarjeta}>
         <div className="flex items-start justify-between gap-2">
-          <h2 className="text-base font-extrabold text-slate-900">{leida ? "Revisa lo que se leyó" : "Escribe la compra"}</h2>
+          <h2 className="text-xl">{leida ? "Revisa lo que se leyó" : "Escribe la compra"}</h2>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {foto && <a href={foto} target="_blank" rel="noreferrer"><img src={foto} alt="Foto del documento" className="h-14 w-14 rounded-lg object-cover ring-1 ring-slate-200" /></a>}
         </div>
-        {aviso && <p role="alert" className="mt-2 rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900 ring-1 ring-amber-200">{aviso}</p>}
+        {aviso && <p role="alert" className="mt-2 rounded-2xl bg-[#ffe2bd] px-4 py-3 font-bold text-[#5a3000]">{aviso}</p>}
         <div className="mt-2 grid grid-cols-2 gap-2">
           <label className={`${lbl} col-span-2`}>Proveedor
             <input list="proveedores" value={cab.proveedor} maxLength={80} onChange={(e) => setCab({ ...cab, proveedor: e.target.value })} className={inp} />
@@ -196,7 +196,7 @@ export default function Documento({ productos, insumos, proveedores, hayLector }
             <input value={cab.total && N(entero(cab.total))} inputMode="numeric" placeholder="Pesos" onChange={(e) => setCab({ ...cab, total: e.target.value, iva: 0 })} onBlur={() => verSalidas(entero(cab.total))} className={`${inp} font-bold`} />
           </label>
         </div>
-        <p className="mt-2 text-xs text-slate-500">{cab.tipo === "factura" ? `Factura: ${pesos(cab.iva || ivaDe(total))} de IVA quedan anotados para el F29.` : cab.tipo === "vale" ? "Un vale suma stock y costo, pero no sirve para el IVA." : "Una boleta no sirve para recuperar el IVA."}</p>
+        {cab.tipo === "factura" && total > 0 && <p className="mt-2 text-slate-500">IVA {pesos(cab.iva || ivaDe(total))}</p>}
       </section>
 
       {lineas.map((l, i) => (
@@ -206,11 +206,11 @@ export default function Documento({ productos, insumos, proveedores, hayLector }
       <button type="button" onClick={() => setLineas((ls) => [...ls, nueva()])} className={borde}>+ Agregar otro producto</button>
 
       <section className={tarjeta}>
-        <div className="flex items-center justify-between text-sm"><span className="text-slate-600">Los productos suman</span><b className="text-slate-900">{pesos(suma)}</b></div>
+        <div className="flex items-baseline justify-between"><span>Los productos suman</span><b className="l-num text-xl">{pesos(suma)}</b></div>
         {total > 0 && suma > 0 && (factor != null
-          ? <p className="mt-1 text-sm font-bold text-green-700">{factor === 1 ? "Calza con el total." : "Calza con el total, sumando el IVA."}</p>
-          : <p className="mt-1 text-sm font-bold text-amber-800">No calza con el total de {pesos(total)}. Revisa las cantidades y los montos.</p>)}
-        <p className="mt-4 text-sm font-extrabold text-slate-900">¿Cómo se pagó?</p>
+          ? <p className="mt-1 font-bold text-[#125c30] dark:text-green-400">{factor === 1 ? "Calza con el total." : "Calza con el total, sumando el IVA."}</p>
+          : <p className="mt-1 font-bold text-[#8a4a00] dark:text-[#ffc27a]">No calza con el total de {pesos(total)}. Revisa las cantidades y los montos.</p>)}
+        <h2 className="mt-4 text-xl">¿Cómo se pagó?</h2>
         <div className="mt-2 grid gap-2">
           {salidas.map((s) => (
             <Opc key={s.id} marcado={medio === "ya_anotado" && gastoId === s.id} onClick={() => { setMedio("ya_anotado"); setGastoId(s.id); }}>
@@ -221,10 +221,10 @@ export default function Documento({ productos, insumos, proveedores, hayLector }
             <Opc key={m} marcado={medio === m} onClick={() => { setMedio(m); setGastoId(""); }}>{MEDIOS_COMPRA[m]}</Opc>
           ))}
         </div>
-        {medio === "efectivo" && <p className="mt-2 text-xs text-slate-500">Sale de la caja ahora. No la anotes otra vez como movimiento.</p>}
+        {medio === "efectivo" && <p className="mt-2 text-slate-500">Se descuenta sola de la caja.</p>}
       </section>
 
-      {igual && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900 ring-1 ring-amber-200">Si de verdad son dos compras distintas, toca el botón otra vez.</p>}
+      {igual && <p className="rounded-2xl bg-[#ffe2bd] px-4 py-3 font-bold text-[#5a3000]">Si de verdad son dos compras distintas, toca el botón otra vez.</p>}
       <button type="button" disabled={Boolean(problema) || pendiente} onClick={enviar} className={azul}>
         {pendiente ? "Guardando…" : problema ?? (alLocal > 0 ? `Sumar ${N(alLocal)} al stock${aFabrica ? ` y ${aFabrica} a insumos` : ""}` : aFabrica ? "Sumar a los insumos" : "Guardar la compra")}
       </button>
@@ -235,7 +235,7 @@ export default function Documento({ productos, insumos, proveedores, hayLector }
 
 function Opc({ marcado, onClick, children }: { marcado: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-pressed={marcado} onClick={onClick} className={`rounded-xl border-2 px-3 py-2.5 text-left text-sm font-bold ${marcado ? "border-[#1479c4] bg-sky-50 text-[#0d4f84]" : "border-slate-200 bg-white text-slate-700"}`}>{children}</button>
+    <button type="button" aria-pressed={marcado} onClick={onClick} className="l-op text-left leading-tight">{children}</button>
   );
 }
 
@@ -253,11 +253,11 @@ function FichaLinea({ l, n, productos, insumos, nombre, cambiar, quitar }: {
     return (
       <section className={`${tarjeta} flex items-center justify-between gap-3 py-3`}>
         <div className="min-w-0">
-          <p className="truncate text-sm font-extrabold text-slate-900">{l.destino === "nada" ? l.texto : titulo}{l.esNuevo && l.destino !== "nada" && <span className="ml-1.5 rounded-full bg-sky-100 px-2 py-0.5 text-[11px] text-sky-800">Nuevo</span>}</p>
-          <p className="text-xs text-slate-500">{l.destino === "nada" ? "No va al stock" : `${N(l.cajas)} de ${N(l.porCaja)}${fab ? ", insumo de la fábrica" : ""}`}</p>
+          <p className="truncate font-bold">{l.destino === "nada" ? l.texto : titulo}{l.esNuevo && l.destino !== "nada" && <span className="ml-1.5 l-tag">Nuevo</span>}</p>
+          <p className="text-sm text-slate-500">{l.destino === "nada" ? "No va al stock" : `${N(l.cajas)} de ${N(l.porCaja)}${fab ? ", insumo de la fábrica" : ""}`}</p>
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          {l.destino !== "nada" && <b className="text-base text-slate-900">+{N(unidades)}{fab && unidad !== "unidad" ? ` ${unidad}` : ""}</b>}
+          {l.destino !== "nada" && <b className="l-num text-xl">+{N(unidades)}{fab && unidad !== "unidad" ? ` ${unidad}` : ""}</b>}
           <button type="button" onClick={() => cambiar({ lista: false })} className={enlace} aria-label={`Cambiar ${titulo || l.texto}`}>Cambiar</button>
         </div>
       </section>
@@ -274,7 +274,7 @@ function FichaLinea({ l, n, productos, insumos, nombre, cambiar, quitar }: {
 
   return (
     <section className={tarjeta} aria-label={`Producto ${n}`}>
-      {l.aMano ? <p className="text-xs font-bold text-slate-500">Producto {n}</p> : <p className="text-sm text-slate-600">En el papel dice “<b>{l.texto}</b>”</p>}
+      {l.aMano ? <h2 className="text-lg">Producto {n}</h2> : <h2 className="text-lg leading-tight">{l.texto}</h2>}
       <div className="mt-2 grid grid-cols-2 gap-2">
         <Opc marcado={!fab} onClick={() => cambiar({ destino: "local", esNuevo: !l.productoId && !l.aMano })}>Para vender aquí</Opc>
         <Opc marcado={fab} onClick={() => cambiar({ destino: "fabrica", esNuevo: !l.materiaId && !l.aMano })}>Insumo de la fábrica</Opc>
@@ -291,21 +291,21 @@ function FichaLinea({ l, n, productos, insumos, nombre, cambiar, quitar }: {
         </select>
       </label>
       {l.esNuevo && (
-        <div className="mt-2 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
-          <p className="text-sm font-bold text-amber-900">No está en el inventario. Se crea al guardar.</p>
+        <div className="mt-3">
+          <span className="l-tag">Producto nuevo</span>
           <label className={`${lbl} mt-2`}>Nombre<input value={l.nombre} maxLength={80} onChange={(e) => cambiar({ nombre: e.target.value })} className={inp} /></label>
           {fab
             ? <label className={`${lbl} mt-2`}>Se cuenta en<select value={l.unidad} onChange={(e) => cambiar({ unidad: e.target.value })} className={inp}>{UNIDADES_INSUMO.map((u) => <option key={u} value={u}>{u === "unidad" ? "unidades" : u}</option>)}</select></label>
-            : <label className={`${lbl} mt-2`}>Precio de venta de cada uno<input value={l.precio && N(entero(l.precio))} inputMode="numeric" placeholder="Pesos" onChange={(e) => cambiar({ precio: e.target.value })} className={inp} /></label>}
+            : <label className={`${lbl} mt-2`}>Precio de venta<input value={l.precio && N(entero(l.precio))} inputMode="numeric" placeholder="Pesos" onChange={(e) => cambiar({ precio: e.target.value })} className={inp} /></label>}
         </div>
       )}
       <div className="mt-3 flex flex-wrap items-end gap-x-3 gap-y-2">
         <label className={lbl}>Cajas o packs<input defaultValue={l.cajas} inputMode="decimal" onChange={(e) => cambiar({ cajas: decimal(e.target.value) })} className={`mt-1 block ${chico}`} /></label>
         <label className={lbl}>Cada una trae<input defaultValue={l.porCaja} inputMode="decimal" onChange={(e) => cambiar({ porCaja: decimal(e.target.value) })} className={`mt-1 block ${chico}`} /></label>
-        <label className={lbl}>Monto de la línea<input value={l.total ? N(l.total) : ""} inputMode="numeric" placeholder="Pesos" onChange={(e) => cambiar({ total: entero(e.target.value) })} className={`mt-1 block ${chico} w-28`} /></label>
+        <label className={lbl}>Monto de la línea<input value={l.total ? N(l.total) : ""} inputMode="numeric" placeholder="Pesos" onChange={(e) => cambiar({ total: entero(e.target.value) })} className={`mt-1 block ${chico} !w-32`} /></label>
       </div>
-      <p className="mt-2 text-sm text-slate-600">Son <b className="text-slate-900">{N(unidades)} {enUnidad}</b>. La próxima vez me acuerdo.</p>
-      <button type="button" disabled={Boolean(falta)} onClick={() => cambiar({ lista: true })} className={`mt-2 ${borde} disabled:border-slate-300 disabled:text-slate-400`}>{falta ?? "Está bien"}</button>
+      <p className="mt-3">Son <b className="l-num text-xl">{N(unidades)}</b> {enUnidad}</p>
+      <button type="button" disabled={Boolean(falta)} onClick={() => cambiar({ lista: true })} className={`mt-2 ${borde} disabled:border-slate-300 disabled:text-slate-500`}>{falta ?? "Está bien"}</button>
       <div className="mt-1 flex justify-between">
         <button type="button" onClick={() => cambiar({ destino: "nada", lista: true, texto: l.texto || l.nombre || "Otro gasto" })} disabled={l.total <= 0} className={`${enlace} disabled:text-slate-400`}>No va al stock</button>
         {quitar && <button type="button" onClick={quitar} className={enlace}>Quitar</button>}

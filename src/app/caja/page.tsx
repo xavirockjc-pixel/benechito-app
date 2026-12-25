@@ -10,6 +10,7 @@ import { pagoDelTurno } from "@/lib/dominio/caja-turno";
 import BotonEnviar from "@/app/_shared/BotonEnviar";
 import { ESCALONES_LOCAL } from "@/lib/dominio/precios";
 import { promosQueAlcanzan } from "@/lib/dominio/venta-local";
+import { fotoCorta, fotoProducto } from "@/lib/dominio/fotos-producto";
 import CajaPOS from "./CajaPOS";
 import AbrirCajaEfectivo from "./AbrirCajaEfectivo";
 import MovCajaLocalForm from "./MovCajaLocalForm";
@@ -30,46 +31,26 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
 
     return (
       <div className="mx-auto max-w-sm">
-        <h1 className="text-xl font-extrabold text-slate-900">Abrir el día</h1>
-        <p className="mt-1 text-sm text-slate-500">Dos pasos sencillos para partir.</p>
+        <h1>Abrir el día</h1>
 
-        {/* Paso 1 — Caja Vecina */}
-        <div className={`mt-4 rounded-2xl border p-4 shadow-sm ${vecinaAbierta ? "border-emerald-200 bg-emerald-50" : "border-violet-300 bg-violet-50"}`}>
-          <p className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-            <span className={`grid h-6 w-6 place-items-center rounded-full text-xs text-white ${vecinaAbierta ? "bg-emerald-500" : "bg-violet-500"}`}>{vecinaAbierta ? "✓" : "1"}</span>
-            🏧 Caja Vecina
-          </p>
-          {vecinaAbierta ? (
-            <p className="mt-2 text-sm font-bold text-emerald-700">{turnoCV.abiertaDesdeAntes ? "La Caja Vecina quedó abierta de un día anterior: ciérrala en Caja Vecina." : "Ya abriste la Caja Vecina hoy. 👍"}</p>
-          ) : (
-            <>
-              <p className="mt-2 text-xs text-slate-600">Primero abre la Caja Vecina: anota el <b>cupo disponible en la máquina</b> y el <b>efectivo que tienes para girar</b>, y saca la foto del cupo.</p>
-              <Link href="/caja/vecina" className="mt-3 block rounded-xl bg-violet-600 py-3 text-center text-base font-extrabold text-white active:brightness-110">
-                Abrir Caja Vecina →
-              </Link>
-            </>
-          )}
+        <div className="l-carta mt-4">
+          <h2 className="flex items-center gap-2.5 text-lg"><Paso n={1} listo={vecinaAbierta} />Caja Vecina</h2>
+          {!vecinaAbierta ? <Link href="/caja/vecina" className="l-b mt-3">Abrir Caja Vecina</Link>
+            : turnoCV.abiertaDesdeAntes && <p className="mt-2 font-bold text-[#8a4a00]">Quedó abierta de otro día. <Link href="/caja/vecina" className="underline">Cerrarla</Link></p>}
         </div>
 
-        {/* Paso 2 — Caja del local */}
-        <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-            <span className="grid h-6 w-6 place-items-center rounded-full bg-[#1479c4] text-xs text-white">2</span>
-            🧾 Caja del local
-          </p>
-          <p className="mt-2 text-xs text-slate-600">Confirma el <b>efectivo que quedó en la caja</b> al último cierre (el efectivo de cambio con el que partes). Si después agregas o sacas plata, regístralo como movimiento.</p>
+        <div className="l-carta mt-3">
+          <h2 className="flex items-center gap-2.5 text-lg"><Paso n={2} />Caja del local</h2>
+          <p className="mt-1 text-slate-500">Cuenta el efectivo que hay en la caja.</p>
           <form action={abrirCaja} className="mt-3">
             <AbrirCajaEfectivo quedo={quedo ? { monto: quedo.monto, exacto: quedo.exacto, fecha: quedoFecha } : null} />
-            <BotonEnviar className="mt-4 w-full rounded-xl bg-[#1479c4] py-3 text-base font-extrabold text-white shadow-sm active:brightness-110 disabled:opacity-60" enviando="Abriendo…">
+            <BotonEnviar className="l-b mt-4" enviando="Abriendo…">
               Abrir caja del local
             </BotonEnviar>
           </form>
-          {!vecinaAbierta && <p className="mt-2 text-center text-[11px] text-amber-600">💡 Mejor abre primero la Caja Vecina (paso 1).</p>}
         </div>
 
-        <Link href="/caja/llego" className="mt-3 block rounded-xl border border-slate-300 bg-white py-2.5 text-center text-sm font-bold text-slate-700 active:bg-slate-50">
-          📦 Llegó mercadería
-        </Link>
+        <Link href="/caja/llego" className="mt-4 block py-2 text-center font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Llegó mercadería</Link>
       </div>
     );
   }
@@ -141,8 +122,13 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
       escalera: promo && escalera.length === 0 ? escaleraPromo(p.id) : escalera,
       // De una promo se muestra cuántas alcanzan con lo que trae.
       stock: promosQueAlcanzan(p.componentesPromo, stockPorSku) ?? stockDe.get(p.id) ?? 0,
+      fotoUrl: fotoCorta(p.id, p.fotoUrl),
     };
   });
+  // Primero lo que más se ha vendido hoy, después lo que hay en stock.
+  const vendidoHoy = new Map<string, number>();
+  for (const v of ventas) for (const it of v.items) if (it.productoId) vendidoHoy.set(it.productoId, (vendidoHoy.get(it.productoId) ?? 0) + it.cantidad);
+  productos.sort((a, b) => (vendidoHoy.get(b.id) ?? 0) - (vendidoHoy.get(a.id) ?? 0) || Number(b.stock > 0) - Number(a.stock > 0) || a.nombre.localeCompare(b.nombre, "es"));
 
   const totalVendido = ventas.reduce((s, v) => s + Number(v.total), 0);
   const nVentas = ventas.length;
@@ -169,7 +155,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
     for (const it of v.items) {
       const key = it.productoId ?? it.nombre;
       const nombreLimpio = it.producto?.nombre ?? it.nombre;
-      const row = porProducto.get(key) ?? { nombre: nombreLimpio, fotoUrl: it.producto?.fotoUrl ?? null, cantidad: 0, total: 0, precios: new Set<number>() };
+      const row = porProducto.get(key) ?? { nombre: nombreLimpio, fotoUrl: it.productoId ? fotoCorta(it.productoId, it.producto?.fotoUrl ?? null) : null, cantidad: 0, total: 0, precios: new Set<number>() };
       row.cantidad += it.cantidad;
       row.total += it.cantidad * Number(it.precioUnit);
       row.precios.add(Number(it.precioUnit));
@@ -184,169 +170,124 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
   const diaApertura = new Date(sesion.fechaApertura).toLocaleDateString("es-CL", { weekday: "long", day: "2-digit", month: "long" });
 
   return (
-    <div>
-      {nOtrasAbiertas > 0 && (
-        <div className="mb-4 rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm font-bold text-rose-800">
-          ⚠️ Quedó {nOtrasAbiertas === 1 ? "otra caja abierta" : `${nOtrasAbiertas} cajas más abiertas`} (se abrió dos veces). Estás viendo la más antigua: ciérrala y después cierra la otra, para que los montos no se mezclen.
-        </div>
-      )}
+    <div className="space-y-6">
+      {nOtrasAbiertas > 0 && <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 font-bold text-red-800">Hay {nOtrasAbiertas === 1 ? "otra caja abierta" : `${nOtrasAbiertas} cajas más abiertas`}. Cierra esta y después la otra.</p>}
       {abiertaDiaAnterior && (
-        <div className="mb-4 flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm font-bold text-amber-800">⚠️ Esta caja quedó abierta desde el <span className="capitalize">{diaApertura}</span>. Ciérrala para empezar el día de hoy.</p>
-          <Link href="/caja/cierre" className="shrink-0 rounded-lg bg-amber-600 px-4 py-2.5 text-center text-sm font-extrabold text-white active:brightness-110">🧾 Cerrar esa caja</Link>
-        </div>
+        <Link href="/caja/cierre" className="flex items-center justify-between gap-3 rounded-2xl bg-[#ffe2bd] px-4 py-3 font-bold text-[#5a3000]">
+          <span>Esta caja quedó abierta el {diaApertura}</span><span className="shrink-0 font-extrabold underline">Cerrarla</span>
+        </Link>
       )}
 
-      {/* Resumen que se va sumando solo: total del día + cada medio por separado. */}
-      <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-        <div className="flex items-end justify-between gap-2">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Vendido hoy · {nVentas} {nVentas === 1 ? "venta" : "ventas"}</p>
-            <p className="text-3xl font-extrabold text-[#1479c4]">{fmtCLP(totalVendido)}</p>
-          </div>
-          <div className="flex gap-2">
-            <Link href="/caja/llego" aria-label="Llegó mercadería" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-700 active:bg-slate-50">
-              📦
-            </Link>
-            <Link href="/caja/cierre" className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white active:brightness-110">
-              🧾 Cerrar
-            </Link>
-          </div>
-        </div>
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          <MedioStat emoji="💵" label="Efectivo" valor={fmtCLP(totEfectivo)} color="text-emerald-700" bg="bg-emerald-50" />
-          <MedioStat emoji="📲" label="Transferencia" valor={fmtCLP(totTransfer)} color="text-sky-700" bg="bg-sky-50" />
-          <MedioStat emoji="💳" label="Débito" valor={fmtCLP(totDebito)} color="text-violet-700" bg="bg-violet-50" />
-        </div>
-        {totOtros > 0 && (
-          <p className="mt-2 text-center text-xs text-slate-500">+ otros medios: <b className="text-slate-700">{fmtCLP(totOtros)}</b></p>
-        )}
-        <p className="mt-2 text-center text-[11px] text-slate-400">Fondo de caja: {fmtCLP(Number(sesion.fondoInicial))}</p>
+      <div className="flex items-center justify-between gap-3">
+        <h1>Nueva venta</h1>
+        <Link href="/caja/cierre" className="rounded-xl border-2 border-slate-300 px-4 py-2 font-extrabold">Cerrar caja</Link>
       </div>
 
       <CajaPOS productos={productos} clientes={clientes} errorFactura={sp.error === "factura"} />
 
-      {/* Acceso fácil para ponerle foto a cada producto (se ven en el detalle de ventas). */}
-      <Link href="/caja/fotos" className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 active:bg-slate-50">
-        <span>📷 Fotos de productos <span className="font-normal text-slate-400">({conFoto}/{prods.length})</span></span>
-        <span className="text-slate-400">→</span>
-      </Link>
+      <RetirosDepto destino="local" acento="#1479c4" />
 
-      {/* Vendido por producto (hoy): cuántas unidades y a qué precio, con su imagen. */}
-      {productosVendidos.length > 0 && (
-        <details open className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <summary className="cursor-pointer text-sm font-extrabold text-slate-900">📦 Vendido por producto (hoy) <span className="text-xs font-normal text-slate-400">({productosVendidos.length})</span></summary>
-          <ul className="mt-3 space-y-2">
-            {productosVendidos.map((p, i) => (
-              <li key={i} className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/60 p-2">
-                <ProdFoto fotoUrl={p.fotoUrl} nombre={p.nombre} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold text-slate-900">{p.nombre}</p>
-                  <p className="text-xs text-slate-500">
-                    {[...p.precios].sort((a, b) => a - b).map((pr) => fmtCLP(pr)).join(" · ")}
-                  </p>
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="text-lg font-extrabold leading-none text-[#1479c4]">{p.cantidad}</p>
-                  <p className="text-[11px] text-slate-400">{fmtCLP(p.total)}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      {/* Historial de ventas: desplegable, cada venta abre su detalle con imágenes. */}
-      <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-extrabold text-slate-900">🧾 Historial de ventas <span className="text-xs font-normal text-slate-400">({nVentas})</span></h2>
-          <Link href="/admin/caja" className="shrink-0 rounded-lg bg-[#1479c4]/10 px-3 py-1.5 text-xs font-bold text-[#1479c4]">📅 Ver por día</Link>
+      {/* Lo del día: se ve el total, y el resto al abrir. */}
+      <section className="l-carta">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <p className="font-bold text-slate-500">Vendido hoy</p>
+            <p className="l-num text-[34px] leading-none text-[#1479c4]">{fmtCLP(totalVendido)}</p>
+          </div>
+          <p className="font-bold text-slate-500">{nVentas} {nVentas === 1 ? "venta" : "ventas"}</p>
         </div>
-        {ventas.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-500">Aún no hay ventas hoy.</p>
-        ) : (
-          <ul className="mt-2 space-y-1.5">
-            {ventas.slice(0, 40).map((v) => {
-              const medio = v.pagos[0]?.medio ?? "";
-              const medioEmoji = medio === "efectivo" ? "💵" : medio === "transferencia" ? "📲" : medio === "debito" ? "💳" : "🧾";
-              const hora = new Date(v.fecha).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
-              return (
-                <li key={v.id} className="rounded-xl border border-slate-100">
-                  <details>
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-2.5">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="text-base">{medioEmoji}</span>
-                        <span className="min-w-0">
-                          <span className="font-bold text-slate-900">{fmtCLP(Number(v.total))}</span>
-                          <span className="ml-1 text-xs text-slate-400">· {v.items.reduce((s, it) => s + it.cantidad, 0)} art.</span>
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-xs text-slate-400">{hora}</span>
-                    </summary>
-                    <div className="border-t border-slate-100 px-2.5 py-2">
-                      {v.items.length === 0 ? (
-                        <p className="text-xs text-slate-400">Sin detalle de productos.</p>
-                      ) : (
-                        <ul className="space-y-1.5">
-                          {v.items.map((it) => (
-                            <li key={it.id} className="flex items-center gap-2">
-                              <ProdFoto fotoUrl={it.producto?.fotoUrl ?? null} nombre={it.producto?.nombre ?? it.nombre} small />
-                              <span className="min-w-0 flex-1 truncate text-sm text-slate-700">{it.producto?.nombre ?? it.nombre}</span>
-                              <span className="shrink-0 text-xs text-slate-500">{it.cantidad} × {fmtCLP(Number(it.precioUnit))}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      <p className="mt-1.5 text-xs text-slate-400">
-                        {medioPagoLabel[medio] ?? medio} · {v.negocio?.nombreNegocio && v.negocio.nombreNegocio !== "Consumidor Final" ? v.negocio.nombreNegocio : "Mostrador"}
-                      </p>
-                      <CorregirVenta ventaId={v.id} medioActual={medio} />
-                    </div>
-                  </details>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-200 pt-3">
+          {([["Efectivo", totEfectivo], ["Débito", totDebito], ["Transferencia", totTransfer]] as const).map(([l, v]) => (
+            <div key={l}><dt className="text-sm text-slate-500">{l}</dt><dd className="l-num text-lg">{fmtCLP(v)}</dd></div>
+          ))}
+        </dl>
+        {totOtros > 0 && <p className="mt-1 text-sm text-slate-500">Otros medios {fmtCLP(totOtros)}</p>}
 
-        {movsCaja.length > 0 && (
-          <details className="mt-3 border-t border-slate-100 pt-2">
-            <summary className="cursor-pointer text-xs font-bold text-slate-600">💵 Movimientos de dinero de hoy ({movsCaja.length})</summary>
-            <ul className="mt-1 divide-y divide-slate-100 text-sm">
-              {movsCaja.map((m) => (
-                <li key={m.id} className="flex items-center justify-between gap-2 py-1.5">
-                  <span className="min-w-0 truncate text-slate-700">{m.tipo === "ingreso" ? "➕" : "➖"} {m.concepto}</span>
-                  <span className={`shrink-0 font-bold ${m.tipo === "ingreso" ? "text-emerald-600" : "text-rose-600"}`}>{m.tipo === "ingreso" ? "+" : "−"}{fmtCLP(Number(m.monto))}</span>
+        {productosVendidos.length > 0 && (
+          <details className="l-mas mt-3 border-t border-slate-200 pt-3">
+            <summary>Qué se vendió</summary>
+            <ul className="mt-2 divide-y divide-slate-200">
+              {productosVendidos.map((p, i) => (
+                <li key={i} className="flex items-center gap-3 py-2">
+                  <ProdFoto fotoUrl={p.fotoUrl} nombre={p.nombre} />
+                  <span className="min-w-0 flex-1 truncate font-bold">{p.nombre}</span>
+                  <span className="shrink-0 text-right"><b className="l-num block text-lg leading-tight">{p.cantidad}</b><span className="text-sm text-slate-500">{fmtCLP(p.total)}</span></span>
                 </li>
               ))}
             </ul>
           </details>
         )}
-        <p className="mt-2 text-[11px] text-slate-400">¿Hubo un error en una venta? Ábrela y toca <b>✏️ Corregir</b> (anular o cambiar el medio) con la clave del dueño.</p>
+
+        {ventas.length > 0 && (
+          <details className="l-mas mt-3 border-t border-slate-200 pt-3">
+            <summary>Ventas, y corregir una</summary>
+            <ul className="mt-2 divide-y divide-slate-200">
+              {ventas.slice(0, 40).map((v) => {
+                const medio = v.pagos[0]?.medio ?? "";
+                const cliente = v.negocio?.nombreNegocio !== "Consumidor Final" ? v.negocio?.nombreNegocio : null;
+                const hora = new Date(v.fecha).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false });
+                return (
+                  <li key={v.id}>
+                    <details>
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-3">
+                        <span><b className="l-num text-lg">{fmtCLP(Number(v.total))}</b> <span className="text-sm text-slate-500">{[medioPagoLabel[medio] ?? medio, cliente].filter(Boolean).join(" · ")}</span></span>
+                        <span className="shrink-0 text-sm text-slate-500">{hora}</span>
+                      </summary>
+                      <div className="pb-3">
+                        <ul className="space-y-1.5">
+                          {v.items.map((it) => (
+                            <li key={it.id} className="flex items-center gap-2">
+                              <ProdFoto fotoUrl={it.productoId ? fotoCorta(it.productoId, it.producto?.fotoUrl ?? null) : null} nombre={it.producto?.nombre ?? it.nombre} small />
+                              <span className="min-w-0 flex-1 truncate">{it.producto?.nombre ?? it.nombre}</span>
+                              <span className="shrink-0 text-sm text-slate-500">{it.cantidad} × {fmtCLP(Number(it.precioUnit))}</span>
+                            </li>
+                          ))}
+                        </ul>
+                        <CorregirVenta ventaId={v.id} medioActual={medio} />
+                      </div>
+                    </details>
+                  </li>
+                );
+              })}
+            </ul>
+            <Link href="/admin/caja" className="mt-1 inline-block py-2 font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Ver otros días</Link>
+          </details>
+        )}
+
+        <details className="l-mas mt-3 border-t border-slate-200 pt-3">
+          <summary>Fondo y movimientos de dinero</summary>
+          <ul className="mt-2 divide-y divide-slate-200">
+            <li className="flex justify-between gap-2 py-2"><span>Con lo que se abrió</span><b>{fmtCLP(Number(sesion.fondoInicial))}</b></li>
+            {movsCaja.map((m) => (
+              <li key={m.id} className="flex justify-between gap-2 py-2">
+                <span className="min-w-0 truncate">{m.concepto}</span>
+                <b className={`shrink-0 ${m.tipo === "ingreso" ? "text-emerald-700" : "text-rose-700"}`}>{m.tipo === "ingreso" ? "+" : "−"}{fmtCLP(Number(m.monto))}</b>
+              </li>
+            ))}
+          </ul>
+        </details>
       </section>
 
-      <div className="mt-4"><MovCajaLocalForm /></div>
-
-      <RetirosDepto destino="local" acento="#1479c4" />
+      <MovCajaLocalForm />
+      <Link href="/caja/fotos" className="block text-center font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Poner fotos a los productos ({conFoto} de {prods.length})</Link>
     </div>
   );
 }
 
-function MedioStat({ emoji, label, valor, color, bg }: { emoji: string; label: string; valor: string; color: string; bg: string }) {
-  return (
-    <div className={`rounded-xl ${bg} px-2 py-2 text-center`}>
-      <p className="text-[11px] font-bold text-slate-500">{emoji} {label}</p>
-      <p className={`mt-0.5 text-sm font-extrabold ${color}`}>{valor}</p>
-    </div>
-  );
-}
-
-// Imagen del producto si existe; si no, un emoji de helado como marcador.
+// Foto del producto: la que subieron o el recorte de la marca; si no hay, su inicial.
 function ProdFoto({ fotoUrl, nombre, small }: { fotoUrl: string | null; nombre: string; small?: boolean }) {
-  const size = small ? "h-8 w-8" : "h-11 w-11";
-  if (fotoUrl) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={fotoUrl} alt={nombre} className={`${size} shrink-0 rounded-lg object-cover`} />;
-  }
-  return <span className={`${size} grid shrink-0 place-items-center rounded-lg bg-slate-100 text-lg`}>🍦</span>;
+  const size = small ? "h-9 w-9" : "h-12 w-12";
+  const foto = fotoProducto(nombre, fotoUrl);
+  return (
+    <span className={`${size} grid shrink-0 place-items-center overflow-hidden rounded-xl`} style={{ background: foto?.fondo ?? "#d6ecfb" }}>
+      {foto
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img src={foto.src} alt="" className={foto.recorte ? "h-[90%] w-[90%] object-contain" : "h-full w-full object-cover"} />
+        : <span className="l-num text-[#0f5e9c]">{nombre.slice(0, 1)}</span>}
+    </span>
+  );
+}
+
+function Paso({ n, listo = false }: { n: number; listo?: boolean }) {
+  return <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-white ${listo ? "bg-[#1c8a4a]" : "bg-[#1479c4]"}`}>{listo ? "✓" : n}</span>;
 }
