@@ -13,6 +13,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // Genera un build autocontenido para Docker/VPS (imagen liviana).
   output: "standalone",
+  // Las fotos de boletas y facturas pesan más que el límite normal (1 MB).
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

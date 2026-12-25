@@ -77,7 +77,7 @@ export async function reiniciarAreas(areas: Set<string>): Promise<void> {
       await tx.movimientoBodega.deleteMany({});
       await tx.movimientoStock.deleteMany({});
       await tx.reposicion.deleteMany({});
-      await tx.stock.updateMany({ data: { cantidad: 0 } });
+      await tx.stock.updateMany({ data: { cantidad: 0, contadoEn: null } });
       await tx.stockSabor.updateMany({ data: { cantidad: 0 } });
     }
     // 5) INSUMOS — consumos y stock de materias primas a 0.
@@ -88,6 +88,7 @@ export async function reiniciarAreas(areas: Set<string>): Promise<void> {
     // 6) LOCAL / CAJA — movimientos de caja caen con la sesión.
     if (has("local")) {
       await tx.sesionCaja.deleteMany({});
+      await tx.documentoCompra.deleteMany({});
       await tx.movimientoCajaVecina.deleteMany({});
     }
     // 7) EQUIPO — asistencia y movimientos de pago.

@@ -175,7 +175,7 @@ export async function GET(req: NextRequest) {
   // Cosas anotadas que mueven stock y no se confirmaron ("llegó leche"…).
   const porConfirmar = await safe(() => prisma.nota.count({ where: { accionEstado: "sugerida" } }), 0);
   // Salidas de bodega con destino, sin confirmar (¿se vendió? ¿a quién?).
-  const salidasPend = await safe(() => prisma.salidaBodega.count({ where: { estado: "pendiente" } }), 0);
+  const salidasPend = await safe(() => prisma.salidaBodega.count({ where: { estado: "pendiente", paraLocal: false } }), 0);
 
   // Trabajos varios del vendedor hoy (fletes, arreglos, compras, mantención…).
   const trabajosHoy = await safe(

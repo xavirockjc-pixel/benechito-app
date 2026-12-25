@@ -55,7 +55,7 @@ export default async function CierreCajaPage({ searchParams }: { searchParams?: 
         {otrosVentas > 0 && <p className="mt-2 text-center text-xs text-slate-500">+ otros medios: <b className="text-slate-700">{fmtCLP(otrosVentas)}</b></p>}
       </section>
 
-      <Link href="/caja/cierre-stock" className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#1479c4]/30 bg-[#1479c4]/5 px-4 py-3 text-sm font-bold text-[#1479c4]">
+      <Link href="/caja/stock?contar=hoy" className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#1479c4]/30 bg-[#1479c4]/5 px-4 py-3 text-sm font-bold text-[#1479c4]">
         <span>🧾 Cerrar también la mercadería (contar stock)</span>
         <span>→</span>
       </Link>
