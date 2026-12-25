@@ -49,6 +49,7 @@ export async function reiniciarAreas(areas: Set<string>): Promise<void> {
       await tx.documentoVenta.deleteMany({});
       await tx.pago.deleteMany({});
       await tx.venta.deleteMany({});
+      await tx.pagoPedidosYa.deleteMany({}); // las ventas de PedidosYa caen con la venta
       await tx.movimientoPuntos.deleteMany({});
     }
     // 2) PRODUCCIÓN — despachos caen por cascada con el control; agenda de fabricación.

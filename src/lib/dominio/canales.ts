@@ -11,6 +11,8 @@ export const CANALES_DEFAULT: { codigo: string; nombre: string; color: string; o
   { codigo: "supermercado", nombre: "Supermercado", color: "#ca8a04", orden: 6 },
   { codigo: "directa_fabrica", nombre: "Directa de fábrica", color: "#b45309", orden: 7 },
   { codigo: "bodega", nombre: "Bodega", color: "#92400e", orden: 8 },
+  // Vendido DENTRO de PedidosYa (la moto de ellos para un pedido nuestro no es esto).
+  { codigo: "pedidosya", nombre: "PedidosYa", color: "#ea044e", orden: 11 },
   // Compatibilidad con datos antiguos:
   { codigo: "terreno", nombre: "Vendedor / Terreno", color: "#2563eb", orden: 9 },
   { codigo: "directa", nombre: "Venta directa", color: "#a16207", orden: 10 },

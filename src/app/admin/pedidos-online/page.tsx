@@ -6,6 +6,7 @@ import { cambiarEstadoPedido, derivarRepartoPedido } from "@/app/admin/pedidos/a
 import AvisoNuevosPedidos from "@/app/_shared/AvisoNuevosPedidos";
 import DerivarReparto from "@/app/_shared/DerivarReparto";
 import { site } from "@/lib/config";
+import Pestanas from "./Pestanas";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,7 @@ export default async function PedidosOnline() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
+      <Pestanas activa="pagina" />
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-extrabold text-slate-900">🛍️ Pedidos online</h1>

@@ -184,6 +184,7 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
       <nav className="posx-nav">
         <a href="/caja/pos" className="posx-nav-on">🛒 Vender</a>
         <a href="/caja/pos/ventas">🧾 Ventas del día</a>
+        <a href="/caja/pos/pedidosya">🛵 PedidosYa</a>
         <a href="/caja/pos/nuevo">➕ Producto</a>
         <a href="/caja/pos/vecina">🏧 Caja Vecina</a>
       </nav>
