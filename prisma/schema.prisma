@@ -154,6 +154,7 @@ model Producto {
   movimientos     MovimientoStock[]
   ordenesProduccion OrdenProduccion[]
   recetaItems     RecetaItem[]
+  comprasLocal    CompraLocal[]
 
   createdAt DateTime @default(now())
 }
@@ -536,9 +537,98 @@ model Venta {
   pagos Pago[]
   documentos DocumentoVenta[]
   items VentaItem[]
+  // Solo si se vendió dentro de PedidosYa: comisión y liquidación.
+  pedidosYa VentaPedidosYa?
+  // Lo que este pedido dejó en el fondo para vender más.
+  fondo MovimientoFondo?
 
   @@index([negocioId])
   @@index([estadoPago])
+}
+
+// ===========================================================================
+//  PEDIDOSYA — ventas hechas dentro de la plataforma (canal "pedidosya").
+//  La Venta guarda total, productos y stock como cualquier otra; aquí va lo
+//  propio de la plataforma. Ver src/lib/dominio/pedidosya.ts.
+// ===========================================================================
+
+model VentaPedidosYa {
+  id         String           @id @default(cuid())
+  venta      Venta            @relation(fields: [ventaId], references: [id], onDelete: Cascade)
+  ventaId    String           @unique
+  // Marca del formulario: evita guardar dos veces la misma venta (doble toque).
+  clave      String           @unique
+  numero     String? // número de pedido que da PedidosYa
+  // Condiciones del día de la venta (no cambian si después sube el porcentaje).
+  pct        Decimal?         @db.Decimal(5, 2)
+  masIva     Boolean          @default(false)
+  cobroFijo  Int              @default(0)
+  anotadoPor String?
+  pago       PagoPedidosYa?   @relation(fields: [pagoId], references: [id], onDelete: SetNull)
+  pagoId     String?
+  createdAt  DateTime         @default(now())
+
+  @@index([pagoId])
+  @@index([numero])
+}
+
+// Una liquidación: lo que PedidosYa depositó por las ventas de un período.
+model PagoPedidosYa {
+  id           String           @id @default(cuid())
+  desde        DateTime
+  hasta        DateTime // último día incluido
+  monto        Int // lo que llegó a la cuenta
+  otrosCobros  Int              @default(0) // publicidad, ajustes, etc. según su liquidación
+  fecha        DateTime         @default(now())
+  notas        String?
+  gastoId      String? // Gasto con lo que se quedaron, para que cuadre Finanzas
+  ventas       VentaPedidosYa[]
+  createdAt    DateTime         @default(now())
+}
+
+// Condiciones acordadas con PedidosYa (una sola fila, id "unico").
+model AjustePedidosYa {
+  id         String    @id @default("unico")
+  inicio     DateTime?
+  pctInicial Decimal?  @db.Decimal(5, 2)
+  meses      Int?
+  pctDespues Decimal?  @db.Decimal(5, 2)
+  masIva     Boolean   @default(false)
+  cobroFijo  Int       @default(0)
+  // Fondo para vender más: monto de referencia que se aparta por pedido (no es un pago).
+  fondoPedido Int      @default(0)
+  frecuencia String    @default("semanal") // semanal | quincenal | mensual
+  updatedAt  DateTime  @updatedAt
+}
+
+// Fondo para vender más: cada pedido entregado (de la página o de PedidosYa) deja un
+// monto fijo (AjustePedidosYa.fondoPedido) y aquí se anota en qué se usa. Es una
+// referencia del dueño: no mueve plata de la caja ni es un pago a nadie.
+model MovimientoFondo {
+  id        String   @id @default(cuid())
+  tipo      String // aporte (lo deja un pedido) | uso (en qué se gastó)
+  monto     Int
+  concepto  String
+  fecha     DateTime @default(now())
+  // Solo aportes: la venta que lo dejó. Si la venta se anula, el aporte se va con ella.
+  venta     Venta?   @relation(fields: [ventaId], references: [id], onDelete: Cascade)
+  ventaId   String?  @unique
+  createdAt DateTime @default(now())
+
+  @@index([fecha])
+}
+
+// A cuánto le vende la fábrica cada producto al local (negocio aparte). Puede tener
+// varios tramos: vale el de mayor "desde" que alcance la venta. Sin filas = por definir.
+model CompraLocal {
+  id         String   @id @default(cuid())
+  producto   Producto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  productoId String
+  desde      Int      @default(1) // unidades desde las que corre este precio
+  precio     Decimal  @db.Decimal(12, 2) // por unidad
+  updatedAt  DateTime @updatedAt
+
+  @@unique([productoId, desde])
 }
 
 /// Línea de detalle de una venta (producto, cantidad y precio al momento de vender).

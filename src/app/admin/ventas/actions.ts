@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { reabrirPedido } from "@/lib/dominio/venta-local";
 import { crearDocumentoVenta } from "@/lib/facturacion";
 import { estadoPagoDe, MEDIOS_PAGO } from "@/lib/dominio/ventas";
 import { canalPorTipoCliente } from "@/lib/dominio/canales";
@@ -132,7 +133,7 @@ export async function eliminarVenta(formData: FormData) {
   const volverALista = String(formData.get("volver") ?? "") === "lista";
   if (!ventaId) return;
 
-  const venta = await prisma.venta.findUnique({ where: { id: ventaId }, select: { id: true, total: true } });
+  const venta = await prisma.venta.findUnique({ where: { id: ventaId }, select: { id: true, total: true, pedidoId: true } });
   if (!venta) return;
 
   // Repone el stock que la venta había descontado (movimientos tipo "venta").
@@ -157,6 +158,7 @@ export async function eliminarVenta(formData: FormData) {
   });
 
   await prisma.venta.delete({ where: { id: ventaId } });
+  await reabrirPedido(prisma, venta.pedidoId);
 
   revalidatePath("/admin/ventas");
   revalidatePath("/admin/inventario");

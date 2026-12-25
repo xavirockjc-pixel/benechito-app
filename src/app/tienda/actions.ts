@@ -215,16 +215,11 @@ export async function crearPedidoTienda(formData: FormData) {
   const entregaTxt = entrega !== "despacho"
     ? "Retira en local"
     : `${tipoReparto} · ${comuna || "comuna sin indicar"}${direccion ? ` · ${direccion}` : ""}`;
-  // Promociones: quien prepara el pedido gana $500 por cada promo (incluido en el precio).
-  const COMISION_PROMO = 500;
-  const esPromo = new Set(prods.filter((p) => p.seccion === "promo").map((p) => p.id));
-  const nPromos = items.filter((i) => esPromo.has(i.productoId)).reduce((t, i) => t + i.cantidad, 0);
   const notas = [
     esNegocio ? "Cliente: Negocio" : "Cliente: Particular",
     `Tarifa: ${TARIFA_LABEL[tarifa] ?? tarifa}`,
     esNegocio ? `Documento: ${documento === "factura" ? "FACTURA" : "Boleta"}` : "",
     entregaTxt,
-    nPromos > 0 ? `Comisión de preparación: ${nPromos} promo${nPromos > 1 ? "s" : ""} × $500 = $${(nPromos * COMISION_PROMO).toLocaleString("es-CL")}` : "",
     notasCliente ? `Nota: ${notasCliente}` : "",
   ].filter(Boolean).join(" · ");
 

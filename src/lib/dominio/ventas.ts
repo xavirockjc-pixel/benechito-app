@@ -12,13 +12,20 @@ export const medioPagoLabel: Record<string, string> = {
   tarjeta: "Tarjeta crédito",
   credito: "Crédito (fiado)",
   otro: "Otro",
+  // No está en MEDIOS_PAGO: solo lo pone el pago de PedidosYa (pedidosya-datos.ts).
+  pedidosya: "PedidosYa",
+  // Tampoco: pedido que el cliente ya había pagado en línea (cobro-pedido.ts).
+  en_linea: "Pagado en línea",
 };
+/** Medio del pago que llegó antes de entregar, por la página. No es plata del cajón. */
+export const MEDIO_PAGADO_ANTES = "en_linea";
 
 export const estadoPagoLabel: Record<string, string> = {
   pendiente: "Pendiente",
   parcial: "Pago parcial",
   pagado: "Pagado",
   vencido: "Vencido",
+  por_liquidar: "Paga PedidosYa",
 };
 
 export const estadoPagoColor: Record<string, { color: string; bg: string }> = {
@@ -26,6 +33,7 @@ export const estadoPagoColor: Record<string, { color: string; bg: string }> = {
   parcial: { color: "#1e40af", bg: "#dbeafe" },
   pagado: { color: "#166534", bg: "#dcfce7" },
   vencido: { color: "#991b1b", bg: "#fee2e2" },
+  por_liquidar: { color: "#9d174d", bg: "#fce7f3" },
 };
 
 /** Deriva el estado de pago a partir del total y lo abonado. */

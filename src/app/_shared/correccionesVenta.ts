@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { reabrirPedido } from "@/lib/dominio/venta-local";
 import { usuarioActual } from "@/lib/auth";
 import { ROLES_FULL } from "@/lib/dominio/permisos";
 import { MEDIOS_PAGO } from "@/lib/dominio/ventas";
@@ -17,6 +18,7 @@ async function pinValido(pin: string): Promise<boolean> {
 
 function revalidar(ventaId: string) {
   revalidatePath("/caja");
+  revalidatePath("/caja/pedidos");
   revalidatePath("/admin/registro-dia");
   revalidatePath("/admin/ventas");
   revalidatePath(`/admin/ventas/${ventaId}`);
@@ -34,7 +36,7 @@ export async function anularVentaConPin(formData: FormData): Promise<ResultadoCo
   if (!ventaId) return { ok: false, error: "Falta la venta." };
   if (!(await pinValido(pin))) return { ok: false, error: "Clave incorrecta." };
 
-  const venta = await prisma.venta.findUnique({ where: { id: ventaId }, select: { id: true, total: true } });
+  const venta = await prisma.venta.findUnique({ where: { id: ventaId }, select: { id: true, total: true, pedidoId: true } });
   if (!venta) return { ok: false, error: "La venta ya no existe." };
 
   const u = await usuarioActual();
@@ -63,6 +65,7 @@ export async function anularVentaConPin(formData: FormData): Promise<ResultadoCo
   }).catch(() => {});
 
   await prisma.venta.delete({ where: { id: ventaId } });
+  await reabrirPedido(prisma, venta.pedidoId);
 
   revalidar(ventaId);
   return { ok: true };

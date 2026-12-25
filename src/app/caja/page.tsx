@@ -9,6 +9,7 @@ import { turnoCajaVecinaHoy } from "@/lib/dominio/caja-vecina-hoy";
 import { pagoDelTurno } from "@/lib/dominio/caja-turno";
 import BotonEnviar from "@/app/_shared/BotonEnviar";
 import { ESCALONES_LOCAL } from "@/lib/dominio/precios";
+import { promosQueAlcanzan } from "@/lib/dominio/venta-local";
 import CajaPOS from "./CajaPOS";
 import AbrirCajaEfectivo from "./AbrirCajaEfectivo";
 import MovCajaLocalForm from "./MovCajaLocalForm";
@@ -77,8 +78,9 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
   const salaUbic = (await prisma.ubicacion.findFirst({ where: { tipo: "sala" } })) ?? (await prisma.ubicacion.findFirst());
 
   const [prods, precios, stockSala, ventas, clientes, movsCaja, nOtrasAbiertas] = await Promise.all([
-    // Catálogo del LOCAL: todo lo activo salvo los productos de la sección ruta (del vendedor).
-    prisma.producto.findMany({ where: { activo: true, seccion: { not: "ruta" } }, orderBy: { nombre: "asc" } }),
+    // Catálogo del LOCAL: todo lo activo salvo los productos de la sección ruta (del vendedor)
+    // y las promos que en la página siguen como "Pronto".
+    prisma.producto.findMany({ where: { activo: true, seccion: { not: "ruta" }, NOT: { seccion: "promo", tiendaPronto: true } }, orderBy: { nombre: "asc" } }),
     prisma.precioProducto.findMany({ include: { lista: { select: { canal: true } } } }),
     salaUbic ? prisma.stock.findMany({ where: { ubicacionId: salaUbic.id } }) : Promise.resolve([]),
     prisma.venta.findMany({
@@ -119,15 +121,28 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
     return escalones.sort((a, b) => a.desde - b.desde || b.precio - a.precio);
   };
 
-  const stockDe = new Map(stockSala.map((s) => [s.productoId, s.cantidad]));
+  // Las promos tienen precio solo en la lista de la página (web): el local cobra el mismo.
+  const escaleraPromo = (pid: string) => {
+    const web = porCanal[pid]?.web;
+    return web?.base != null ? [{ desde: 1, precio: web.base, label: "Precio de la página" }] : [];
+  };
 
-  const productos = prods.map((p) => ({
-    id: p.id,
-    nombre: p.nombre,
-    formato: p.formato,
-    escalera: escaleraLocal(p.id),
-    stock: stockDe.get(p.id) ?? 0,
-  }));
+  const stockDe = new Map(stockSala.map((s) => [s.productoId, s.cantidad]));
+  const stockPorSku = new Map(prods.flatMap((p) => (p.sku ? [[p.sku, stockDe.get(p.id) ?? 0] as const] : [])));
+
+  const productos = prods.map((p) => {
+    const promo = p.seccion === "promo";
+    const escalera = escaleraLocal(p.id);
+    return {
+      id: p.id,
+      nombre: p.nombre,
+      formato: p.formato,
+      promo,
+      escalera: promo && escalera.length === 0 ? escaleraPromo(p.id) : escalera,
+      // De una promo se muestra cuántas alcanzan con lo que trae.
+      stock: promosQueAlcanzan(p.componentesPromo, stockPorSku) ?? stockDe.get(p.id) ?? 0,
+    };
+  });
 
   const totalVendido = ventas.reduce((s, v) => s + Number(v.total), 0);
   const nVentas = ventas.length;

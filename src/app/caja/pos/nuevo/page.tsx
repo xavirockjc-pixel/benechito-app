@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import NavPOS from "../NavPOS";
 import { POS_CSS } from "../estilos";
 import { agregarProductoPOS } from "../actions";
 
@@ -33,12 +34,7 @@ export default async function NuevoProductoPOS({
           <span className="posx-title">➕ Nuevo producto</span>
         </div>
       </header>
-      <nav className="posx-nav">
-        <a href="/caja/pos">🛒 Vender</a>
-        <a href="/caja/pos/ventas">🧾 Ventas del día</a>
-        <a href="/caja/pos/nuevo" className="posx-nav-on">➕ Producto</a>
-        <a href="/caja/pos/vecina">🏧 Caja Vecina</a>
-      </nav>
+      <NavPOS activa="nuevo" />
 
       <div className="posx-sub">
         <div className="posx-sub-inner">

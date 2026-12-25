@@ -1,4 +1,5 @@
 import { fmtCLP } from "@/lib/dominio/pedidos";
+import NavPOS from "../NavPOS";
 import { POS_CSS } from "../estilos";
 import { sesionAbierta } from "../../actions";
 import { ultimaSesionCerrada } from "@/lib/dominio/caja-local";
@@ -27,12 +28,7 @@ export default async function VentasDelDiaPOS() {
           <span className="posx-title">Ventas del día</span>
         </div>
       </header>
-      <nav className="posx-nav">
-        <a href="/caja/pos">🛒 Vender</a>
-        <a href="/caja/pos/ventas" className="posx-nav-on">🧾 Ventas del día</a>
-        <a href="/caja/pos/nuevo">➕ Producto</a>
-        <a href="/caja/pos/vecina">🏧 Caja Vecina</a>
-      </nav>
+      <NavPOS activa="ventas" />
 
       <div className="posx-sub">
         <div className="posx-sub-inner">

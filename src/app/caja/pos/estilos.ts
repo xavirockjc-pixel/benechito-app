@@ -32,6 +32,7 @@ export const POS_CSS = `
   background:#0f5e9c;padding:6px 8px;}
 .posx-nav a{display:inline-block;color:#fff;font-weight:700;font-size:14px;background:rgba(255,255,255,0.12);border-radius:999px;padding:8px 14px;margin-right:6px;min-height:38px;}
 .posx-nav a.posx-nav-on{background:#fff;color:#1479c4;}
+.posx-nav-n{display:inline-block;margin-left:6px;background:#dc2626;color:#fff;border-radius:999px;min-width:20px;padding:0 6px;text-align:center;font-size:13px;}
 
 /* Herramientas */
 .posx-tools{-webkit-flex:0 0 auto;flex:0 0 auto;display:-webkit-flex;display:flex;padding:8px;background:#fff;border-bottom:1px solid #e2e8f0;}
@@ -192,4 +193,15 @@ export const POS_CSS = `
 .posx-top li{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;padding:8px 0;border-bottom:1px solid #eef2f7;font-size:14px;}
 .posx-top li span{-webkit-flex:1;flex:1;min-width:0;}
 .posx-top li b{color:#0f5e9c;margin-left:8px;}
+
+/* ===== Pedidos por preparar ===== */
+.posx-ped-top{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;-webkit-align-items:flex-start;align-items:flex-start;}
+.posx-ped-top b{font-size:17px;}
+.posx-ped-est{background:#eef2f7;color:#334155;font-weight:800;font-size:12px;border-radius:999px;padding:5px 10px;margin-left:8px;-webkit-flex:0 0 auto;flex:0 0 auto;}
+.posx-ped-items{list-style:none;margin:8px 0;padding:8px 10px;background:#f8fafc;border-radius:10px;font-size:15px;}
+.posx-ped-items li{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;padding:3px 0;}
+.posx-ped-items small{display:block;color:#b45309;font-weight:700;}
+.posx-ped-items span + span{margin-left:8px;-webkit-flex:0 0 auto;flex:0 0 auto;}
+.posx-ped-solo summary{color:#64748b;font-size:13px;font-weight:700;padding:10px 0 0;cursor:pointer;}
+.posx-btn-sec{width:100%;background:#eef2f7;color:#334155;font-weight:700;font-size:15px;border-radius:12px;padding:12px;margin-top:8px;}
 `;

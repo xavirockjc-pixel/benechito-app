@@ -35,7 +35,7 @@ export default async function ResumenPorApp() {
     prisma.movimientoStock.groupBy({ by: ["tipo"], _sum: { cantidad: true }, _count: true, where: { fecha: { gte: inicioHoy } } }),
     prisma.stock.aggregate({ _sum: { cantidad: true }, where: { cantidad: { gt: 0 } } }),
     // Local: ventas de hoy.
-    prisma.venta.aggregate({ _sum: { total: true }, _count: true, where: { canal: "local", fecha: { gte: inicioHoy } } }),
+    prisma.venta.aggregate({ _sum: { total: true }, _count: true, where: { OR: [{ canal: "local" }, { sesionCajaId: { not: null } }], fecha: { gte: inicioHoy } } }),
     prisma.sesionCaja.findFirst({ where: { estado: "abierta" }, select: { fechaApertura: true } }),
     // Repartidor: ventas de ruta hoy + pedidos por entregar.
     prisma.venta.aggregate({ _sum: { total: true }, _count: true, where: { canal: { in: [...CANALES_RUTA] }, fecha: { gte: inicioHoy } } }),

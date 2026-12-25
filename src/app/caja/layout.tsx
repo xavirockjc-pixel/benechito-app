@@ -71,6 +71,7 @@ export default async function CajaLayout({ children }: { children: React.ReactNo
       <nav className="flex items-center gap-2 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 text-sm">
         <NavLink href="/caja" exact acento="#1479c4">🛒 Caja</NavLink>
         <AvisoPedidos />
+        <NavLink href="/caja/pedidosya" acento="#1479c4">🛵 PedidosYa</NavLink>
         <NavLink href="/caja/vecina" acento="#1479c4">🏧 Caja Vecina</NavLink>
         <NavLink href="/caja/notas" acento="#1479c4">📔 Notas</NavLink>
         <NavLink href="/caja/inventario" acento="#1479c4">🍫 Productos</NavLink>

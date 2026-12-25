@@ -1,5 +1,6 @@
 import { turnoCajaVecinaHoy } from "@/lib/dominio/caja-vecina-hoy";
 import { mensajeCierreCV, difTexto } from "@/lib/dominio/caja-vecina";
+import NavPOS from "../NavPOS";
 import { POS_CSS } from "../estilos";
 import { abrirVecinaPOS, cerrarVecinaPOS } from "../actions";
 import { ajustarEfectivoCV, anularAjusteCV } from "../../vecina/actions";
@@ -31,12 +32,7 @@ export default async function CajaVecinaPOS() {
           <span className="posx-title">🏧 Caja Vecina</span>
         </div>
       </header>
-      <nav className="posx-nav">
-        <a href="/caja/pos">🛒 Vender</a>
-        <a href="/caja/pos/ventas">🧾 Ventas del día</a>
-        <a href="/caja/pos/nuevo">➕ Producto</a>
-        <a href="/caja/pos/vecina" className="posx-nav-on">🏧 Caja Vecina</a>
-      </nav>
+      <NavPOS activa="vecina" />
 
       <div className="posx-sub">
         <div className="posx-sub-inner">

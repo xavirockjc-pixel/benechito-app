@@ -20,7 +20,7 @@ export default async function Esencial() {
     prisma.controlCalidad.groupBy({ by: ["refId"], _sum: { cantidad: true }, where: { clase: "linea", fecha: { gte: inicioHoy } } }),
     prisma.controlCalidad.groupBy({ by: ["refId"], _sum: { cantidad: true }, where: { clase: "linea", fecha: { gte: inicio7 } } }),
     prisma.stock.groupBy({ by: ["productoId"], _sum: { cantidad: true }, where: { cantidad: { gt: 0 } } }),
-    prisma.venta.aggregate({ _sum: { total: true }, _count: true, where: { canal: "local", fecha: { gte: inicioHoy } } }),
+    prisma.venta.aggregate({ _sum: { total: true }, _count: true, where: { OR: [{ canal: "local" }, { sesionCajaId: { not: null } }], fecha: { gte: inicioHoy } } }),
     prisma.venta.aggregate({ _sum: { total: true }, _count: true, where: { canal: { in: [...CANALES_RUTA] }, fecha: { gte: inicioHoy } } }),
     prisma.venta.groupBy({ by: ["negocioId"], _sum: { total: true }, where: { estadoPago: { in: ["pendiente", "parcial", "vencido"] } } }),
     prisma.agenda.findMany({

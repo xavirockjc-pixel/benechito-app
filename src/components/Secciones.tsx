@@ -334,7 +334,7 @@ export function ListaPrecios() {
               se repondrá con la nueva lámina/valores actuales). */}
           {[
               { emoji: "💙", nombre: "Tú y Yo", formato: "125 ml", detalle: "desde $300 c/u · hasta $230 por mayor (1.000 u)" },
-              { emoji: "🥛", nombre: "Paletas de Leche", formato: "80 ml", detalle: "desde $220 c/u · hasta $160 por mayor (1.000 u)" },
+              { emoji: "🥛", nombre: "Paletas de Leche", formato: "80 ml", detalle: "desde $220 c/u · hasta $170 por mayor (1.000 u)" },
               { emoji: "🍓", nombre: "Paletas de Agua", formato: "80 ml", detalle: "desde $160 c/u · hasta $120 por mayor (1.000 u)" },
               { emoji: "🍨", nombre: "Postres", formato: "500 ml", detalle: "$1.400 c/u desde 10 · hasta $1.000 por mayor (200 u)" },
               { emoji: "⭐", nombre: "Paleta Premium", formato: "unidad", detalle: "desde $1.200 c/u · hasta $800 por mayor (200 u)" },

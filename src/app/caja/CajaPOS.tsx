@@ -8,7 +8,7 @@ import type { CambioVoz } from "@/lib/dominio/voz";
 import { venderCaja } from "./actions";
 
 type Escalon = { desde: number; precio: number; label: string };
-type Prod = { id: string; nombre: string; formato: string | null; escalera: Escalon[]; stock: number };
+type Prod = { id: string; nombre: string; formato: string | null; promo: boolean; escalera: Escalon[]; stock: number };
 /** En el carrito solo guardamos cantidad y (opcional) un precio forzado a mano. */
 type Item = { cantidad: number; precioManual?: number };
 type Cliente = { id: string; nombreNegocio: string; comuna: string; rut: string | null };
@@ -77,6 +77,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
 
   const aplicarVoz = (cambios: CambioVoz[]) => cambios.forEach((c) => add(c.productoId, c.delta));
 
+  const promos = productos.filter((p) => p.promo && p.escalera.length > 0);
   const resultados = query.trim()
     ? productos.filter((p) => norm(p.nombre).includes(norm(query.trim()))).slice(0, 12)
     : [];
@@ -118,6 +119,23 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
 
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar producto por palabra…"
           className="w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-slate-800 outline-none focus:border-[#1479c4]" />
+
+        {promos.length > 0 && !query.trim() && (
+          <div>
+            <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-400">🎉 Promociones de la página</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {promos.map((p) => (
+                <button key={p.id} type="button" onClick={() => add(p.id)}
+                  className={`rounded-xl border-2 bg-white p-3 text-left active:bg-slate-50 ${cart[p.id] ? "border-[#1479c4]" : "border-slate-200"}`}>
+                  <span className="block text-sm font-extrabold leading-tight text-slate-900">{p.nombre}</span>
+                  {p.formato && <span className="block text-xs text-slate-500">{p.formato}</span>}
+                  <span className="mt-1 block font-extrabold text-[#1479c4]">{fmtCLP(precioAuto(p, 1))}{cart[p.id] ? ` · van ${cart[p.id].cantidad}` : ""}</span>
+                  <span className="block text-[11px] text-slate-400">{p.stock > 0 ? `alcanza para ${p.stock}` : "revisa el stock"}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {query.trim() && (
           <div className="space-y-1">

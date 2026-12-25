@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { crearDocumentoVenta } from "@/lib/facturacion";
 import { borrarCookieSesion, usuarioActual } from "@/lib/auth";
 import { MEDIOS_PAGO, faltaParaFactura, documentoLegacy } from "@/lib/dominio/ventas";
+import { descontarVenta } from "@/lib/dominio/venta-local";
 import { datosCierre, guardarCierreSesion, quedoUltimoCierre, cierreSinContar } from "@/lib/dominio/caja-local";
 
 const fmt = (n: number) => "$" + Math.round(n).toLocaleString("es-CL");
@@ -175,16 +176,8 @@ export async function venderCaja(formData: FormData) {
     },
   });
 
-  for (const it of items) {
-    await prisma.stock.upsert({
-      where: { productoId_ubicacionId: { productoId: it.productoId, ubicacionId: sesion.ubicacionId } },
-      update: { cantidad: { decrement: it.cantidad } },
-      create: { productoId: it.productoId, ubicacionId: sesion.ubicacionId, cantidad: -it.cantidad },
-    });
-    await prisma.movimientoStock.create({
-      data: { productoId: it.productoId, tipo: "venta", ubicacionOrigenId: sesion.ubicacionId, cantidad: it.cantidad, referencia: venta.id },
-    });
-  }
+  // Una promo descuenta lo que trae (30 Tú y Yo), no "1 promo".
+  await descontarVenta(prisma, { ventaId: venta.id, ubicacionId: sesion.ubicacionId, lineas: items });
 
   await crearDocumentoVenta({ ventaId: venta.id, negocioId: cliente.id, tipo: tipoDoc, total, items });
 
