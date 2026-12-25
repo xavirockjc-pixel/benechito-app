@@ -4,6 +4,7 @@ import { ESTADOS_PEDIDO, estadoPedidoLabel, estadoPedidoColor, fmtCLP } from "@/
 import { bucketPedido, BUCKETS_ONLINE, type BucketOnline } from "@/lib/dominio/pedidosOnline";
 import { cambiarEstadoPedido, derivarRepartoPedido } from "@/app/admin/pedidos/actions";
 import AvisoNuevosPedidos from "@/app/_shared/AvisoNuevosPedidos";
+import { textoAviso } from "@/lib/dominio/avisos-pedido";
 import DerivarReparto from "@/app/_shared/DerivarReparto";
 import { site } from "@/lib/config";
 import Pestanas from "./Pestanas";
@@ -76,6 +77,7 @@ export default async function PedidosOnline() {
                   const c = estadoPedidoColor[p.estado] ?? { color: "#334155", bg: "#e2e8f0" };
                   const sig = siguiente(p.estado);
                   const esNuevo = p.estado === "solicitud";
+                  const aviso = textoAviso(p);
                   const total = p.items.reduce((s, it) => s + Number(it.precioUnit) * it.cantidad, 0);
                   const mapa = p.negocio?.latitud != null && p.negocio?.longitud != null ? `https://www.google.com/maps?q=${p.negocio.latitud},${p.negocio.longitud}` : "";
                   const tel = p.negocio?.whatsapp?.replace(/\D/g, "") ?? "";
@@ -116,6 +118,7 @@ export default async function PedidosOnline() {
                         </div>
                       </div>
 
+                      {aviso && <p className={`mt-1.5 text-xs font-semibold ${aviso.ok ? "text-slate-500" : "rounded-lg bg-amber-50 px-2 py-1.5 text-amber-900"}`}>{aviso.texto}{!aviso.ok && <> <Link href="/admin/pedidos-online/avisos" className="underline">Revisar avisos</Link></>}</p>}
                       <p className="mt-1.5 rounded-lg bg-slate-50 p-2 text-xs text-slate-700">{p.items.map((it) => `${it.cantidad}x ${it.producto.nombre}`).join(" · ")}</p>
                       <p className="mt-1 text-right text-sm font-extrabold text-slate-800">{fmtCLP(total)}</p>
 

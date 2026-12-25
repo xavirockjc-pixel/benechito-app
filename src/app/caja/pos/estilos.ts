@@ -34,6 +34,14 @@ export const POS_CSS = `
 .posx-nav a.posx-nav-on{background:#fff;color:#1479c4;}
 .posx-nav-n{display:inline-block;margin-left:6px;background:#dc2626;color:#fff;border-radius:999px;min-width:20px;padding:0 6px;text-align:center;font-size:13px;}
 
+/* Alarma de pedidos nuevos */
+.posx-alarma{-webkit-flex:0 0 auto;flex:0 0 auto;}
+.posx-alarma a,.posx-alarma div{display:block;padding:13px 10px;text-align:center;font-weight:800;font-size:15px;}
+.posx-alarma .posx-alarma-n{background:#fbbf24;color:#451a03;-webkit-animation:posxLatir 1s infinite;animation:posxLatir 1s infinite;}
+.posx-alarma .posx-alarma-x{background:#b91c1c;color:#fff;}
+@-webkit-keyframes posxLatir{50%{background:#fde68a;}}
+@keyframes posxLatir{50%{background:#fde68a;}}
+
 /* Herramientas */
 .posx-tools{-webkit-flex:0 0 auto;flex:0 0 auto;display:-webkit-flex;display:flex;padding:8px;background:#fff;border-bottom:1px solid #e2e8f0;}
 .posx-select{background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin-right:8px;min-height:44px;}

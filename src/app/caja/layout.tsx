@@ -6,6 +6,7 @@ import { dentroDeHorario, horaChile, hayPermisoExtra, diaPermitido, diasLabel } 
 import { rubroActivo } from "@/lib/dominio/empresa";
 import { logout } from "./actions";
 import PedirAccesoBtn from "./PedirAccesoBtn";
+import AlarmaPedidos from "./AlarmaPedidos";
 import AvisoPedidos from "./AvisoPedidos";
 import AvisoAperturas from "./AvisoAperturas";
 import AvisoSabores from "@/app/_shared/AvisoSabores";
@@ -79,6 +80,7 @@ export default async function CajaLayout({ children }: { children: React.ReactNo
         <NavLink href="/caja/sabores" acento="#1479c4">🍧 Sabores</NavLink>
         <NavLink href="/caja/checklist" acento="#1479c4">🌡️ Higiene</NavLink>
       </nav>
+      <AlarmaPedidos />
       {/* El aviso de apertura se oculta en /caja (ahí ya está el flujo guiado para abrir). */}
       <OcultarEnRutas rutas={["/caja"]}><AvisoAperturas /></OcultarEnRutas>
       {/* Recordatorio diario de sabores (se oculta en la propia pestaña Sabores). */}

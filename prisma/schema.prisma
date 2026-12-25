@@ -374,6 +374,11 @@ model Pedido {
   courier           String? // uber | pedidosya | otro
   costoReparto      Decimal?   @db.Decimal(12, 2)
 
+  // Aviso por WhatsApp al equipo cuando entra por la página.
+  avisoEstado  String? // enviando | enviado | parcial | mismo | fallo
+  avisoDetalle String?
+  avisoEn      DateTime?
+
   items PedidoItem[]
   venta Venta?
 
@@ -588,6 +593,15 @@ model PagoPedidosYa {
 }
 
 // Condiciones acordadas con PedidosYa (una sola fila, id "unico").
+/// A qué WhatsApp llega el aviso de un pedido nuevo de la página (una sola fila).
+/// Números separados por coma. Vacío = se usan los de EasyPanel.
+model AjusteAvisos {
+  id        String   @id @default("unico")
+  local     String   @default("")
+  vendedor  String   @default("")
+  updatedAt DateTime @updatedAt
+}
+
 model AjustePedidosYa {
   id         String    @id @default("unico")
   inicio     DateTime?

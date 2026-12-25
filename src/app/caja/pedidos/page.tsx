@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { estadoPedidoLabel, estadoPedidoColor, fmtCLP } from "@/lib/dominio/pedidos";
-import AvisoNuevosPedidos from "@/app/_shared/AvisoNuevosPedidos";
 import BotonEnviar from "@/app/_shared/BotonEnviar";
 import { sesionAbierta } from "../actions";
 import { avanzarPedido, cobrarYEntregar } from "./actions";
+import AutoRefrescar from "./AutoRefrescar";
 import BotonesCobro from "./BotonesCobro";
 import { ERROR_COBRO, pedidosDelLocal } from "./datos";
 
@@ -18,7 +18,7 @@ export default async function PedidosLocal({ searchParams }: { searchParams: Pro
 
   return (
     <div className="mx-auto max-w-2xl space-y-3">
-      <AvisoNuevosPedidos count={pedidos.length} etiqueta="pedido" />
+      <AutoRefrescar />
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-extrabold text-slate-900">📋 Pedidos por preparar</h1>
@@ -71,6 +71,8 @@ export default async function PedidosLocal({ searchParams }: { searchParams: Pro
                     )}
                   </div>
                 </div>
+
+                {p.aviso && <p className={`mt-1.5 text-xs font-semibold ${p.aviso.ok ? "text-slate-500" : "rounded-lg bg-amber-50 px-2 py-1.5 text-amber-900"}`}>{p.aviso.texto}</p>}
 
                 <ul className="mt-2 rounded-lg bg-slate-50 p-2 text-sm">
                   {p.items.map((it) => (

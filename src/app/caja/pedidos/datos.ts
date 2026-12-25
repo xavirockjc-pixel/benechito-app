@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { ESTADOS_PEDIDO } from "@/lib/dominio/pedidos";
+import { textoAviso } from "@/lib/dominio/avisos-pedido";
 import { pideFactura, totalPedido } from "@/lib/dominio/cobro-pedido";
 
 /** Avisos de la pantalla de pedidos después de tocar un botón. */
@@ -32,6 +33,7 @@ export async function pedidosDelLocal() {
       factura: pideFactura(p.notas),
       // Los pedidos antiguos traían "Comisión de preparación" en la nota: ya no se usa.
       notas: (p.notas ?? "").split(" · ").filter((t) => t && !t.startsWith("Comisión de preparación")).join(" · ") || null,
+      aviso: textoAviso(p),
       listo: p.estado === "listo",
       siguiente: i >= 0 && i < ESTADOS_PEDIDO.length - 1 ? ESTADOS_PEDIDO[i + 1] : null,
     };

@@ -22,7 +22,7 @@ export default async function PedidosPOS({ searchParams }: { searchParams: Promi
         <a href="/caja/pos" className="posx-head-back">←</a>
         <div className="posx-head-brand"><span className="posx-title">📋 Pedidos por preparar</span></div>
       </header>
-      <NavPOS activa="pedidos" />
+      <NavPOS activa="pedidos" enPantalla={pedidos.map((p) => p.id)} />
 
       <div className="posx-sub">
         <div className="posx-sub-inner">
@@ -44,6 +44,7 @@ export default async function PedidosPOS({ searchParams }: { searchParams: Promi
                   {p.negocio?.whatsapp ? ` · ${p.negocio.whatsapp}` : ""}
                 </p>
                 {p.notas && <p className="posx-hint">{p.notas}</p>}
+                {p.aviso && <p className={p.aviso.ok ? "posx-hint" : "posx-alerta"}>{p.aviso.texto}</p>}
 
                 <ul className="posx-ped-items">
                   {p.items.map((it) => (

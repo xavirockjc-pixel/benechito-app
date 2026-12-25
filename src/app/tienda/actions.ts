@@ -3,12 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { distribuidorPorCodigo } from "@/lib/codigo-distribuidor";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { mpConfigurado, crearPreferencia } from "@/lib/mercadopago";
 import { notificarTelegram } from "@/lib/telegram";
 import { enviarWhatsApp } from "@/lib/whatsapp";
-import { site } from "@/lib/config";
+import { avisarPedido } from "@/lib/dominio/avisos-pedido";
 import { MIXTO, conEleccion, leerComponentes, leerEleccion, listaSabores, textoEleccion } from "@/lib/sabores-eleccion";
 
 type LineaCarro = { productoId: string; cantidad: number; sabor?: string };
@@ -225,7 +226,7 @@ export async function crearPedidoTienda(formData: FormData) {
 
   const pedido = await prisma.pedido.create({
     data: {
-      negocioId, canal: "online", estado: "solicitud",
+      negocioId, canal: "online", estado: "solicitud", avisoEstado: "enviando",
       tipoEntrega, destino, listaPrecioId: lista.id, notas,
       fechaAgenda: fechaAgenda && !isNaN(fechaAgenda.getTime()) ? fechaAgenda : null,
       items: { create: items },
@@ -251,32 +252,27 @@ export async function crearPedidoTienda(formData: FormData) {
     );
   }
 
-  // El aviso principal al equipo es el SONIDO de la app (se gestiona todo ahí).
-  // El WhatsApp al encargado es OPCIONAL: solo si se configuran los números.
-  // Además, la misma app le manda el acuse de recibo al CLIENTE por WhatsApp.
+  // Avisos por WhatsApp: al equipo (queda anotado en el pedido si salió o no) y el
+  // acuse de recibo al cliente. Van DESPUÉS de responder: si WhatsApp está lento o
+  // caído, el cliente no se queda esperando para pagar.
   {
     const totalMsg = pedido.items.reduce((s, it) => s + Number(it.precioUnit) * it.cantidad, 0);
     const lineasMsg = pedido.items.map((it) => `• ${it.cantidad}x ${it.producto.nombre}`).join("\n");
     // Para el aviso al equipo se muestra también el sabor elegido de cada producto.
     const lineasEquipo = pedido.items.map((it) => `• ${it.cantidad}x ${it.producto.nombre}${it.sabor ? ` (${it.sabor})` : ""}`).join("\n");
     const paraVendedor = destino === "reparto";
-    // Si no hay número propio del local o del vendedor, avisa al WhatsApp de la empresa
-    // (el mismo del aviso de producción de la tarde), para que ningún pedido pase piola.
-    const respaldo = (process.env.RESUMEN_WHATSAPP ?? "").split(",").map((x) => x.trim()).filter(Boolean)[0] || site.whatsapp;
-    const destinoNum = (paraVendedor ? process.env.NOTIF_VENDEDOR_WHATSAPP : process.env.NOTIF_LOCAL_WHATSAPP) || respaldo;
-    if (destinoNum) {
-      const quien = paraVendedor ? "🚚 RUTA (vendedor)" : "🏪 LOCAL";
-      const entregaMsg = tipoEntrega === "retiro" ? "🏪 Retiro en local" : `🚚 ${tipoReparto} · ${comuna}`;
-      await enviarWhatsApp({
-        telefono: destinoNum,
-        mensaje: `🔔 *NUEVO PEDIDO WEB* — ${quien}\n👤 ${nombre}${telefono ? ` · ${telefono}` : ""}\n${entregaMsg}${direccion ? `\n🏠 ${direccion}` : ""}\n\n${lineasEquipo}\n💰 $${totalMsg.toLocaleString("es-CL")} ${pedido.pagado ? "(pagado)" : "(por cobrar)"}\n\n→ Míralo en la app, en Pedidos.`,
-      }).catch(() => {});
-    }
-    // Acuse de recibo al cliente (la app le verifica el pedido).
-    if (telefono) await enviarWhatsApp({
-      telefono, nombre,
-      mensaje: `🐝 ¡Hola ${nombre.split(" ")[0] || nombre}! Recibimos tu pedido en Benechito:\n${lineasMsg}\n💰 Total: $${totalMsg.toLocaleString("es-CL")}\n${tipoEntrega === "retiro" ? "🏪 Lo dejamos listo para retiro en el local." : "🛵 Te avisamos apenas salga el despacho."}\n¡Gracias por tu compra! 🙌`,
-    }).catch(() => {});
+    const quien = paraVendedor ? "🚚 RUTA (vendedor)" : "🏪 LOCAL";
+    const entregaMsg = tipoEntrega === "retiro" ? "🏪 Retiro en local" : `🚚 ${tipoReparto} · ${comuna}`;
+    const avisoEquipo = `🔔 *NUEVO PEDIDO WEB* — ${quien}\n👤 ${nombre}${telefono ? ` · ${telefono}` : ""}\n${entregaMsg}${direccion ? `\n🏠 ${direccion}` : ""}\n\n${lineasEquipo}\n💰 $${totalMsg.toLocaleString("es-CL")} ${pedido.pagado ? "(pagado)" : "(por cobrar)"}\n\n→ Míralo en la app, en Pedidos.`;
+    after(async () => {
+      await Promise.all([
+        avisarPedido(pedido.id, paraVendedor, avisoEquipo),
+        telefono ? enviarWhatsApp({
+          telefono, nombre,
+          mensaje: `🐝 ¡Hola ${nombre.split(" ")[0] || nombre}! Recibimos tu pedido en Benechito:\n${lineasMsg}\n💰 Total: $${totalMsg.toLocaleString("es-CL")}\n${tipoEntrega === "retiro" ? "🏪 Lo dejamos listo para retiro en el local." : "🛵 Te avisamos apenas salga el despacho."}\n¡Gracias por tu compra! 🙌`,
+        }) : null,
+      ]);
+    });
   }
 
   ["/admin/retiros", "/admin/pedidos", "/caja", "/caja/pedidos", "/vendedor/pedidos-online"].forEach((r) => revalidatePath(r));
