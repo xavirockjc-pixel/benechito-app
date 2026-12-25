@@ -539,6 +539,8 @@ model Venta {
   items VentaItem[]
   // Solo si se vendió dentro de PedidosYa: comisión y liquidación.
   pedidosYa VentaPedidosYa?
+  // Lo que este pedido dejó en el fondo para vender más.
+  fondo MovimientoFondo?
 
   @@index([negocioId])
   @@index([estadoPago])
@@ -597,6 +599,23 @@ model AjustePedidosYa {
   fondoPedido Int      @default(0)
   frecuencia String    @default("semanal") // semanal | quincenal | mensual
   updatedAt  DateTime  @updatedAt
+}
+
+// Fondo para vender más: cada pedido entregado (de la página o de PedidosYa) deja un
+// monto fijo (AjustePedidosYa.fondoPedido) y aquí se anota en qué se usa. Es una
+// referencia del dueño: no mueve plata de la caja ni es un pago a nadie.
+model MovimientoFondo {
+  id        String   @id @default(cuid())
+  tipo      String // aporte (lo deja un pedido) | uso (en qué se gastó)
+  monto     Int
+  concepto  String
+  fecha     DateTime @default(now())
+  // Solo aportes: la venta que lo dejó. Si la venta se anula, el aporte se va con ella.
+  venta     Venta?   @relation(fields: [ventaId], references: [id], onDelete: Cascade)
+  ventaId   String?  @unique
+  createdAt DateTime @default(now())
+
+  @@index([fecha])
 }
 
 // A cuánto le vende la fábrica cada producto al local (negocio aparte). Puede tener

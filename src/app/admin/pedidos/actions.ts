@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { listaParaCliente, resolverPrecio, listaIdPorTipo } from "@/lib/dominio/precios";
 import { esEstadoPedido } from "@/lib/dominio/pedidos";
 import { enviarWhatsApp } from "@/lib/whatsapp";
+import { anotarEntrega } from "@/lib/dominio/cobro-pedido";
 
 /** Cliente genérico de mostrador (walk-in), para pedidos sin cliente. */
 async function clienteMostrador() {
@@ -170,19 +171,7 @@ export async function cambiarEstadoPedido(formData: FormData) {
   }
 
   // Al entregar, deja registro en la ficha del cliente (historial para promociones/CRM).
-  if (estado === "entregado") {
-    const ped = await prisma.pedido.findUnique({
-      where: { id: pedidoId },
-      include: { items: { include: { producto: { select: { nombre: true } } } } },
-    });
-    if (ped?.negocioId) {
-      const total = ped.items.reduce((s, it) => s + Number(it.precioUnit) * it.cantidad, 0);
-      const detalle = ped.items.map((it) => `${it.cantidad}x ${it.producto.nombre}`).join(", ");
-      await prisma.actividad.create({
-        data: { negocioId: ped.negocioId, tipo: "pedido", descripcion: `Pedido entregado (${ped.tipoEntrega ?? "—"}): ${detalle} · $${total.toLocaleString("es-CL")}` },
-      }).catch(() => {});
-    }
-  }
+  if (estado === "entregado") await anotarEntrega(pedidoId);
 
   revalidatePath(`/admin/pedidos/${pedidoId}`);
   revalidatePath("/admin/pedidos");

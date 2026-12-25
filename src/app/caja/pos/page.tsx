@@ -1,8 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { MEDIO_SIMPLE, medioSimple } from "@/lib/dominio/ventas-local-dia";
+import { promosQueAlcanzan } from "@/lib/dominio/venta-local";
 import { sesionAbierta } from "../actions";
 import { abrirCajaPOS, venderCajaPOS, cerrarCajaPOS } from "./actions";
+import NavPOS from "./NavPOS";
 import { POS_CSS } from "./estilos";
 import { quedoUltimoCierre, ultimaSesionCerrada } from "@/lib/dominio/caja-local";
 import { resumenCajaLocal } from "@/lib/dominio/caja-local-resumen";
@@ -31,6 +33,9 @@ export const dynamic = "force-dynamic";
       funciona por mejora progresiva aunque React no hidrate.
     - Un contenedor position:fixed cubre toda la pantalla, tapando la cabecera heredada.
 */
+
+/** Pestaña de las promos de la página. */
+const PROMOS = "🎉 Promos";
 
 type ProdPOS = {
   id: string;
@@ -100,8 +105,9 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
 
   const [listas, prods, precios, stockSala, ventas, movsCaja] = await Promise.all([
     prisma.listaPrecio.findMany({ where: { activo: true }, orderBy: { nombre: "asc" } }),
-    // Catálogo del LOCAL: sin productos de la sección ruta (del vendedor).
-    prisma.producto.findMany({ where: { activo: true, seccion: { not: "ruta" } }, orderBy: { nombre: "asc" } }),
+    // Catálogo del LOCAL: sin productos de la sección ruta (del vendedor) ni las promos
+    // que en la página siguen como "Pronto".
+    prisma.producto.findMany({ where: { activo: true, seccion: { not: "ruta" }, NOT: { seccion: "promo", tiendaPronto: true } }, orderBy: { nombre: "asc" } }),
     prisma.precioProducto.findMany({ where: { cantidadMinima: 1 } }),
     salaUbic ? prisma.stock.findMany({ where: { ubicacionId: salaUbic.id } }) : Promise.resolve([]),
     prisma.venta.findMany({ where: { sesionCajaId: sesion.id }, include: { pagos: true } }),
@@ -118,21 +124,34 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
     (preciosDe[p.productoId] ??= {})[p.listaId] = Number(p.precio);
   }
   const stockDe = new Map(stockSala.map((s) => [s.productoId, s.cantidad]));
+  const stockPorSku = new Map(prods.flatMap((p) => (p.sku ? [[p.sku, stockDe.get(p.id) ?? 0] as const] : [])));
 
-  const productos: ProdPOS[] = prods.map((p) => ({
-    id: p.id,
-    nombre: p.nombre,
-    formato: p.formato,
-    linea: p.linea || "Otros",
-    precios: preciosDe[p.id] ?? {},
-    stock: stockDe.get(p.id) ?? 0,
-  }));
+  // Las promos tienen precio solo en la lista de la página (web): vale igual con cualquier
+  // lista que esté elegida. Quedan primero, en su propia pestaña.
+  const listaWebId = listas.find((l) => l.canal === "web" && !l.zona)?.id ?? "";
+  const preciosPromo = (id: string) => {
+    const web = preciosDe[id]?.[listaWebId];
+    const base = web == null ? {} : Object.fromEntries(listas.map((l) => [l.id, web]));
+    return { ...base, ...preciosDe[id] };
+  };
+  const productos: ProdPOS[] = prods.map((p) => {
+    const promo = p.seccion === "promo";
+    return {
+      id: p.id,
+      nombre: p.nombre,
+      formato: p.formato,
+      linea: promo ? PROMOS : p.linea || "Otros",
+      precios: promo ? preciosPromo(p.id) : preciosDe[p.id] ?? {},
+      // De una promo se muestra cuántas alcanzan con lo que trae.
+      stock: promosQueAlcanzan(p.componentesPromo, stockPorSku) ?? stockDe.get(p.id) ?? 0,
+    };
+  }).sort((a, b) => Number(b.linea === PROMOS) - Number(a.linea === PROMOS));
 
   const listaSalaId = listas.find((l) => l.canal === "sala")?.id ?? listas[0]?.id ?? "";
 
   // Categorías (por línea de producto) para las pestañas.
   const categorias = Array.from(new Set(productos.map((p) => p.linea))).sort((a, b) =>
-    a.localeCompare(b, "es"),
+    Number(b === PROMOS) - Number(a === PROMOS) || a.localeCompare(b, "es"),
   );
 
   const totalVendido = ventas.reduce((s, v) => s + Number(v.total), 0);
@@ -181,13 +200,7 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
       )}
 
       {/* Navegación entre pantallas del POS */}
-      <nav className="posx-nav">
-        <a href="/caja/pos" className="posx-nav-on">🛒 Vender</a>
-        <a href="/caja/pos/ventas">🧾 Ventas del día</a>
-        <a href="/caja/pos/pedidosya">🛵 PedidosYa</a>
-        <a href="/caja/pos/nuevo">➕ Producto</a>
-        <a href="/caja/pos/vecina">🏧 Caja Vecina</a>
-      </nav>
+      <NavPOS activa="vender" />
 
       {/* Selector de lista de precios (tipo de comprador) + buscador */}
       <div className="posx-tools">

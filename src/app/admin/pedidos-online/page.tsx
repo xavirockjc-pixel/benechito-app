@@ -120,7 +120,10 @@ export default async function PedidosOnline() {
                       <p className="mt-1 text-right text-sm font-extrabold text-slate-800">{fmtCLP(total)}</p>
 
                       <div className="mt-2 flex flex-wrap items-center gap-2">
-                        {sig && (
+                        {p.estado === "listo" && p.destino !== "reparto" ? (
+                          // Los del local se cobran al entregar: así quedan en la caja del día.
+                          <Link href="/caja/pedidos" className="flex-1 min-w-[9rem] rounded-lg bg-[#1479c4] py-2 text-center text-xs font-extrabold text-white active:scale-95">{p.pagado ? "🛵 Entregar en la caja" : "💵 Cobrar y entregar en la caja"}</Link>
+                        ) : sig && (
                           <form action={cambiarEstadoPedido} className="flex-1 min-w-[9rem]">
                             <input type="hidden" name="pedidoId" value={p.id} />
                             <input type="hidden" name="estado" value={sig} />

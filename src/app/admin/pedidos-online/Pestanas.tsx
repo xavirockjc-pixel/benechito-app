@@ -1,12 +1,21 @@
 import Link from "next/link";
 
-/** Los dos lados de Pedidos online: los de la página propia y lo vendido en PedidosYa. */
-export default function Pestanas({ activa }: { activa: "pagina" | "pedidosya" }) {
-  const cls = (on: boolean) => `flex-1 rounded-lg py-2 text-center text-sm font-extrabold ${on ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`;
+const PESTANAS = [
+  { id: "pagina", href: "/admin/pedidos-online", texto: "🛍️ Tu página" },
+  { id: "pedidosya", href: "/admin/pedidos-online/pedidosya", texto: "🛵 PedidosYa" },
+  { id: "fondo", href: "/admin/pedidos-online/fondo", texto: "📣 Fondo" },
+] as const;
+
+/** Pedidos online: los de la página propia, lo vendido en PedidosYa y el fondo que dejan. */
+export default function Pestanas({ activa }: { activa: (typeof PESTANAS)[number]["id"] }) {
   return (
     <nav className="flex gap-1 rounded-xl bg-slate-200 p-1">
-      <Link href="/admin/pedidos-online" aria-current={activa === "pagina" ? "page" : undefined} className={cls(activa === "pagina")}>🛍️ Tu página</Link>
-      <Link href="/admin/pedidos-online/pedidosya" aria-current={activa === "pedidosya" ? "page" : undefined} className={cls(activa === "pedidosya")}>🛵 PedidosYa</Link>
+      {PESTANAS.map((p) => (
+        <Link key={p.id} href={p.href} aria-current={p.id === activa ? "page" : undefined}
+          className={`flex-1 rounded-lg py-2 text-center text-sm font-extrabold ${p.id === activa ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>
+          {p.texto}
+        </Link>
+      ))}
     </nav>
   );
 }

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { reabrirPedido } from "@/lib/dominio/venta-local";
 import { revertirStockOP } from "../produccion/actions";
 
 const val = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
@@ -19,7 +20,7 @@ function refrescar() {
 export async function deshacerVenta(formData: FormData) {
   const id = val(formData, "id");
   if (!id) return;
-  const venta = await prisma.venta.findUnique({ where: { id }, select: { id: true, total: true } });
+  const venta = await prisma.venta.findUnique({ where: { id }, select: { id: true, total: true, pedidoId: true } });
   if (!venta) return;
 
   const movs = await prisma.movimientoStock.findMany({ where: { referencia: id, tipo: "venta" } });
@@ -34,6 +35,7 @@ export async function deshacerVenta(formData: FormData) {
   await prisma.movimientoStock.deleteMany({ where: { referencia: id } });
   await prisma.auditoria.create({ data: { accion: "deshacer", entidad: "Venta", entidadId: id, detalle: JSON.stringify({ total: Number(venta.total), lineas: movs.length }) } });
   await prisma.venta.delete({ where: { id } });
+  await reabrirPedido(prisma, venta.pedidoId);
   refrescar();
 }
 

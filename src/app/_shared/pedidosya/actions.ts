@@ -8,6 +8,7 @@ import { usuarioActual } from "@/lib/auth";
 import { crearDocumentoVenta } from "@/lib/facturacion";
 import { ROLES_CAJA, ROLES_FULL } from "@/lib/dominio/permisos";
 import { documentoLegacy } from "@/lib/dominio/ventas";
+import { aportarAlFondo, descontarVenta } from "@/lib/dominio/venta-local";
 import { getCanales } from "@/lib/dominio/canales";
 import { CANAL_PEDIDOSYA, POR_LIQUIDAR, deISO, diaISO, esFrecuencia } from "@/lib/dominio/pedidosya";
 import { aplicarPago, condicionesDe, deshacerPago, leerAjuste } from "@/lib/dominio/pedidosya-datos";
@@ -133,16 +134,9 @@ export async function anotarVentaPedidosYa(formData: FormData) {
           pedidosYa: { create: { clave, numero, anotadoPor: u.nombre, pagoId: pago?.id ?? null, ...condicionesDe(ajuste, fecha) } },
         },
       });
-      for (const it of items) {
-        await tx.stock.upsert({
-          where: { productoId_ubicacionId: { productoId: it.productoId, ubicacionId: sala.id } },
-          update: { cantidad: { decrement: it.cantidad } },
-          create: { productoId: it.productoId, ubicacionId: sala.id, cantidad: -it.cantidad },
-        });
-        await tx.movimientoStock.create({
-          data: { productoId: it.productoId, tipo: "venta", ubicacionOrigenId: sala.id, cantidad: it.cantidad, referencia: venta.id, fecha },
-        });
-      }
+      // Igual que la caja: una promo descuenta lo que trae.
+      await descontarVenta(tx, { ventaId: venta.id, ubicacionId: sala.id, lineas: items, fecha });
+      await aportarAlFondo(tx, { ventaId: venta.id, concepto: "Pedido de PedidosYa", fecha });
       if (pago) await aplicarPago(tx, pago.id);
       return venta.id;
     });

@@ -14,7 +14,11 @@ export const medioPagoLabel: Record<string, string> = {
   otro: "Otro",
   // No está en MEDIOS_PAGO: solo lo pone el pago de PedidosYa (pedidosya-datos.ts).
   pedidosya: "PedidosYa",
+  // Tampoco: pedido que el cliente ya había pagado en línea (cobro-pedido.ts).
+  en_linea: "Pagado en línea",
 };
+/** Medio del pago que llegó antes de entregar, por la página. No es plata del cajón. */
+export const MEDIO_PAGADO_ANTES = "en_linea";
 
 export const estadoPagoLabel: Record<string, string> = {
   pendiente: "Pendiente",
