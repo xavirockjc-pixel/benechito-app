@@ -66,7 +66,7 @@ export default async function CierreListoPage({ searchParams }: { searchParams?:
 
       {turnoCV.abiertaAhora && (
         <Link href="/caja/vecina/cierre" className="mt-3 flex items-center justify-between rounded-xl border border-sky-300 bg-sky-50 px-4 py-3 text-sm font-bold text-sky-800">
-          <span>🏧 Falta cerrar la Caja Vecina</span><span>Cerrar →</span>
+          <span>🏧 Contar la Caja Vecina</span><span>Contar →</span>
         </Link>
       )}
 

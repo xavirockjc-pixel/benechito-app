@@ -378,6 +378,11 @@ model Pedido {
   avisoEstado  String? // enviando | enviado | parcial | mismo | fallo
   avisoDetalle String?
   avisoEn      DateTime?
+  // Aviso al dueño porque nadie lo tomó a tiempo.
+  demoraEstado   String? // enviando | enviado | fallo | duda
+  demoraDetalle  String?
+  demoraEn       DateTime?
+  demoraIntentos Int       @default(0)
 
   items PedidoItem[]
   venta Venta?
@@ -599,6 +604,9 @@ model AjusteAvisos {
   id        String   @id @default("unico")
   local     String   @default("")
   vendedor  String   @default("")
+  // WhatsApp del dueño: le llega si nadie toma un pedido a tiempo. `duenoDesde` = desde cuándo vale.
+  dueno      String    @default("")
+  duenoDesde DateTime?
   updatedAt DateTime @updatedAt
 }
 

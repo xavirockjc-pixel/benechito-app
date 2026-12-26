@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { pagoDelTurno } from "@/lib/dominio/caja-turno";
 import { prisma } from "@/lib/prisma";
-import { signoCV } from "@/lib/dominio/caja-vecina";
+import { signoCV, cerradaSinContar } from "@/lib/dominio/caja-vecina";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +52,8 @@ export default async function CuadraturaPage({ searchParams }: { searchParams: P
   const cvEfectivoEsperado = movsCV.reduce((s, m) => s + signoCV(m.tipo) * num(m.monto), 0);
   const cvContadoMatch = cierreCV?.detalle?.match(/Efectivo contado:\s*(\d+)/);
   const cvEfectivoContado = cvContadoMatch ? Number(cvContadoMatch[1]) : null;
-  const cvMaquinaFinal = cierreCV ? num(cierreCV.saldoMaquina) : null;
+  const cvSinContar = cerradaSinContar(cierreCV);
+  const cvMaquinaFinal = cierreCV && !cvSinContar ? num(cierreCV.saldoMaquina) : null;
   const cvDifEfectivo = cvEfectivoContado != null ? cvEfectivoContado - cvEfectivoEsperado : null;
   const cvDifMaquina = cvMaquinaFinal != null ? cvMaquinaFinal - cvMaquinaInicial : null;
   const cvGiros = movsCV.filter((m) => m.tipo === "giro").reduce((s, m) => s + num(m.monto), 0);
@@ -125,6 +126,8 @@ export default async function CuadraturaPage({ searchParams }: { searchParams: P
               <Dato label="Efectivo contado" valor={cvEfectivoContado != null ? CLP(cvEfectivoContado) : "—"} />
             </div>
             {cvDifEfectivo != null && <Diferencia dif={cvDifEfectivo} />}
+            {cvSinContar && <p className="mt-2 rounded-lg bg-amber-100 px-3 py-2 text-sm font-bold text-amber-900">Se cerró sola y nadie contó. Debían quedar {CLP(cvEfectivoEsperado + cvMaquinaInicial)} entre efectivo y cupo.</p>}
+            {/sin contar/.test(apCV?.detalle ?? "") && <p className="mt-2 text-sm text-slate-600">{apCV?.detalle}</p>}
           </div>
           {/* Máquina */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">

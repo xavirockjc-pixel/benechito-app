@@ -19,15 +19,14 @@ const diaTxt = (d: Date | string) => new Date(d).toLocaleDateString("es-CL", { w
  */
 export default async function CajaVecinaPage({ searchParams }: { searchParams?: Promise<{ cerrada?: string }> }) {
   const sp = (await searchParams) ?? {};
-  const { movs, apertura, cierre, abiertaAhora, abiertaDesdeAntes, resumen: r, quedo } = await turnoCajaVecinaHoy();
+  const { movs, apertura, cierre, abiertaAhora, cierreHoy, resumen: r, quedo } = await turnoCajaVecinaHoy();
   const recienCerrada = sp.cerrada === "1" && !abiertaAhora;
   const ajustes = movs.filter((m) => m.tipo === "ajuste" || m.tipo === "retiro");
-  const quedoForm = quedo ? { efectivo: quedo.efectivo, cupo: quedo.cupo, fecha: diaTxt(quedo.fecha) } : null;
+  const quedoForm = quedo ? { efectivo: quedo.efectivo, cupo: quedo.cupo, fecha: diaTxt(quedo.fecha), sinContar: quedo.sinContar } : null;
 
   return (
     <div className="mx-auto max-w-md">
-      <h1 className="font-display text-2xl font-extrabold text-slate-900">🏧 Caja Vecina</h1>
-      <p className="text-sm text-slate-500">Solo se abre y se cierra: efectivo disponible y cupo de la máquina. <b>Aparte de las ventas.</b></p>
+      <h1>Caja Vecina</h1>
 
       {abiertaAhora && apertura ? (
         <section className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm">
@@ -68,16 +67,14 @@ export default async function CajaVecinaPage({ searchParams }: { searchParams?: 
               ))}
             </ul>
           )}
-          {abiertaDesdeAntes && (
-            <p className="mt-3 rounded-lg bg-amber-100 p-2 text-[13px] font-semibold text-amber-800">⚠️ Quedó abierta desde un día anterior. Ciérrala con lo que hay ahora.</p>
-          )}
           <Link href="/caja/vecina/cierre" className="mt-3 block w-full rounded-xl bg-slate-900 py-3 text-center text-base font-extrabold text-white active:brightness-110">
-            🔒 Cerrar Caja Vecina
+            🔒 Contar y cerrar
           </Link>
+          <p className="mt-2 text-center text-[13px] text-slate-500">Si se te olvida, se cierra sola en la noche.</p>
         </section>
       ) : (
         <>
-          {cierre && apertura && (
+          {cierreHoy && cierre && apertura && (
             <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
               {recienCerrada && <p className="mb-2 rounded-lg bg-green-100 px-3 py-2 text-center font-bold text-green-700">✅ Caja Vecina cerrada. No hay que cerrarla otra vez.</p>}
               <h2 className="text-lg font-extrabold text-slate-900">🔒 Cerrada</h2>
@@ -99,14 +96,14 @@ export default async function CajaVecinaPage({ searchParams }: { searchParams?: 
             </section>
           )}
 
-          {cierre ? (
+          {cierreHoy ? (
             // Ya cerrada: abrir de nuevo queda escondido para que no se confunda con cerrar otra vez.
             <details className="mt-4 rounded-2xl border border-slate-200 bg-white p-3">
-              <summary className="cursor-pointer text-sm font-bold text-[#1479c4]">🔓 Abrir de nuevo (otro día, o si agregaste efectivo después de cerrar)</summary>
+              <summary className="cursor-pointer text-sm font-bold text-[#1479c4]">🔓 Abrir de nuevo</summary>
               <div className="mt-3"><AbrirCajaVecinaForm quedo={quedoForm} /></div>
             </details>
           ) : (
-            <div className="mt-4"><AbrirCajaVecinaForm quedo={quedoForm} /></div>
+            <div className="l-carta mt-4"><AbrirCajaVecinaForm quedo={quedoForm} /></div>
           )}
         </>
       )}

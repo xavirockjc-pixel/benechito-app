@@ -14,7 +14,7 @@ export default async function AvisoAperturas() {
   ]);
 
   const faltaLocal = !sesionLocal;
-  // Falta abrirla si no hay un turno abierto (aunque sea de otro día) ni se abrió hoy.
+  // Falta abrirla si no hay un turno abierto ni se abrió hoy.
   const faltaCV = !turnoCV.abiertaAhora && !turnoCV.aperturaHoy && !!usaCV;
   if (!faltaLocal && !faltaCV) return null;
 

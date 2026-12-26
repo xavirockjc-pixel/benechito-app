@@ -4,4 +4,6 @@ export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { iniciarProgramadorProduccion } = await import("@/lib/programador-produccion");
   iniciarProgramadorProduccion();
+  const { iniciarProgramadorLocal } = await import("@/lib/programador-local");
+  iniciarProgramadorLocal();
 }

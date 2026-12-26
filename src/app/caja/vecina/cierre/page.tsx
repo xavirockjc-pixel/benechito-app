@@ -6,8 +6,7 @@ export const dynamic = "force-dynamic";
 
 export default async function CierreCajaVecinaPage({ searchParams }: { searchParams?: Promise<{ error?: string }> }) {
   const sp = (await searchParams) ?? {};
-  const { abiertaAhora, abiertaDesdeAntes, apertura, resumen: r } = await turnoCajaVecinaHoy();
-  const desdeTxt = apertura ? new Date(apertura.fecha).toLocaleDateString("es-CL", { weekday: "long", day: "2-digit", month: "long" }) : "";
+  const { abiertaAhora, resumen: r } = await turnoCajaVecinaHoy();
 
   return (
     <div className="mx-auto max-w-md">
@@ -23,11 +22,6 @@ export default async function CierreCajaVecinaPage({ searchParams }: { searchPar
         <>
           {sp.error === "montos" && (
             <p className="mb-3 rounded-xl border border-red-300 bg-red-50 p-3 text-[13px] font-semibold text-red-700">Faltó escribir el efectivo o el cupo. Escribe los dos para cerrar.</p>
-          )}
-          {abiertaDesdeAntes && (
-            <p className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-[13px] font-semibold text-amber-800">
-              Esta caja quedó abierta desde el {desdeTxt}.
-            </p>
           )}
           <CierreCajaVecinaForm
             efectivoInicial={r.efectivoInicial} cupoInicial={r.cupoInicial}

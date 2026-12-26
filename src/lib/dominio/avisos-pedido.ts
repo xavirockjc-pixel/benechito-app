@@ -3,8 +3,9 @@ import { site } from "@/lib/config";
 import { enviarWhatsApp, normalizarTelefono, numeroConectado } from "@/lib/whatsapp";
 
 /**
- * Aviso por WhatsApp al equipo cuando entra un pedido de la página.
- * Los números se escriben en Pedidos online > Avisos y valen por sobre los de EasyPanel.
+ * Aviso por WhatsApp al equipo apenas entra un pedido de la página. Es opcional: a quien
+ * prepara le avisa la Caja abierta. Los números se escriben en Pedidos online > Avisos;
+ * si están vacíos no se manda nada. El aviso al dueño va aparte, en aviso-dueno.ts.
  * Ojo: si el aviso va al mismo número que lo manda, queda como mensaje propio y NO suena.
  */
 
@@ -19,22 +20,14 @@ export const terminaEn = (n: string) => `…${n.slice(-4)}`;
 
 export async function leerNumeros() {
   const a = await prisma.ajusteAvisos.findUnique({ where: { id: "unico" } });
-  return { local: lista(a?.local), vendedor: lista(a?.vendedor) };
+  return { local: lista(a?.local), vendedor: lista(a?.vendedor), dueno: a?.dueno ?? "" };
 }
 
-export type Origen = "ajustes" | "servidor" | "empresa";
-
-/** A quién le llega: lo escrito en Avisos; si no hay, lo de EasyPanel; si no, el WhatsApp de la empresa. */
-export async function destinosPedido(paraVendedor: boolean): Promise<{ numeros: string[]; origen: Origen }> {
+/** A quién le llega apenas entra. Reparto: el vendedor (el de Avisos o el puesto en EasyPanel) y, si no hay, el local. */
+export async function destinosPedido(paraVendedor: boolean): Promise<string[]> {
   const n = await leerNumeros();
-  const opciones: [string[], Origen][] = [
-    [paraVendedor ? n.vendedor : n.local, "ajustes"],
-    [lista(paraVendedor ? process.env.NOTIF_VENDEDOR_WHATSAPP : process.env.NOTIF_LOCAL_WHATSAPP), "servidor"],
-    [paraVendedor ? n.local : [], "ajustes"], // sin vendedor anotado, que al menos se entere el local
-    [lista(process.env.RESUMEN_WHATSAPP).slice(0, 1), "servidor"],
-  ];
-  const [numeros, origen] = opciones.find(([x]) => x.length > 0) ?? [lista(site.whatsapp), "empresa" as const];
-  return { numeros, origen };
+  if (!paraVendedor) return n.local;
+  return [n.vendedor, lista(process.env.NOTIF_VENDEDOR_WHATSAPP), n.local].find((x) => x.length > 0) ?? [];
 }
 
 /** El número que manda los WhatsApp. `seguro` = lo dijo el servidor de WhatsApp; si no, es el de la empresa. */
@@ -48,6 +41,7 @@ export function porque(motivo: string): string {
   if (motivo === "sin_configurar") return "falta conectar el WhatsApp en el servidor";
   if (motivo === "sin_whatsapp") return "ese número no tiene WhatsApp";
   if (motivo === "desconectado") return "el WhatsApp que manda está desconectado";
+  if (motivo === "tiempo") return "el servidor de WhatsApp no respondió a tiempo";
   if (motivo === "error_red") return "el servidor de WhatsApp no respondió";
   if (motivo === "http_401" || motivo === "http_403") return "la clave del WhatsApp del servidor no sirve";
   if (motivo === "http_404") return "no se encontró el WhatsApp conectado en el servidor";
@@ -57,9 +51,14 @@ export function porque(motivo: string): string {
 
 /** Manda el aviso de un pedido y deja anotado en el pedido qué pasó. No lanza. */
 export async function avisarPedido(pedidoId: string, paraVendedor: boolean, mensaje: string): Promise<void> {
-  let estado = "fallo", detalle: string | null = "no se pudo mandar";
+  let estado: string | null = "fallo", detalle: string | null = "no se pudo mandar";
   try {
-    const [{ numeros }, manda] = await Promise.all([destinosPedido(paraVendedor), numeroQueManda()]);
+    const numeros = await destinosPedido(paraVendedor);
+    if (numeros.length === 0) {
+      await prisma.pedido.update({ where: { id: pedidoId }, data: { avisoEstado: null } });
+      return;
+    }
+    const manda = await numeroQueManda();
     const r = await Promise.all(numeros.map(async (n) => ({ n, ...(await enviarWhatsApp({ telefono: n, mensaje })) })));
     const otros = r.filter((x) => x.n !== manda.numero);
     const bien = otros.filter((x) => x.ok), mal = r.filter((x) => !x.ok);
@@ -72,12 +71,12 @@ export async function avisarPedido(pedidoId: string, paraVendedor: boolean, mens
 }
 
 /** Mensaje de prueba, solo a ese número. */
-export async function probarNumero(numero: string): Promise<{ ok: boolean; texto: string }> {
+export async function probarNumero(numero: string, paraDueno = false): Promise<{ ok: boolean; texto: string }> {
   const n = celular(numero);
   if (!n) return { ok: false, texto: "Escribe el celular completo, por ejemplo 9 1234 5678." };
   const manda = await numeroQueManda();
   if (n === manda.numero) return { ok: false, texto: "Ese es el número que manda los avisos, así que ahí no suenan. Escribe otro." };
-  const r = await enviarWhatsApp({ telefono: n, mensaje: "🔔 Prueba de Benechito: así va a llegar el aviso cuando entre un pedido de la página." });
+  const r = await enviarWhatsApp({ telefono: n, mensaje: paraDueno ? "⏰ Prueba de Benechito: así te va a llegar el aviso cuando nadie tome un pedido de la página." : "🔔 Prueba de Benechito: así va a llegar el aviso cuando entre un pedido de la página." });
   return r.ok ? { ok: true, texto: "Salió. Mira si sonó en ese teléfono." } : { ok: false, texto: `No salió: ${porque(r.motivo)}.` };
 }
 

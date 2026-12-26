@@ -8,6 +8,9 @@ import {
 } from "@/app/admin/productos/actions";
 import { listaSabores } from "@/lib/sabores-eleccion";
 import { site } from "@/lib/config";
+import { afichePromo, fotoCorta, fotoProducto } from "@/lib/dominio/fotos-producto";
+import BotonEnviar from "./BotonEnviar";
+import BotonSabor from "./BotonSabor";
 import MensajeSaboresHoy from "./MensajeSaboresHoy";
 
 const ZONA = "America/Santiago";
@@ -59,131 +62,134 @@ export default async function PanelSaboresTienda({ volver, pedidosHref, acento }
 
   return (
     <div className="mx-auto max-w-2xl">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-extrabold text-slate-900">🍧 Sabores y promos de la tienda</h1>
-          <p className="text-sm text-slate-500">Marca lo que <b>hay hoy</b>. En la tienda lo agotado se ve tachado y no se puede elegir.</p>
-        </div>
-        <div className="flex gap-2">
-          {pedidosHref && <Link href={pedidosHref} className="rounded-full bg-slate-800 px-4 py-2 text-sm font-bold text-white active:scale-95">📋 Pedidos</Link>}
-          <a href="/tienda" target="_blank" rel="noopener noreferrer" className="rounded-full px-4 py-2 text-sm font-bold text-white active:scale-95" style={{ background: acento }}>🛒 Ver tienda</a>
-        </div>
+      <div className="flex items-end justify-between gap-3">
+        <h1 className="text-2xl font-extrabold text-slate-900">Sabores</h1>
+        <a href="/tienda" target="_blank" rel="noopener noreferrer" className="py-2 text-sm font-bold underline" style={{ color: acento }}>Ver la página</a>
       </div>
+      <p className="mt-1 text-slate-500">Toca lo que se acabó. Es solo para la web.</p>
 
       {/* Revisión diaria: desde las 9:00, todos los días */}
-      <div className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 ${revisadoHoy ? "bg-green-50 ring-1 ring-green-200" : "bg-amber-50 ring-1 ring-amber-300"}`}>
-        <p className={`text-sm ${revisadoHoy ? "text-green-800" : "text-amber-800"}`}>
+      <form action={marcarSaboresRevisados} className={`mt-3 flex items-center justify-between gap-3 rounded-2xl py-2.5 pl-4 pr-2.5 ${revisadoHoy ? "bg-green-100 text-green-900" : "bg-amber-100 text-amber-900"}`}>
+        <span className="text-sm font-bold">
           {revisadoHoy && empresa?.saboresRevisadosEn
-            ? <>✅ <b>Sabores revisados hoy</b> a las {horaChile(empresa.saboresRevisadosEn)}{empresa.saboresRevisadosPor ? <> por {empresa.saboresRevisadosPor}</> : null}. Si algo se acaba o llega, márcalo de nuevo.</>
-            : <>⏰ <b>Falta revisar los sabores de hoy.</b> Hazlo desde las 9:00: marca lo que hay y lo que no.</>}
-        </p>
-        <form action={marcarSaboresRevisados}>
-          <button className={`rounded-full px-4 py-2 text-sm font-extrabold text-white active:scale-95 ${revisadoHoy ? "bg-green-600" : "bg-amber-500"}`}>
-            {revisadoHoy ? "🔄 Revisé de nuevo" : "✅ Listo, revisé los sabores"}
-          </button>
-        </form>
-      </div>
+            ? `Revisados hoy a las ${horaChile(empresa.saboresRevisadosEn)}${empresa.saboresRevisadosPor ? `, ${empresa.saboresRevisadosPor}` : ""}`
+            : "Falta revisarlos hoy"}
+        </span>
+        <BotonEnviar className={`min-h-11 shrink-0 rounded-xl px-4 text-sm font-extrabold ${revisadoHoy ? "bg-white text-green-800" : "bg-amber-800 text-white"}`}>
+          {revisadoHoy ? "Revisar de nuevo" : "Listo, revisados"}
+        </BotonEnviar>
+      </form>
 
       {conSabores.length === 0 ? (
-        <p className="mt-6 rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
-          No hay productos con sabores publicados en la tienda todavía.
-        </p>
+        <p className="mt-6 text-center text-slate-500">No hay productos con sabores en la página todavía.</p>
       ) : (
-        <div className="mt-5 space-y-4">
-          {conSabores.map((p) => {
-            const sabores = saboresDe(p);
-            const noDisp = new Set(listaSabores(p.saboresNoDisp));
-            const hay = sabores.filter((s) => !noDisp.has(s)).length;
-            const nada = hay === 0;
-            const todos = hay === sabores.length;
-            return (
-              <div key={p.id} className={`rounded-2xl border p-4 shadow-sm ${nada ? "border-red-200 bg-red-50/60" : "border-slate-200 bg-white"}`}>
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="font-extrabold text-slate-900">{p.nombre}</p>
-                    <p className={`text-xs font-bold ${nada ? "text-red-600" : todos ? "text-green-700" : "text-amber-700"}`}>
-                      {nada ? "✕ No queda nada hoy (no se puede pedir)" : todos ? `✓ Hay todos los sabores (${sabores.length})` : `Hay ${hay} de ${sabores.length} sabores`}
-                    </p>
-                  </div>
-                  <form action={togglePermiteMixto}>
-                    <input type="hidden" name="id" value={p.id} />
-                    <button className={`rounded-lg px-2.5 py-1 text-xs font-bold ${p.permiteMixto ? "bg-purple-600 text-white" : "bg-slate-100 text-slate-500"}`}>🎲 Al azar</button>
-                  </form>
-                </div>
-                {/* Todo el producto de una vez: hay de todo, o no queda nada. Después se ajusta de a uno. */}
-                <div className="mb-3 grid grid-cols-2 gap-2">
-                  <form action={marcarTodosDisponibles}>
-                    <input type="hidden" name="id" value={p.id} />
-                    <button disabled={todos} className={`w-full rounded-xl py-2 text-sm font-extrabold transition active:scale-95 ${todos ? "bg-green-100 text-green-700 ring-2 ring-green-400" : "bg-white text-green-700 ring-1 ring-green-300"}`}>
-                      ✓ Hay todos
-                    </button>
-                  </form>
-                  <form action={marcarTodosAgotados}>
-                    <input type="hidden" name="id" value={p.id} />
-                    <button disabled={nada} className={`w-full rounded-xl py-2 text-sm font-extrabold transition active:scale-95 ${nada ? "bg-red-100 text-red-700 ring-2 ring-red-400" : "bg-white text-red-600 ring-1 ring-red-300"}`}>
-                      ✕ No queda nada
-                    </button>
-                  </form>
-                </div>
-                {p.permiteMixto && (
-                  <form action={guardarRecargoSabor} className="mb-2 flex flex-wrap items-center gap-2 rounded-xl bg-purple-50 px-3 py-2 text-xs text-purple-800">
-                    <input type="hidden" name="id" value={p.id} />
-                    <span>🎲 Al azar: precio normal. Si el cliente elige el sabor, suma</span>
-                    <input name="recargo" inputMode="numeric" defaultValue={p.recargoSabor} className="w-20 rounded-lg border border-purple-200 bg-white px-2 py-1 text-right font-bold" />
-                    <span>pesos por unidad</span>
-                    <button className="rounded-lg bg-purple-600 px-2.5 py-1 font-bold text-white active:scale-95">Guardar</button>
-                  </form>
+        conSabores.map((p) => {
+          const sabores = saboresDe(p);
+          const noDisp = new Set(listaSabores(p.saboresNoDisp));
+          const hay = sabores.filter((s) => !noDisp.has(s)).length;
+          const nada = hay === 0, todos = hay === sabores.length;
+          // Una imagen por sección: el producto que muestra de qué tipo es. El recorte se reconoce mejor que un afiche subido.
+          const foto = fotoProducto(p.nombre) ?? fotoProducto(p.nombre, fotoCorta(p.id, p.fotoUrl));
+          return (
+            <section key={p.id} aria-label={p.nombre} className="mt-7">
+              <div className="flex items-center gap-4">
+                {foto && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={foto.src} alt="" className={`h-28 w-28 shrink-0 rounded-3xl ${foto.recorte ? "object-contain p-1.5" : "object-cover"}`} style={{ background: foto.fondo }} />
                 )}
-                <div className="flex flex-wrap gap-2">
-                  {sabores.map((s) => {
-                    const disp = !noDisp.has(s);
-                    return (
-                      <form key={s} action={toggleSaborDisponible}>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-xl font-extrabold leading-tight text-slate-900">{p.nombre}</h2>
+                  <p className={`text-sm font-bold ${nada ? "text-red-700" : todos ? "text-green-700" : "text-amber-800"}`}>{nada ? "No queda" : todos ? "Hay todos" : `Hay ${hay} de ${sabores.length}`}</p>
+                  <div className="mt-2 flex gap-2">
+                    {!todos && (
+                      <form action={marcarTodosDisponibles}>
                         <input type="hidden" name="id" value={p.id} />
-                        <input type="hidden" name="sabor" value={s} />
-                        <button className={`rounded-full px-3 py-1.5 text-sm font-semibold transition active:scale-95 ${disp ? "bg-green-100 text-green-700 ring-1 ring-green-300" : "bg-slate-100 text-slate-400 line-through"}`}>
-                          {disp ? "✓" : "✕"} {s}
-                        </button>
+                        <BotonEnviar enviando="…" className="min-h-11 rounded-xl bg-green-100 px-3.5 text-sm font-extrabold text-green-800">Hay todos</BotonEnviar>
                       </form>
-                    );
-                  })}
+                    )}
+                    {!nada && (
+                      <form action={marcarTodosAgotados}>
+                        <input type="hidden" name="id" value={p.id} />
+                        <BotonEnviar enviando="…" className="min-h-11 rounded-xl bg-slate-100 px-3.5 text-sm font-extrabold text-red-700">No queda</BotonEnviar>
+                      </form>
+                    )}
+                  </div>
                 </div>
               </div>
-            );
-          })}
-        </div>
+              <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                {sabores.map((s) => (
+                  <form key={s} action={toggleSaborDisponible}>
+                    <input type="hidden" name="id" value={p.id} />
+                    <input type="hidden" name="sabor" value={s} />
+                    <BotonSabor nombre={s} hay={!noDisp.has(s)} />
+                  </form>
+                ))}
+              </div>
+              <details className="mt-1">
+                <summary className="cursor-pointer py-2.5 text-sm font-bold text-slate-600">Al azar: {p.permiteMixto ? `sí${p.recargoSabor ? `, elegir suma ${p.recargoSabor.toLocaleString("es-CL")} pesos` : ""}` : "no"}</summary>
+                <div className="flex flex-wrap items-end gap-2 pb-2">
+                  <form action={togglePermiteMixto}>
+                    <input type="hidden" name="id" value={p.id} />
+                    <BotonEnviar className="min-h-11 rounded-xl bg-slate-100 px-4 text-sm font-extrabold text-slate-800">{p.permiteMixto ? "Quitar al azar" : "Permitir al azar"}</BotonEnviar>
+                  </form>
+                  {p.permiteMixto && <Recargo id={p.id} valor={p.recargoSabor} texto="Si elige el sabor, suma (pesos)" />}
+                </div>
+              </details>
+            </section>
+          );
+        })
       )}
 
       {promos.length > 0 && (
-        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="font-extrabold text-slate-900">🎁 Promos y box</p>
-          <p className="mb-3 text-sm text-slate-500">Con <b>Pronto</b> se ven en la tienda, pero no se pueden pedir. Actívalas cuando tengas el producto. Los sabores salen de lo que marcaste arriba.</p>
-          <div className="space-y-2">
-            {promos.map((p) => (
-              <div key={p.id} className="rounded-xl bg-slate-50 px-3 py-2">
-                <form action={toggleTiendaPronto} className="flex items-center justify-between gap-2">
-                  <input type="hidden" name="id" value={p.id} />
-                  <span className="text-sm font-semibold text-slate-800">{p.nombre}</span>
-                  <button className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold transition active:scale-95 ${p.tiendaPronto ? "bg-amber-100 text-amber-700" : "bg-green-600 text-white"}`}>
-                    {p.tiendaPronto ? "⏳ Pronto · Activar" : "✓ Activa · Desactivar"}
-                  </button>
-                </form>
-                <form action={guardarRecargoSabor} className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                  <input type="hidden" name="id" value={p.id} />
-                  <span>Si el cliente elige sabores, suma</span>
-                  <input name="recargo" inputMode="numeric" defaultValue={p.recargoSabor} className="w-20 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-right font-bold text-slate-700" />
-                  <span>pesos por box</span>
-                  <button className="rounded-lg bg-slate-700 px-2 py-0.5 font-bold text-white active:scale-95">Guardar</button>
-                </form>
-              </div>
-            ))}
-          </div>
-        </div>
+        <section aria-label="Promos y box" className="mt-8">
+          <h2 className="text-lg font-extrabold text-slate-900">Promos y box</h2>
+          <p className="text-slate-500">Apagada se ve en la página, pero no se puede pedir.</p>
+          <ul className="mt-2">
+            {promos.map((p) => {
+              const afiche = p.fotoUrl ? fotoCorta(p.id, p.fotoUrl) : afichePromo(p.nombre)?.src;
+              return (
+                <li key={p.id} className="flex items-start gap-3 border-t border-slate-200 py-3 first:border-t-0">
+                  {afiche && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={afiche} alt="" loading="lazy" className={`h-16 w-16 shrink-0 rounded-2xl object-cover object-top ${p.tiendaPronto ? "opacity-40 grayscale" : ""}`} />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-slate-900">{p.nombre}</p>
+                    <details>
+                      <summary className="cursor-pointer py-1 text-sm font-bold text-slate-600">Elegir sabores suma {p.recargoSabor.toLocaleString("es-CL")}</summary>
+                      <div className="py-1"><Recargo id={p.id} valor={p.recargoSabor} texto="Pesos por box" /></div>
+                    </details>
+                  </div>
+                  <form action={toggleTiendaPronto}>
+                    <input type="hidden" name="id" value={p.id} />
+                    <BotonEnviar enviando="…" className={`min-h-11 rounded-xl px-4 text-sm font-extrabold ${p.tiendaPronto ? "bg-slate-200 text-slate-700" : "bg-green-600 text-white"}`}>
+                      {p.tiendaPronto ? "Apagada" : "Activa"}
+                    </BotonEnviar>
+                  </form>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
       {conSabores.length > 0 && <MensajeSaboresHoy texto={mensaje} archivo={archivo} acento={acento} />}
 
-      <p className="mt-4 text-[11px] text-slate-400">💡 Usa “Hay todos” o “No queda nada” para todo el producto de una vez, y después toca un sabor para marcarlo agotado (queda tachado) o volver a activarlo. Cambia al instante en la tienda online.</p>
-      <Link href={volver.href} className="mt-3 inline-block text-sm font-semibold" style={{ color: acento }}>← {volver.label}</Link>
+      <div className="mt-4 flex justify-between gap-3 text-sm font-bold" style={{ color: acento }}>
+        <Link href={volver.href} className="py-2">← {volver.label}</Link>
+        {pedidosHref && <Link href={pedidosHref} className="py-2">Pedidos</Link>}
+      </div>
     </div>
+  );
+}
+
+function Recargo({ id, valor, texto }: { id: string; valor: number; texto: string }) {
+  return (
+    <form action={guardarRecargoSabor} className="flex items-end gap-2">
+      <input type="hidden" name="id" value={id} />
+      <label className="text-sm font-semibold text-slate-600">{texto}
+        <input name="recargo" inputMode="numeric" defaultValue={valor} className="mt-1 block min-h-11 w-28 rounded-xl border-2 border-slate-300 bg-white px-3 text-right font-bold text-slate-900" />
+      </label>
+      <BotonEnviar className="min-h-11 rounded-xl bg-slate-800 px-4 text-sm font-extrabold text-white">Guardar</BotonEnviar>
+    </form>
   );
 }
