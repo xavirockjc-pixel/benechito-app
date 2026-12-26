@@ -25,8 +25,12 @@ export const SE_VE_EN_CAJA = {
 export type Escalon = { desde: number; precio: number; label: string };
 type PrecioCanal = { productoId: string; cantidadMinima: number; precio: unknown; descuento?: unknown; lista: { canal: string } };
 
+/** La lista propia de la Caja: lo que se vende de a 1, 10 o 25, que en la página no existe. */
+export const CANAL_CAJA = "caja";
+
 /**
- * Precio por cantidad de cada producto en la Caja. Manda la lista del local; lo que la página
+ * Precio por cantidad de cada producto en la Caja. Manda la lista de la Caja y, desde la cantidad
+ * que ahí no esté, sigue la del local (la misma escala de la página). Sin ella, la del local sola; lo que la página
  * vende y todavía no tiene precio del local (las promos, o algo recién publicado) se cobra a lo de la página.
  */
 export function escalerasCaja(precios: PrecioCanal[]) {
@@ -38,7 +42,8 @@ export function escalerasCaja(precios: PrecioCanal[]) {
   const orden = (e: Escalon[]) => e.sort((a, b) => a.desde - b.desde || b.precio - a.precio);
   return (p: { id: string; seccion: string; publicarTienda: boolean }): Escalon[] => {
     const canal = (c: string) => de.get(`${p.id} ${c}`) ?? [];
-    const local = [
+    const caja = canal(CANAL_CAJA), hasta = Math.max(0, ...caja.map((e) => e.desde));
+    const local = caja.length > 0 ? [...caja, ...canal("sala").filter((e) => e.desde > hasta)] : [
       ...ESCALONES_LOCAL.flatMap((esc) => { const base = canal(esc.perfil).find((e) => e.desde === 1); return base ? [{ desde: esc.desde, precio: base.precio, label: esc.label }] : []; }),
       ...canal("sala").filter((e) => e.desde > 1),
     ];
@@ -54,7 +59,10 @@ export const esPropioDelLocal = (p: { soloLocal: boolean; publicarTienda: boolea
 
 /** Los precios con que la Caja cobra un producto, uno por cantidad, listos para cambiarlos. */
 export function preciosEditables(filas: { id: string; cantidadMinima: number; precio: unknown; descuento?: unknown; lista: { canal: string } }[]) {
+  const enCaja = filas.filter((f) => f.lista.canal === CANAL_CAJA), hasta = Math.max(0, ...enCaja.map((f) => f.cantidadMinima));
+  if (enCaja.length > 0) filas = [...enCaja, ...filas.filter((f) => f.lista.canal === "sala" && f.cantidadMinima > hasta)];
   return filas.flatMap((f) => {
+    if (f.lista.canal === CANAL_CAJA) return [{ id: f.id, desde: Math.max(1, f.cantidadMinima), precio: Number(f.precio) - Number(f.descuento ?? 0) }];
     const esc = ESCALONES_LOCAL.find((e) => e.perfil === f.lista.canal);
     if (!esc || (f.lista.canal !== "sala" && f.cantidadMinima > 1)) return [];
     return [{ id: f.id, desde: f.lista.canal === "sala" ? Math.max(1, f.cantidadMinima) : esc.desde, precio: Number(f.precio) - Number(f.descuento ?? 0) }];

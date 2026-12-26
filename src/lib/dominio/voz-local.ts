@@ -86,7 +86,7 @@ const parecida = (a: string, b: string) => {
 /** Los nombres con "y" adentro ("tú y yo") van pegados, para no partirlos al separar. */
 const pegar = (s: string, pares: Set<string>) => [...pares].reduce((r, p) => r.replaceAll(` ${p} `, ` ${p.replaceAll(" ", "")} `), ` ${pares.has("tu y yo") ? comoSeOye(s) : s} `).trim();
 /** "Tú y yo" llega del micrófono de muchas formas: tuyo, tú yo, tu i yo, tú y yos. */
-const comoSeOye = (s: string) => s.replace(/\b(?:tuyos?|tu (?:(?:y|i|e|ll?o y) )?(?:yos?|llos?))\b/g, "tu y yo");
+export const comoSeOye = (s: string) => s.replace(/\b(?:tuyos?|tu (?:(?:y|i|e|ll?o y) )?(?:yos?|llos?))\b/g, "tu y yo");
 /** Otras palabras para lo mismo. Valen solo si ningún producto se llama así. */
 const SINONIMOS: Record<string, string> = { bote: "bacha", balde: "bacha", tarro: "bacha", gaseosa: "bebida", refresco: "bebida", oferta: "promo", promocion: "promo", promocione: "promo" };
 const paresDe = (nombre: string) => normal(nombre).match(/\b[a-z]+ y [a-z]+\b/g) ?? [];

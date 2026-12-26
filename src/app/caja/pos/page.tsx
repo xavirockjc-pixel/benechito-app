@@ -1,4 +1,4 @@
-import { SE_VE_EN_CAJA, escalerasCaja } from "@/lib/dominio/catalogo-caja";
+import { SE_VE_EN_CAJA, escalerasCaja, CANAL_CAJA } from "@/lib/dominio/catalogo-caja";
 import { SECCIONES, seccionDe, seccionPorId } from "@/lib/dominio/secciones-local";
 import { prisma } from "@/lib/prisma";
 import { fmtCLP } from "@/lib/dominio/pedidos";
@@ -107,7 +107,7 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
     (await prisma.ubicacion.findFirst());
 
   const [listas, prods, precios, stockSala, ventas, movsCaja] = await Promise.all([
-    prisma.listaPrecio.findMany({ where: { activo: true }, orderBy: { nombre: "asc" } }),
+    prisma.listaPrecio.findMany({ where: { activo: true, canal: { not: CANAL_CAJA } }, orderBy: { nombre: "asc" } }),
     // Todo lo que vende la página, siempre, y además lo propio del local.
     prisma.producto.findMany({ where: SE_VE_EN_CAJA, orderBy: { nombre: "asc" } }),
     prisma.precioProducto.findMany({ include: { lista: { select: { canal: true } } }, orderBy: { cantidadMinima: "asc" } }),
