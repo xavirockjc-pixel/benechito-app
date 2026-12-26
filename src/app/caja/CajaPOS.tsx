@@ -286,7 +286,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
                 {l.manual && l.lista > 0 && l.precioUnit !== l.lista && <button type="button" onClick={() => quitarManual(l.productoId)} className="block py-1 text-[15px] font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Volver a {fmtCLP(l.lista)}</button>}
                 {l.suman > 0 && <p className="mt-1 text-[15px] font-bold text-slate-500">Juntos son {miles(l.suman)}</p>}
                 {l.saltos.length > 0 && (
-                  <Saltos nombre={l.nombre} hay={l.saltos} va={l.cantidad} poner={(n) => setCantidad(l.productoId, n)} />
+                  <Sumar nombre={l.nombre} sumar={(n) => add(l.productoId, n)} />
                 )}
               </li>
             ))}
@@ -515,11 +515,11 @@ function Cantidades({ p, linea, sumar, cantidad }: { p: Prod; linea?: { cantidad
   );
 }
 
-/** Dejar justo esa cantidad, de un toque. */
-function Saltos({ nombre, hay, va, poner }: { nombre: string; hay: number[]; va: number; poner: (n: number) => void }) {
+/** Sumar sueltos a lo que ya va: cada toque agrega, igual que en las cantidades con imagen. */
+function Sumar({ nombre, sumar }: { nombre: string; sumar: (n: number) => void }) {
   return (
-    <div role="group" aria-label={`Dejar en, ${nombre}`} className="mt-2 grid grid-cols-5 gap-1.5">
-      {hay.map((n) => <button key={n} type="button" aria-pressed={va === n} onClick={() => poner(n)} className="l-op !min-h-[42px] min-w-0 !px-0 text-[15px]">{miles(n)}</button>)}
+    <div role="group" aria-label={`Sumar a ${nombre}`} className="mt-2 grid grid-cols-5 gap-1.5">
+      {[5, 10, 20, 50, 100].map((n) => <button key={n} type="button" onClick={() => sumar(n)} className="l-op !min-h-[42px] min-w-0 !px-0 text-[15px]">+{n}</button>)}
     </div>
   );
 }
@@ -603,7 +603,7 @@ function Encontrado({ p, linea, tocar, mover, cantidad, quitar, editando, editar
           </div>
           {linea.manual && linea.lista > 0 && linea.precioUnit !== linea.lista && <button type="button" onClick={aLista} className="block py-1 text-[15px] font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Volver a {fmtCLP(linea.lista)}</button>}
           {linea.saltos.length > 0 && (
-            <Saltos nombre={p.nombre} hay={linea.saltos} va={linea.cantidad} poner={cantidad} />
+            <Sumar nombre={p.nombre} sumar={mover} />
           )}
         </>
       )}
