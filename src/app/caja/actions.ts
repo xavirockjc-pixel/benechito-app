@@ -186,6 +186,7 @@ export async function venderCaja(formData: FormData): Promise<FalloVenta | void>
       estadoPago: "pagado",
       documento: documentoLegacy(tipoDoc),
       canal: "local",
+      motivoDescuento: descuento > 0 ? String(formData.get("motivoDescuento") ?? "").trim().slice(0, 60) || null : null,
       pagos: { create: { medio, monto: total } },
       // El detalle por producto (VentaItem) lo guarda crearDocumentoVenta() más abajo,
       // con los nombres resueltos; sirve para "vendido por producto" e historial con imágenes.

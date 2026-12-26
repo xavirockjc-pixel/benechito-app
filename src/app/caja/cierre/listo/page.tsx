@@ -64,6 +64,8 @@ export default async function CierreListoPage({ searchParams }: { searchParams?:
         </section>
       )}
 
+      <Link href={`/caja/falto?caja=${sesion.id}`} className="mt-3 block text-center text-sm font-bold text-[#1479c4] underline">¿Faltó anotar una venta? Agrégala</Link>
+
       {turnoCV.abiertaAhora && (
         <Link href="/caja/vecina/cierre" className="mt-3 flex items-center justify-between rounded-xl border border-sky-300 bg-sky-50 px-4 py-3 text-sm font-bold text-sky-800">
           <span>🏧 Contar la Caja Vecina</span><span>Contar →</span>

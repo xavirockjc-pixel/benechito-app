@@ -33,6 +33,14 @@ export const AVISOS: AvisoApp[] = [
       { titulo: "El pago", texto: "se calcula igual que antes." },
     ],
   },
+  {
+    id: "caja-2026-12-faltantes-promos", app: "caja", desde: "2026-12-26", titulo: "Cambios en la Caja",
+    puntos: [
+      { titulo: "La venta se guarda al tocar Confirmar", texto: "elegir Débito o Efectivo no la guarda. Tiene que salir el aviso verde." },
+      { titulo: "Agregar lo que faltó", texto: "si no alcanzaste a anotar una venta, está abajo, en Vendido hoy." },
+      { titulo: "Promos", texto: "las del local se crean y se apagan ahí." },
+    ],
+  },
 ];
 
 export const APPS_AVISO: Record<AppConAviso, { nombre: string; roles: string[] }> = {

@@ -17,7 +17,7 @@ import { FALLOS_VENTA, anotarEnCurso, leerEnCurso, nuevaClave, textoFallo } from
 import { venderCaja } from "./actions";
 
 type Escalon = { desde: number; precio: number; label: string };
-type Prod = { id: string; nombre: string; formato: string | null; promo: boolean; seccion: string; escalera: Escalon[]; stock: number; fotoUrl?: string | null };
+type Prod = { id: string; nombre: string; formato: string | null; promo: boolean; seccion: string; escalera: Escalon[]; stock: number; fotoUrl?: string | null; trae?: string };
 /** En el carrito solo guardamos cantidad y (opcional) un precio forzado a mano. */
 type Item = { cantidad: number; precioManual?: number };
 type Cliente = { id: string; nombreNegocio: string; comuna: string; rut: string | null };
@@ -50,17 +50,18 @@ const soltarManuales = (antes: Record<string, Item>, ahora: Record<string, Item>
     return [id, a && de !== a && a.precio < i.precioManual ? { cantidad: i.cantidad } : i];
   }));
 
-const NINGUNA: string[] = [];
+const NINGUNA: string[] = [], SIN_DESCUENTOS: { id: string; motivo: string; monto: number }[] = [];
 
-export default function CajaPOS({ productos, clientes = [], errorFactura = false, seccionInicial = "", vendido = "", aviso = "", guardadas = NINGUNA }: {
+export default function CajaPOS({ productos, clientes = [], errorFactura = false, seccionInicial = "", vendido = "", aviso = "", guardadas = NINGUNA, descuentos = SIN_DESCUENTOS }: {
   productos: Prod[]; clientes?: Cliente[]; errorFactura?: boolean; seccionInicial?: string;
   /** La venta recién guardada y lo que se dice de ella. */ vendido?: string; aviso?: string;
   /** Las últimas ventas guardadas: si la que quedó anotada en el teléfono es una de ellas, no vuelve. */ guardadas?: string[];
+  /** Los del local, para aplicarlos de un toque. */ descuentos?: { id: string; motivo: string; monto: number }[];
 }) {
   const [query, setQuery] = useState("");
   const [dictado, setDictado] = useState<Dictado | null>(null); // lo último que se dictó: se ven solo esos productos
   const [cart, setCart] = useState<Record<string, Item>>({});
-  const [descuento, setDescuento] = useState("");
+  const [descuento, setDescuento] = useState(""), [motivoDesc, setMotivoDesc] = useState("");
   // Cliente y documento tributario de la venta.
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [qCliente, setQCliente] = useState("");
@@ -82,7 +83,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   // Tras cobrar se vuelve a esta misma pantalla: la venta anterior se limpia y queda lista para otra.
   const [ultima, setUltima] = useState(vendido);
   if (vendido && vendido !== ultima) {
-    setUltima(vendido); setCart({}); setDescuento(""); setCliente(null); setQCliente(""); setNuevoCliente(false);
+    setUltima(vendido); setCart({}); setDescuento(""); setMotivoDesc(""); setCliente(null); setQCliente(""); setNuevoCliente(false);
     setTipoDoc("boleta"); setMedio(""); setSeccion(""); setQuery(""); setDictado(null); setEditando(""); setAbrirExtras(false);
     setSello({ firma: "", clave: "" }); setFallo(""); setVolvio(false);
   }
@@ -134,7 +135,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
     setCart((c) => (c[id] ? { ...c, [id]: { ...c[id], precioManual: Math.max(0, val) } } : c));
   /** Vuelve al precio de la lista. */
   const quitarManual = (id: string) => setCart((c) => (c[id] ? { ...c, [id]: { cantidad: c[id].cantidad } } : c));
-  const vaciar = () => { setCart({}); setDescuento(""); setVolvio(false); setFallo(""); };
+  const vaciar = () => { setCart({}); setDescuento(""); setMotivoDesc(""); setVolvio(false); setFallo(""); };
   // Lo marcado queda anotado en el teléfono hasta que se guarda: si se sale, se corta internet o se
   // apaga la pantalla, vuelve solo. La venta recién guardada no vuelve.
   useEffect(() => {
@@ -283,11 +284,11 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
             {deAUno.map((p) => p.promo
               ? <Afiche key={p.id} p={p} van={cart[p.id]?.cantidad} tocar={() => add(p.id)} menos={() => add(p.id, -1)} />
               : <Ficha key={p.id} p={p} van={cart[p.id]?.cantidad} tocar={() => add(p.id)} menos={() => add(p.id, -1)} />)}
-            {abierta.id !== "promos" && <Link href={`/caja/nuevo-producto?seccion=${abierta.id}`} className="grid min-h-[150px] place-items-center rounded-[18px] border-2 border-dashed border-slate-300 p-3 text-center font-extrabold text-[#0f5f9c] dark:text-[#8ccbf5]">+ Agregar</Link>}
+            <Link href={abierta.id === "promos" ? "/caja/promos?nueva=1" : `/caja/nuevo-producto?seccion=${abierta.id}`} className="grid min-h-[150px] place-items-center rounded-[18px] border-2 border-dashed border-slate-300 p-3 text-center font-extrabold text-[#0f5f9c] dark:text-[#8ccbf5]">+ Agregar</Link>
             </div>
           </section>
         )}
-        {!buscando && abierta && <Link href={`/caja/inventario?seccion=${abierta.id}`} className="block py-2 text-center font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">{abierta.id === "promos" ? "Quitar promos" : "Quitar productos o poner fotos"}</Link>}
+        {!buscando && abierta && <Link href={abierta.id === "promos" ? "/caja/promos" : `/caja/inventario?seccion=${abierta.id}`} className="block py-2 text-center font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">{abierta.id === "promos" ? "Ver todas las promos" : "Quitar productos o poner fotos"}</Link>}
       </div>
 
       {/* La venta: aparece recién cuando hay algo que cobrar. */}
@@ -334,6 +335,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
             <input type="hidden" name="descuento" value={String(desc)} />
             <input type="hidden" name="negocioId" value={conFactura ? "" : cliente?.id ?? ""} />
             <input type="hidden" name="medio" value={medio} />
+            <input type="hidden" name="motivoDescuento" value={motivoDesc} />
             <input type="hidden" name="clave" value={sello.clave} />
 
             <label className="l-op flex cursor-pointer items-center justify-between gap-3 text-lg !font-extrabold">Pide factura
@@ -375,9 +377,17 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
                   </>
                 )}
 
+                {descuentos.length > 0 && (
+                  <div role="group" aria-label="Descuentos del local" className="flex flex-wrap gap-2">
+                    {descuentos.map((d) => { const va = motivoDesc === d.motivo && desc > 0; return <button key={d.id} type="button" aria-pressed={va} onClick={() => { setDescuento(va ? "" : String(d.monto)); setMotivoDesc(va ? "" : d.motivo); }} className="l-op text-[15px]">{d.motivo}, −{fmtCLP(d.monto)}</button>; })}
+                  </div>
+                )}
                 <label className="flex items-center justify-between gap-3 font-bold">Descuento
                   <input type="number" min="0" step="1" inputMode="numeric" value={descuento} onChange={(e) => setDescuento(e.target.value)} placeholder="0" className="l-in !w-32 text-right" />
                 </label>
+                {desc > 0 && <label className="flex items-center justify-between gap-3 font-bold">Motivo
+                  <input value={motivoDesc} onChange={(e) => setMotivoDesc(e.target.value)} maxLength={60} autoComplete="off" placeholder="Por qué" className="l-in !w-48" />
+                </label>}
               </div>
             </details>
 
@@ -404,7 +414,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
                   {lineas.map((l) => (
                     <li key={l.productoId} className="flex items-baseline justify-between gap-3 py-2"><span className="min-w-0"><b>{l.cantidad}</b> {l.nombre}</span><span className="shrink-0">{fmtCLP(l.precioUnit * l.cantidad)}</span></li>
                   ))}
-                  {desc > 0 && <li className="flex justify-between gap-3 py-2"><span>Descuento</span><span>−{fmtCLP(desc)}</span></li>}
+                  {desc > 0 && <li className="flex justify-between gap-3 py-2"><span>Descuento{motivoDesc.trim() && `: ${motivoDesc.trim()}`}</span><span className="shrink-0">−{fmtCLP(desc)}</span></li>}
                 </ul>
                 <p className="flex items-baseline justify-between border-t-2 border-[#13293d] pt-3 dark:border-slate-500"><span className="text-xl font-bold">Total</span><b className="l-num text-4xl">{fmtCLP(total)}</b></p>
                 <p className="flex items-baseline justify-between text-xl"><span>Paga con</span><b>{NOMBRE_MEDIO[medio]}</b></p>
@@ -460,14 +470,21 @@ function Guardada({ texto }: { texto: string }) {
 
 /** Una promo, con el mismo afiche de la página. */
 function Afiche({ p, van, tocar, menos }: { p: Prod; van?: number; tocar: () => void; menos: () => void }) {
-  const afiche = afichePromo(p.nombre), precio = precioAuto(p, 1);
+  const afiche = afichePromo(p.nombre), precio = precioAuto(p, 1), foto = p.trae ? fotoProducto(p.trae) : null;
   return (
     <div className="relative grid">
     <button type="button" onClick={tocar} aria-pressed={Boolean(van)} aria-label={`${p.nombre}, ${fmtCLP(precio)}`} className="l-promo">
       {afiche
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={afiche.src} alt="" className="block aspect-[4/5] w-full object-cover" />
-        : <span className="grid aspect-[4/5] w-full place-items-center bg-[#f28a1e] p-3 text-center font-display text-xl font-extrabold text-white">{p.nombre}</span>}
+        : (
+          <span className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 bg-[#f7a348] p-3 pb-12 text-center font-display text-lg font-extrabold leading-tight text-[#13293d]">
+            {foto
+              // eslint-disable-next-line @next/next/no-img-element
+              && <img src={foto.src} alt="" className="h-20 w-auto max-w-full object-contain" />}
+            {p.nombre}
+          </span>
+        )}
       {/* El afiche ya trae el precio: abajo va solo si cambió, o si falta stock. */}
       {(afiche?.precio !== precio || p.stock <= 0) && (
         <span className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-[#13293d] px-3 py-2 text-white">

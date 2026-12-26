@@ -9,6 +9,7 @@ import PedirAccesoBtn from "./PedirAccesoBtn";
 import AlarmaPedidos from "./AlarmaPedidos";
 import AvisoPedidos from "./AvisoPedidos";
 import AvisoAperturas from "./AvisoAperturas";
+import AvisoCambios from "@/app/_shared/AvisoCambios";
 import AvisoSabores from "@/app/_shared/AvisoSabores";
 import OcultarEnRutas from "./OcultarEnRutas";
 import Pildora from "./Pildora";
@@ -70,6 +71,7 @@ export default async function CajaLayout({ children }: { children: React.ReactNo
       <nav className="l-cab flex gap-2 overflow-x-auto px-4 pb-3 pt-1 text-[15px]">
         <Pildora href="/caja" exact>Vender</Pildora>
         <AvisoPedidos />
+        <Pildora href="/caja/promos">Promos</Pildora>
         <Pildora href="/caja/llego">Llegó</Pildora>
         <Pildora href="/caja/stock">Stock</Pildora>
         <Pildora href="/caja/pedidosya">PedidosYa</Pildora>
@@ -81,6 +83,7 @@ export default async function CajaLayout({ children }: { children: React.ReactNo
       <AlarmaPedidos />
       <AutoActualizar />
       <main className="l-hoja flex-1 px-4 pb-24 pt-5">
+        <AvisoCambios app="caja" />
         {/* El aviso de apertura se oculta en /caja (ahí ya está el flujo guiado para abrir). */}
         <OcultarEnRutas rutas={["/caja"]}><AvisoAperturas /></OcultarEnRutas>
         {/* Recordatorio diario de sabores (se oculta en la propia pestaña Sabores). */}

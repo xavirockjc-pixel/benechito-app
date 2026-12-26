@@ -566,6 +566,8 @@ model Venta {
   canal       String    @default("directa") // local | terreno | directa
   // Etiqueta libre del tipo de venta (delivery, exprés ruta, extra a pedido…).
   etiqueta    String?
+  // Por qué se rebajó, si en la Caja le hicieron un descuento.
+  motivoDescuento String?
   // Facturación: si esta venta requiere factura y si ya se emitió.
   facturada   Boolean   @default(false)
   folioFactura String?
@@ -1899,4 +1901,13 @@ model MovimientoPuntos {
   fecha     DateTime @default(now())
 
   @@index([negocioId])
+}
+
+/// Descuentos del local: un motivo y cuánto se rebaja. Se crean y se apagan desde la Caja.
+model DescuentoLocal {
+  id        String   @id @default(cuid())
+  motivo    String
+  monto     Int
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now())
 }

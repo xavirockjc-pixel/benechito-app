@@ -14,6 +14,7 @@ import { pagoDelTurno } from "@/lib/dominio/caja-turno";
 import BotonEnviar from "@/app/_shared/BotonEnviar";
 import { SE_VE_EN_CAJA, escalerasCaja } from "@/lib/dominio/catalogo-caja";
 import { promosQueAlcanzan } from "@/lib/dominio/venta-local";
+import { leerComponentes } from "@/lib/sabores-eleccion";
 import { fotoDeCaja, fotoProducto } from "@/lib/dominio/fotos-producto";
 import CajaPOS from "./CajaPOS";
 import AbrirCajaEfectivo from "./AbrirCajaEfectivo";
@@ -56,6 +57,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
         </div>
 
         <Link href="/caja/llego" className="mt-4 block py-2 text-center font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Llegó mercadería</Link>
+        <Link href="/caja/falto" className="block py-2 text-center font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Agregar una venta que faltó</Link>
       </div>
     );
   }
@@ -63,7 +65,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
   // Caja abierta → resumen + POS.
   const salaUbic = (await prisma.ubicacion.findFirst({ where: { tipo: "sala" } })) ?? (await prisma.ubicacion.findFirst());
 
-  const [prods, precios, stockSala, ventas, clientes, movsCaja, nOtrasAbiertas] = await Promise.all([
+  const [prods, precios, stockSala, ventas, clientes, movsCaja, nOtrasAbiertas, descuentos] = await Promise.all([
     // Todo lo que vende la página, siempre, y además lo propio del local.
     prisma.producto.findMany({ where: SE_VE_EN_CAJA, orderBy: { nombre: "asc" } }),
     prisma.precioProducto.findMany({ include: { lista: { select: { canal: true } } } }),
@@ -80,6 +82,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
     }),
     prisma.movimientoCaja.findMany({ where: { sesionCajaId: sesion.id }, orderBy: { fecha: "desc" } }),
     otrasCajasAbiertas(sesion.id),
+    prisma.descuentoLocal.findMany({ where: { activo: true }, orderBy: { motivo: "asc" }, select: { id: true, motivo: true, monto: true } }),
   ]);
 
   const escaleraDe = escalerasCaja(precios);
@@ -98,6 +101,8 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
       // De una promo se muestra cuántas alcanzan con lo que trae.
       stock: promosQueAlcanzan(p.componentesPromo, stockPorSku) ?? stockDe.get(p.id) ?? 0,
       fotoUrl: fotoDeCaja(p),
+      // Una promo del local no tiene afiche: muestra lo que trae.
+      trae: promo ? leerComponentes(p.componentesPromo)[0]?.nombre : undefined,
     };
   });
   // Siempre en el mismo orden, para encontrarlos sin buscar.
@@ -158,7 +163,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
 
       {nuevo && <p role="status" className="rounded-2xl bg-[#dff4e6] px-4 py-3 font-bold text-[#125c30]">{nuevo.nombre} {sp.nuevo ? "quedó en" : "ya estaba en"} {seccionPorId(nuevo.seccion)?.nombre}.</p>}
 
-      <CajaPOS productos={productos} clientes={clientes} errorFactura={sp.error === "factura"} seccionInicial={sp.seccion ?? ""}
+      <CajaPOS descuentos={descuentos} productos={productos} clientes={clientes} errorFactura={sp.error === "factura"} seccionInicial={sp.seccion ?? ""}
         vendido={recien?.id} guardadas={ventas.slice(0, 20).map((v) => v.id)} aviso={recien ? `✓ Venta guardada: ${fmtCLP(Number(recien.total))} ${recien.pagos[0]?.medio === "otro" ? "con otro medio" : `en ${(medioPagoLabel[recien.pagos[0]?.medio ?? ""] ?? "efectivo").toLowerCase()}`}${recien.documento === "factura" ? ". Factura pedida." : ""}` : ""} />
 
       <RetirosDepto destino="local" acento="#1479c4" />
@@ -178,6 +183,8 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
           ))}
         </dl>
         {totOtros > 0 && <p className="mt-1 text-sm text-slate-500">Otros medios {fmtCLP(totOtros)}</p>}
+
+        <Link href="/caja/falto" className="l-g mt-3">Agregar lo que faltó</Link>
 
         {productosVendidos.length > 0 && (
           <details className="l-mas mt-3 border-t border-slate-200 pt-3">
@@ -219,6 +226,8 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
                             </li>
                           ))}
                         </ul>
+                        {v.motivoDescuento && <p className="mt-1 text-sm text-slate-500">Descuento: {v.motivoDescuento}</p>}
+                        {v.etiqueta === "faltaba" && <p className="mt-1 text-sm text-slate-500">Agregada después</p>}
                         <Link href={`/caja/comprobante/${v.id}`} className="mt-2 inline-block py-2 font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Mandar el comprobante</Link>
                         <CorregirVenta ventaId={v.id} medioActual={medio} />
                       </div>

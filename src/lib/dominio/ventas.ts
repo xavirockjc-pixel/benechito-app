@@ -56,6 +56,7 @@ export const etiquetaVentaLabel: Record<string, string> = {
   delivery: "🛵 Delivery",
   expres_ruta: "⚡ Exprés ruta",
   extra: "➕ Extra a pedido",
+  faltaba: "Agregada después",
   otro: "Otro",
 };
 
