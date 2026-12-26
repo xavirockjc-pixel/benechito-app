@@ -23,7 +23,8 @@ const DIBUJOS: { re: RegExp; id: string; hay: number[]; fondo: string }[] = [
   { re: /\bpostres?\b/, id: "postre", hay: [1, 10, 16, 50, 100, 200, 300, 500, 1000], fondo: "#ecdfd0" },
   { re: /\bbacha\b/, id: "bacha", hay: [1, 5, 10], fondo: "#d6ecfb" },
 ];
-const dibujoDe = (nombre: string) => { const n = normal(nombre); return DIBUJOS.findIndex((d) => d.re.test(n)); };
+// Las promos y box llevan su afiche: aunque digan "postres", no son uno de estos.
+const dibujoDe = (nombre: string) => { const n = normal(nombre); return /^(promo|box)\b/.test(n) ? -1 : DIBUJOS.findIndex((d) => d.re.test(n)); };
 
 /** La imagen de tantas unidades de un producto: la del paquete, bolsa o caja que más se acerca sin pasarse. */
 export function imagenCantidad(nombre: string, cantidad: number): { src: string; fondo: string } | null {
