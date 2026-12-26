@@ -1,216 +1,68 @@
-import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { fmtCLP } from "@/lib/dominio/pedidos";
-import { esEntrada, esSalida, esCorreccion, motivoDe, motivoLabel, MOTIVOS_SALIDA } from "@/lib/dominio/movimientos";
+import { medida } from "@/lib/dominio/bodega-familias";
+import { esCorreccion, esEntrada, esSalida, motivoDe, motivoLabel, MOTIVOS_SALIDA } from "@/lib/dominio/movimientos";
+import { n0 } from "../Piezas";
 
 export const dynamic = "force-dynamic";
 
+const DIAS = 14;
 const num = (v: unknown) => Number(v ?? 0) || 0;
-const fmtHora = (d: Date) => new Date(d).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
-const diaKey = (d: Date) => new Date(d).toLocaleDateString("es-CL");
-function diaLabel(d: Date): string {
-  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
-  const x = new Date(d); x.setHours(0, 0, 0, 0);
-  const diff = Math.round((hoy.getTime() - x.getTime()) / 86400000);
-  if (diff === 0) return "Hoy";
-  if (diff === 1) return "Ayer";
-  return new Date(d).toLocaleDateString("es-CL", { weekday: "long", day: "2-digit", month: "long" });
+const hora = (d: Date) => d.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
+const clave = (d: Date) => d.toLocaleDateString("es-CL");
+function nombreDia(d: Date): string {
+  const hoy = new Date(), ayer = new Date(); ayer.setDate(ayer.getDate() - 1);
+  return clave(d) === clave(hoy) ? "Hoy" : clave(d) === clave(ayer) ? "Ayer" : d.toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long" });
 }
 
+/** Lo que se movió en bodega cada día, las últimas dos semanas. */
 export default async function HistorialBodega() {
-  const DIAS = 14;
-  const ahora = new Date();
-  const desde = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - (DIAS - 1));
-
-  const [movs, ventas, devos] = await Promise.all([
+  const desde = new Date(); desde.setHours(0, 0, 0, 0); desde.setDate(desde.getDate() - (DIAS - 1));
+  const [movs, ventas, devos, packs] = await Promise.all([
     prisma.movimientoBodega.findMany({ where: { zona: "bodega", fecha: { gte: desde } }, orderBy: { fecha: "desc" }, take: 1500 }),
-    // Solo las ventas del SECTOR BODEGA (salidas confirmadas como venta). Las del
-    // local y las del vendedor en ruta viven en sus propios registros.
-    prisma.venta.findMany({
-      where: { fecha: { gte: desde }, canal: "bodega" },
-      orderBy: { fecha: "desc" }, take: 1500,
-      include: { vendedor: { select: { nombre: true } }, negocio: { select: { nombreNegocio: true } } },
-    }),
-    prisma.movimientoStock.findMany({
-      where: { fecha: { gte: desde }, referencia: "devolucion-ruta" },
-      orderBy: { fecha: "desc" }, take: 1500,
-      include: { producto: { select: { nombre: true } } },
-    }),
+    // Solo las ventas de bodega: las del local y las de la ruta viven en sus propios registros.
+    prisma.venta.findMany({ where: { fecha: { gte: desde }, canal: "bodega" }, orderBy: { fecha: "desc" }, take: 1500, select: { id: true, fecha: true, total: true } }),
+    prisma.movimientoStock.findMany({ where: { fecha: { gte: desde }, referencia: "devolucion-ruta" }, orderBy: { fecha: "desc" }, take: 1500, include: { producto: { select: { nombre: true } } } }),
+    prisma.producto.findMany({ where: { unidadesPack: { gt: 0 } }, select: { id: true, unidadesPack: true } }),
   ]);
-
-  // Agrupa todo por día.
-  type Dia = { fecha: Date; movs: typeof movs; ventas: typeof ventas; devos: typeof devos };
-  const porDia = new Map<string, Dia>();
-  const get = (d: Date) => {
-    const k = diaKey(d);
-    if (!porDia.has(k)) porDia.set(k, { fecha: new Date(d), movs: [], ventas: [], devos: [] });
-    return porDia.get(k)!;
-  };
-  for (const m of movs) get(m.fecha).movs.push(m);
-  for (const v of ventas) get(v.fecha).ventas.push(v);
-  for (const d of devos) get(d.fecha).devos.push(d);
-
-  const dias = [...porDia.values()].sort((a, b) => b.fecha.getTime() - a.fecha.getTime());
+  const pack = new Map(packs.map((p) => [p.id, p.unidadesPack]));
+  type Mov = (typeof movs)[number];
+  const cuanto = (m: Mov) => `${n0(Math.abs(m.cantidad))} ${m.clase === "sabor" ? "helados" : medida(pack.get(m.refId), Math.abs(m.cantidad))}`;
+  const dias = [...new Map([...movs, ...ventas, ...devos].sort((a, b) => b.fecha.getTime() - a.fecha.getTime()).map((x) => [clave(x.fecha), x.fecha])).values()].map((fecha) => {
+    const de = <T extends { fecha: Date }>(l: T[]) => l.filter((x) => clave(x.fecha) === clave(fecha));
+    const m = de(movs), salidas = m.filter(esSalida);
+    return { fecha, entradas: m.filter(esEntrada), correcciones: m.filter(esCorreccion), ventas: de(ventas), devos: de(devos), salidas: MOTIVOS_SALIDA.map((x) => ({ motivo: x as string, l: salidas.filter((s) => motivoDe(s) === x) })).filter((x) => x.l.length > 0), n: m.length };
+  });
+  const Fila = ({ a, b, h }: { a: string; b: string; h: Date }) => <li className="flex items-baseline justify-between gap-3"><span className="min-w-0"><b>{a}</b> {b}</span><span className="shrink-0 text-sm text-slate-500">{hora(h)}</span></li>;
+  const firma = (m: Mov) => [m.detalle?.startsWith("Para: ") ? m.detalle.slice(6) : "", m.nombreUsuario ?? ""].filter(Boolean).join(", ");
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-extrabold text-slate-900">📅 Registro por día</h1>
-          <p className="text-xs text-slate-500">Movimientos, ventas y devoluciones de cada día. Toca un día para abrirlo.</p>
-        </div>
-        <Link href="/bodega" className="shrink-0 text-sm font-semibold text-[#b45309]">← Bodega</Link>
+    <div>
+      <h1>Registro</h1>
+      <p className="mt-1 text-slate-500">Lo que se movió en bodega en las últimas dos semanas.</p>
+      {dias.length === 0 && <p className="l-carta mt-4 text-center font-bold">Sin movimientos todavía.</p>}
+      <div className="mt-4 space-y-3">
+        {dias.map((d, i) => (
+          <details key={clave(d.fecha)} open={i === 0} className="l-mas l-carta">
+            <summary><span><span className="font-display text-xl first-letter:uppercase">{nombreDia(d.fecha)}</span> <span className="text-sm font-semibold text-slate-500">{d.n === 1 ? "1 movimiento" : `${d.n} movimientos`}</span></span></summary>
+            <div className="mt-3 space-y-4">
+              {d.salidas.map(({ motivo, l }) => (
+                <div key={motivo}><p className="font-extrabold text-red-700 dark:text-red-300">Salió: {motivoLabel(motivo).label}</p><ul className="mt-1 space-y-1">{l.map((m) => <Fila key={m.id} a={cuanto(m)} b={`${m.nombre}${firma(m) ? ` (${firma(m)})` : ""}`} h={m.fecha} />)}</ul></div>
+              ))}
+              {d.entradas.length > 0 && (
+                <div><p className="font-extrabold text-[#125c30] dark:text-green-300">Llegó o se ordenó</p>
+                  <ul className="mt-1 space-y-1">{d.entradas.map((m) => <Fila key={m.id} a={cuanto(m)} b={`${m.nombre}${m.tipo === "mixto" ? `, ${(m.detalle ?? "").toLowerCase()}` : ""}`} h={m.fecha} />)}</ul></div>
+              )}
+              {d.devos.length > 0 && <div><p className="font-extrabold">Volvió de la ruta</p><ul className="mt-1 space-y-1">{d.devos.map((x) => <Fila key={x.id} a={`${n0(x.cantidad)}`} b={x.producto.nombre} h={x.fecha} />)}</ul></div>}
+              {d.ventas.length > 0 && <p className="flex justify-between font-extrabold"><span>Ventas de bodega ({d.ventas.length})</span><span>{fmtCLP(d.ventas.reduce((s, v) => s + num(v.total), 0))}</span></p>}
+              {d.correcciones.length > 0 && (
+                <details><summary className="cursor-pointer font-bold text-slate-500 underline">Correcciones de conteo ({d.correcciones.length})</summary>
+                  <ul className="mt-1 space-y-1">{d.correcciones.map((m) => <Fila key={m.id} a={["conteo", "recepcion", "ordenar"].includes(m.motivo ?? "") ? `${m.cantidad > 0 ? "+" : "−"}${cuanto(m)}` : cuanto(m)} b={`${m.nombre}${m.detalle ? `. ${m.detalle}` : ""}`} h={m.fecha} />)}</ul></details>
+              )}
+            </div>
+          </details>
+        ))}
       </div>
-
-      {dias.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">Sin movimientos en los últimos {DIAS} días.</p>
-      ) : (
-        <div className="space-y-2">
-          {dias.map((d, i) => {
-            const totalVentas = d.ventas.reduce((s, v) => s + num(v.total), 0);
-            const uDevueltas = d.devos.reduce((s, x) => s + num(x.cantidad), 0);
-            // Ventas agrupadas por vendedor (o Local/Caja).
-            const porVend = new Map<string, { n: number; total: number }>();
-            for (const v of d.ventas) {
-              const quien = v.vendedor?.nombre ?? (v.canal === "local" ? "Local / Caja" : "Ruta");
-              const r = porVend.get(quien) ?? { n: 0, total: 0 };
-              r.n += 1; r.total += num(v.total);
-              porVend.set(quien, r);
-            }
-            return (
-              <details key={diaKey(d.fecha)} open={i === 0} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <summary className="cursor-pointer list-none px-4 py-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-extrabold capitalize text-slate-900">{diaLabel(d.fecha)}</span>
-                    <span className="text-xs text-slate-400">{new Date(d.fecha).toLocaleDateString("es-CL", { day: "2-digit", month: "2-digit" })}</span>
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] font-semibold">
-                    <span className="text-slate-500">📦 {d.movs.length} mov.</span>
-                    <span className="text-green-700">💰 {fmtCLP(totalVentas)} ({d.ventas.length})</span>
-                    {uDevueltas > 0 && <span className="text-[#b45309]">↩️ {uDevueltas} u devueltas</span>}
-                  </div>
-                </summary>
-
-                <div className="space-y-3 border-t border-slate-100 px-4 py-3">
-                  {/* Ventas por vendedor */}
-                  {porVend.size > 0 && (
-                    <div>
-                      <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">💰 Ventas</p>
-                      <ul className="space-y-0.5 text-sm">
-                        {[...porVend.entries()].sort((a, b) => b[1].total - a[1].total).map(([quien, r]) => (
-                          <li key={quien} className="flex justify-between">
-                            <span className="text-slate-700">{quien} <span className="text-xs text-slate-400">· {r.n}</span></span>
-                            <span className="font-bold text-slate-900">{fmtCLP(r.total)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {/* Movimientos por sección: Entradas · Salidas (por motivo) · Correcciones */}
-                  {(() => {
-                    const entradas = d.movs.filter(esEntrada);
-                    const salidas = d.movs.filter(esSalida);
-                    const correcciones = d.movs.filter(esCorreccion);
-                    const porMotivo = new Map<string, typeof salidas>();
-                    for (const m of salidas) {
-                      const k = motivoDe(m);
-                      if (!porMotivo.has(k)) porMotivo.set(k, []);
-                      porMotivo.get(k)!.push(m);
-                    }
-                    const motivosOrdenados = [...porMotivo.keys()].sort((a, b) => MOTIVOS_SALIDA.indexOf(a as never) - MOTIVOS_SALIDA.indexOf(b as never));
-                    return (
-                      <>
-                        {entradas.length > 0 && (
-                          <div>
-                            <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-green-700">📥 Entradas</p>
-                            <ul className="divide-y divide-slate-100 text-sm">
-                              {entradas.map((m) => (
-                                <li key={m.id} className="flex items-center justify-between gap-2 py-1">
-                                  <span className="min-w-0">
-                                    <span className="font-bold text-green-700">{m.tipo === "mixto" ? "🍬 " : "+"}{m.cantidad}</span>{" "}
-                                    <span className="text-slate-800">{m.nombre}</span>
-                                  </span>
-                                  <span className="shrink-0 text-xs text-slate-400">{m.nombreUsuario ? `${m.nombreUsuario} · ` : ""}{fmtHora(m.fecha)}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-
-                        {salidas.length > 0 && (
-                          <div>
-                            <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-red-600">📤 Salidas</p>
-                            <div className="space-y-2">
-                              {motivosOrdenados.map((mot) => {
-                                const lista = porMotivo.get(mot)!;
-                                const total = lista.reduce((s, m) => s + Math.abs(m.cantidad), 0);
-                                const { emoji, label } = motivoLabel(mot);
-                                return (
-                                  <div key={mot} className="rounded-lg bg-slate-50 p-2">
-                                    <p className="mb-0.5 flex justify-between text-xs font-bold text-slate-600">
-                                      <span>{emoji} {label}</span><span className="text-red-600">−{total} u.</span>
-                                    </p>
-                                    <ul className="divide-y divide-slate-100 text-sm">
-                                      {lista.map((m) => (
-                                        <li key={m.id} className="flex items-center justify-between gap-2 py-1">
-                                          <span className="min-w-0 text-slate-800">{m.nombre}{m.detalle && m.detalle !== "Cargado al camión" ? <span className="text-xs text-slate-400"> · {m.detalle}</span> : null}</span>
-                                          <span className="shrink-0 text-xs text-slate-500"><b className="text-red-600">−{Math.abs(m.cantidad)}</b> · {m.nombreUsuario ? `${m.nombreUsuario} · ` : ""}{fmtHora(m.fecha)}</span>
-                                        </li>
-                                      ))}
-                                    </ul>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
-
-                        {correcciones.length > 0 && (
-                          <details>
-                            <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wide text-blue-600">✏️ Correcciones de conteo ({correcciones.length})</summary>
-                            <ul className="mt-1 divide-y divide-slate-100 text-sm">
-                              {correcciones.map((m) => (
-                                <li key={m.id} className="flex items-center justify-between gap-2 py-1">
-                                  <span className="min-w-0">
-                                    <span className="font-bold text-blue-600">✏️ {m.cantidad}</span>{" "}
-                                    <span className="text-slate-800">{m.nombre}</span>
-                                    {m.detalle && <span className="text-xs text-slate-400"> · {m.detalle}</span>}
-                                  </span>
-                                  <span className="shrink-0 text-xs text-slate-400">{m.nombreUsuario ? `${m.nombreUsuario} · ` : ""}{fmtHora(m.fecha)}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </details>
-                        )}
-                      </>
-                    );
-                  })()}
-
-                  {/* Devoluciones de ruta */}
-                  {d.devos.length > 0 && (
-                    <div>
-                      <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">↩️ Devoluciones (volvió a bodega)</p>
-                      <ul className="divide-y divide-slate-100 text-sm">
-                        {d.devos.map((x) => (
-                          <li key={x.id} className="flex items-center justify-between gap-2 py-1">
-                            <span className="text-slate-800">{x.producto.nombre}</span>
-                            <span className="shrink-0 font-bold text-[#b45309]">+{x.cantidad} <span className="text-xs font-normal text-slate-400">{fmtHora(x.fecha)}</span></span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {d.movs.length === 0 && d.ventas.length === 0 && d.devos.length === 0 && (
-                    <p className="text-sm text-slate-400">Sin actividad este día.</p>
-                  )}
-                </div>
-              </details>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }

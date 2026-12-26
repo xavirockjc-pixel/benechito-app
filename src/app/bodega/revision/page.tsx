@@ -16,7 +16,7 @@ export default async function RevisionBodegaPage({ searchParams }: { searchParam
   if (r) {
     return (
       <div>
-        <h1 className="mb-3 font-display text-xl font-extrabold text-slate-900">🌡️ Revisión de la mañana</h1>
+        <h1 className="mb-3 font-display">Revisión de la mañana</h1>
         <ResultadoChecklist id={r} seguir="/bodega" textoSeguir="Volver a bodega" />
       </div>
     );
@@ -37,11 +37,11 @@ export default async function RevisionBodegaPage({ searchParams }: { searchParam
   if (ultima && !otra) {
     return (
       <div className="space-y-3">
-        <h1 className="font-display text-xl font-extrabold text-slate-900">🌡️ Revisión de la mañana</h1>
+        <h1 className="font-display">Revisión de la mañana</h1>
         <div className={`rounded-2xl border-2 p-4 ${ultima.avisos.length ? "border-red-300 bg-red-50" : "border-green-300 bg-green-50"}`}>
           <p className="font-extrabold text-slate-800">Hecha hoy a las {fmtHora(ultima.fecha)} por {ultima.nombre}</p>
           <p className={`text-sm font-semibold ${ultima.avisos.length ? "text-red-700" : "text-green-700"}`}>
-            {ultima.avisos.length ? `⚠️ ${ultima.avisos.length} por arreglar` : "✓ Todo en orden"}
+            {ultima.avisos.length ? `${ultima.avisos.length} por arreglar` : "Todo en orden"}
           </p>
           {ultima.avisos.length > 0 && (
             <ul className="mt-2 space-y-1 text-sm text-red-800">
@@ -49,10 +49,10 @@ export default async function RevisionBodegaPage({ searchParams }: { searchParam
             </ul>
           )}
         </div>
-        <Link href="/bodega/maquinas" className="block rounded-2xl border border-blue-200 bg-blue-50 py-3 text-center text-sm font-bold text-blue-700">
-          ➕ Agregar o cambiar máquinas
+        <Link href="/bodega/maquinas" className="l-g">
+          Agregar o cambiar máquinas
         </Link>
-        <Link href={`${volver}?otra=1`} className="block rounded-2xl border border-slate-300 bg-white py-3 text-center text-sm font-bold text-slate-700">
+        <Link href={`${volver}?otra=1`} className="l-g">
           Hacer otra revisión (por ejemplo, después de arreglar algo)
         </Link>
       </div>
@@ -61,9 +61,9 @@ export default async function RevisionBodegaPage({ searchParams }: { searchParam
 
   return (
     <div>
-      <h1 className="font-display text-xl font-extrabold text-slate-900">🌡️ Revisión de la mañana</h1>
-      <p className="mb-3 text-sm text-slate-500">Mira el termómetro de cada cámara, anota el número y responde Sí o No.</p>
-      <ChecklistRapido formularioId={form.id} campos={parseCampos(form.campos)} volver={volver} acento="#1d4ed8" enlaceMaquinas="/bodega/maquinas" />
+      <h1 className="font-display">Revisión de la mañana</h1>
+      <p className="mb-3 text-slate-500">Mira el termómetro de cada cámara, anota el número y responde Sí o No.</p>
+      <ChecklistRapido formularioId={form.id} campos={parseCampos(form.campos)} volver={volver} acento="#1479c4" enlaceMaquinas="/bodega/maquinas" />
     </div>
   );
 }

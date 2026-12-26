@@ -87,6 +87,7 @@ function construirModulosSimple(L: Etiquetas): Modulo[] {
         { href: "/admin/finanzas", label: "Finanzas", icon: "💰" },
         { href: "/admin/sueldos", label: "Pagos al equipo", icon: "💵" },
         { href: "/admin/pago-produccion", label: "Pago semanal producción", icon: "🍦" },
+        { href: "/admin/cuadre-bodega", label: "Cuadre de fábrica", icon: "⚖️" },
       ],
     },
     {
@@ -167,6 +168,7 @@ function construirModulos(L: Etiquetas): Modulo[] {
         { href: "/admin/cobranza", label: "Cobranza", icon: "💸" },
         { href: "/admin/sueldos", label: "Pagos al equipo", icon: "💵" },
         { href: "/admin/pago-produccion", label: "Pago semanal producción", icon: "🍦" },
+        { href: "/admin/cuadre-bodega", label: "Cuadre de fábrica", icon: "⚖️" },
         { href: "/admin/cuadratura", label: "Cuadratura diaria", icon: "⚖️" },
       ],
     },

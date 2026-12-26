@@ -5,5 +5,5 @@ import PanelSaboresTienda from "@/app/_shared/PanelSaboresTienda";
 export const dynamic = "force-dynamic";
 
 export default function SaboresBodegaPage() {
-  return <PanelSaboresTienda volver={{ href: "/bodega", label: "Volver a bodega" }} pedidosHref="/bodega/pedidos" acento="#b45309" />;
+  return <PanelSaboresTienda volver={{ href: "/bodega", label: "Volver a bodega" }} pedidosHref="/bodega/pedidos" acento="#1479c4" />;
 }

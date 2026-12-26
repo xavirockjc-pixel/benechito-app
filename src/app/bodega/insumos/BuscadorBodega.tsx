@@ -41,14 +41,14 @@ export default function BuscadorBodega({ materiales }: { materiales: Item[] }) {
   };
 
   return (
-    <div className="rounded-2xl border border-[#b45309]/30 bg-amber-50/40 p-3 shadow-sm">
+    <div className="rounded-2xl border border-[#1479c4]/30 bg-amber-50/40 p-3 shadow-sm">
       <p className="text-sm font-extrabold text-slate-900">🔎 Buscar insumo</p>
       <p className="mt-0.5 text-[11px] text-slate-500">Dicta o escribe y ve cuándo llegó y cuánto queda.</p>
       <div className="mt-2 flex gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ej: azúcar, leche, palitos…"
-          className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-[#b45309]" />
+          className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-[#1479c4]" />
         <button type="button" onClick={dictar}
-          className={`shrink-0 rounded-lg px-4 py-2.5 text-sm font-extrabold text-white ${escuchando ? "bg-red-500 animate-pulse" : "bg-[#b45309]"}`}>
+          className={`shrink-0 rounded-lg px-4 py-2.5 text-sm font-extrabold text-white ${escuchando ? "bg-red-500 animate-pulse" : "bg-[#1479c4]"}`}>
           {escuchando ? "🎙️…" : "🎙️"}
         </button>
       </div>

@@ -50,12 +50,12 @@ export default async function BodegaInsumos() {
 
   return (
     <div>
-      <h1 className="text-xl font-extrabold text-slate-900">🧪 Insumos de bodega</h1>
-      <p className="text-sm text-slate-500">Registra lo que llega y lo que sale. Aquí ves lo que queda en existencia.</p>
+      <h1 className="font-display">Insumos de bodega</h1>
+      <p className="text-slate-500">Registra lo que llega y lo que sale. Aquí ves lo que queda en existencia.</p>
 
       {bajos.length > 0 && (
         <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          ⚠️ <b>Por acabarse:</b> {bajos.map((m) => `${m.nombre} (${fmtCant(m.stock, m.unidad)})`).join(", ")}.
+          <b>Por acabarse:</b> {bajos.map((m) => `${m.nombre} (${fmtCant(m.stock, m.unidad)})`).join(", ")}.
         </div>
       )}
 
@@ -66,21 +66,21 @@ export default async function BodegaInsumos() {
 
       {/* Por voz: ingresar o crear */}
       <div className="mt-4">
-        <InsumoVoz materiales={pick} color="#b45309" />
-        <p className="mt-1 text-center text-[11px] text-slate-400">Ej: “ingresa 5 kilos de chocolate” · si es nuevo, te deja crearlo.</p>
+        <InsumoVoz materiales={pick} color="#1479c4" />
+        <p className="mt-1 text-center text-sm text-slate-500">Ej: “ingresa 5 kilos de chocolate” · si es nuevo, te deja crearlo.</p>
       </div>
 
       {/* Ingresar (manual) */}
       <details open className="mt-4">
-        <summary className="cursor-pointer text-sm font-bold text-[#b45309]">➕ Ingresar insumo</summary>
+        <summary className="cursor-pointer text-sm font-bold text-[#1479c4]">Ingresar insumo</summary>
         <div className="mt-2">
-          <MateriaPickerOperario materiales={pick} accion={ingresarMateriaOperario} etiqueta="➕ Ingresar" color="#b45309" />
+          <MateriaPickerOperario materiales={pick} accion={ingresarMateriaOperario} etiqueta="Ingresar" color="#1479c4" />
         </div>
       </details>
 
       {/* Crear insumo (manual) */}
       <details className="mt-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <summary className="cursor-pointer text-sm font-bold text-slate-700">🆕 Crear insumo nuevo</summary>
+        <summary className="cursor-pointer text-sm font-bold text-slate-700">Crear insumo nuevo</summary>
         <form action={crearMateriaOperario} className="mt-3 grid grid-cols-2 gap-2">
           <input name="nombre" required placeholder="Nombre (ej: Azúcar flor)" className="col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
           <label className="text-xs font-semibold text-slate-500">Tipo
@@ -97,20 +97,20 @@ export default async function BodegaInsumos() {
           <label className="col-span-2 text-xs font-semibold text-slate-500">Cantidad inicial (opcional)
             <input name="stockInicial" inputMode="decimal" placeholder="0" className="mt-0.5 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm" />
           </label>
-          <button className="col-span-2 rounded-lg bg-[#b45309] py-2.5 text-sm font-extrabold text-white active:brightness-110">Crear insumo</button>
+          <button className="col-span-2 rounded-lg bg-[#1479c4] py-2.5 text-sm font-extrabold text-white active:brightness-110">Crear insumo</button>
         </form>
       </details>
 
       {/* Sacar */}
       <details className="mt-3">
-        <summary className="cursor-pointer text-sm font-bold text-slate-700">➖ Sacar insumo (entregar a producción / traslado)</summary>
+        <summary className="cursor-pointer text-sm font-bold text-slate-700">Sacar insumo (entregar a producción / traslado)</summary>
         <div className="mt-2">
-          <MateriaPickerOperario materiales={pick} accion={sacarMateriaOperario} etiqueta="➖ Sacar" color="#64748b" />
+          <MateriaPickerOperario materiales={pick} accion={sacarMateriaOperario} etiqueta="Sacar" color="#64748b" />
         </div>
       </details>
 
       {/* Lo que queda (existencias) — separado por sector, en ventanas retráctiles */}
-      <h2 className="mb-2 mt-6 text-sm font-bold uppercase tracking-wide text-slate-400">Lo que queda en bodega</h2>
+      <h2 className="mb-2 mt-6 text-xl">Lo que queda en bodega</h2>
       {materiales.length === 0 ? (
         <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
           Aún no hay insumos. La central los crea primero.
@@ -145,7 +145,7 @@ export default async function BodegaInsumos() {
       )}
 
       {/* Registro de movimientos — por día (ventanas retráctiles, hoy abierto) */}
-      <h2 className="mb-2 mt-6 text-sm font-bold uppercase tracking-wide text-slate-400">Movimientos por día</h2>
+      <h2 className="mb-2 mt-6 text-xl">Movimientos por día</h2>
       {dias.length === 0 ? (
         <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-400">Sin movimientos aún.</p>
       ) : (
