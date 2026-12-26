@@ -7,7 +7,8 @@ import { afichePromo, fotoProducto } from "@/lib/dominio/fotos-producto";
 import { SECCIONES } from "@/lib/dominio/secciones-local";
 import { buscarProductos, type Dictado } from "@/lib/dominio/voz-local";
 import DictarVenta from "./DictarVenta";
-import BotonEnviar from "@/app/_shared/BotonEnviar";
+import { useFormStatus } from "react-dom";
+import BotonConfirmar from "./BotonConfirmar";
 import Link from "next/link";
 import { venderCaja } from "./actions";
 
@@ -51,7 +52,8 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   const [qCliente, setQCliente] = useState("");
   const [nuevoCliente, setNuevoCliente] = useState(false);
   const [tipoDoc, setTipoDoc] = useState("boleta");
-  const [medio, setMedio] = useState("efectivo");
+  const [medio, setMedio] = useState(""); // sin elegir: nada se cobra hasta decir cómo paga y confirmar
+  const formRef = useRef<HTMLFormElement>(null);
   const [seccion, setSeccion] = useState(seccionInicial); // vacía = se ven solo las secciones, sin productos
   const [editando, setEditando] = useState(""); // producto cuyo precio se está cambiando
   const [abrirExtras, setAbrirExtras] = useState(errorFactura);
@@ -62,7 +64,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   const [ultima, setUltima] = useState(vendido);
   if (vendido && vendido !== ultima) {
     setUltima(vendido); setCart({}); setDescuento(""); setCliente(null); setQCliente(""); setNuevoCliente(false);
-    setTipoDoc("boleta"); setMedio("efectivo"); setSeccion(""); setQuery(""); setDictado(null); setEditando(""); setAbrirExtras(false);
+    setTipoDoc("boleta"); setMedio(""); setSeccion(""); setQuery(""); setDictado(null); setEditando(""); setAbrirExtras(false);
   }
   useEffect(() => { if (ultima) window.scrollTo({ top: 0 }); }, [ultima]);
   const abrirSeccion = (id: string) => { setSeccion((s) => (s === id ? "" : id)); window.scrollTo({ top: 0 }); };
@@ -169,6 +171,9 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
       saltos: saltos(p),
     };
   });
+  const faltaCliente = tipoDoc === "factura" && !cliente && !nuevoCliente;
+  /** Elegir cómo paga abre el último paso. Si a un cliente nuevo le falta un dato, primero se pide. */
+  const pagar = (m: string) => { if (formRef.current?.reportValidity()) setMedio(m); };
   const itemsVenta = lineas.map((l) => ({ productoId: l.productoId, cantidad: l.cantidad, precioUnit: l.precioUnit }));
 
   const subtotal = lineas.reduce((s, l) => s + l.precioUnit * l.cantidad, 0);
@@ -264,7 +269,10 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
             ))}
           </ul>
 
-          <form action={venderCaja} className="mt-4 space-y-3">
+          {/* Enter o "Ir" en un campo nunca vende: el formulario solo sale desde Confirmar. */}
+          <form ref={formRef} action={venderCaja} className="mt-4 space-y-3"
+            onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) { e.preventDefault(); e.target.blur(); } }}
+            onSubmit={(e) => { if ((e.nativeEvent as SubmitEvent).submitter?.getAttribute("name") !== "confirmado") e.preventDefault(); }}>
             <input type="hidden" name="items" value={JSON.stringify(itemsVenta)} />
             <input type="hidden" name="descuento" value={String(desc)} />
             <input type="hidden" name="negocioId" value={cliente?.id ?? ""} />
@@ -318,18 +326,35 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
               </div>
             </details>
 
+            {/* Primero el total, después cómo paga, y al final se confirma. */}
+            <p className="flex items-baseline justify-between border-t-2 border-[#13293d] pt-3 dark:border-slate-500"><span className="text-xl font-bold">Total</span><b className="l-num text-4xl">{fmtCLP(total)}</b></p>
+            <h3 className="text-lg">¿Cómo paga?</h3>
             <div className="grid grid-cols-3 gap-2">
               {([["efectivo", "Efectivo"], ["debito", "Débito"], ["transferencia", "Transferencia"]] as const).map(([m, lbl]) => (
-                <button key={m} type="button" aria-pressed={medio === m} onClick={() => setMedio(m)} className="l-op px-1 text-[14px]">{lbl}</button>
+                <button key={m} type="button" disabled={faltaCliente} onClick={() => pagar(m)} className="l-b !min-h-[58px] !px-1 !text-[15px]">{lbl}</button>
               ))}
             </div>
             <div className="flex gap-5">
               {([["tarjeta", "Crédito"], ["otro", "Otro medio"]] as const).map(([m, lbl]) => (
-                <button key={m} type="button" aria-pressed={medio === m} onClick={() => setMedio(m)} className={`py-1 font-bold underline-offset-4 ${medio === m ? "text-[#0f5f9c] underline dark:text-[#8ccbf5]" : "text-slate-500"}`}>{medio === m ? "✓ " : ""}{lbl}</button>
+                <button key={m} type="button" disabled={faltaCliente} onClick={() => pagar(m)} className="py-1 font-bold text-slate-500 underline underline-offset-4">{lbl}</button>
               ))}
             </div>
 
-            <BotonEnviar disabled={tipoDoc === "factura" && !cliente && !nuevoCliente} className="l-b text-xl" enviando="Guardando…">Cobrar {fmtCLP(total)}</BotonEnviar>
+            {faltaCliente && <p className="font-bold">Elige el cliente de la factura.</p>}
+
+            {medio && (
+              <Confirmar volver={() => setMedio("")}>
+                <ul className="max-h-[38vh] divide-y divide-slate-200 overflow-y-auto">
+                  {lineas.map((l) => (
+                    <li key={l.productoId} className="flex items-baseline justify-between gap-3 py-2"><span className="min-w-0"><b>{l.cantidad}</b> {l.nombre}</span><span className="shrink-0">{fmtCLP(l.precioUnit * l.cantidad)}</span></li>
+                  ))}
+                  {desc > 0 && <li className="flex justify-between gap-3 py-2"><span>Descuento</span><span>−{fmtCLP(desc)}</span></li>}
+                </ul>
+                <p className="flex items-baseline justify-between border-t-2 border-[#13293d] pt-3 dark:border-slate-500"><span className="text-xl font-bold">Total</span><b className="l-num text-4xl">{fmtCLP(total)}</b></p>
+                <p className="flex items-baseline justify-between text-xl"><span>Paga con</span><b>{NOMBRE_MEDIO[medio]}</b></p>
+                <BotonConfirmar>Confirmar venta</BotonConfirmar>
+              </Confirmar>
+            )}
           </form>
         </section>
       )}
@@ -347,6 +372,24 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
         </button>
       )}
       {aviso && <Guardada key={vendido} texto={aviso} />}
+    </div>
+  );
+}
+
+const NOMBRE_MEDIO: Record<string, string> = { efectivo: "Efectivo", debito: "Débito", transferencia: "Transferencia", tarjeta: "Crédito", otro: "Otro medio" };
+
+/** El último paso de la venta: qué se lleva, cuánto es y cómo paga. Sin Confirmar no se vende nada. */
+function Confirmar({ volver, children }: { volver: () => void; children: React.ReactNode }) {
+  const { pending } = useFormStatus();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { ref.current?.focus(); }, []);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0b1a28]/60 sm:items-center" onClick={(e) => { if (e.target === e.currentTarget && !pending) volver(); }}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label="Confirmar la venta" tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape" && !pending) volver(); }}
+        className="l-confirmar w-full max-w-md space-y-4 rounded-t-3xl p-5 outline-none sm:rounded-3xl">
+        {children}
+        <button type="button" disabled={pending} onClick={volver} className="l-g">Volver</button>
+      </div>
     </div>
   );
 }

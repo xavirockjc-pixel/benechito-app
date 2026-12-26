@@ -149,8 +149,8 @@ function Ficha({ p, sesion, cuenta }: { p: PedidoLocal; sesion: Sesion; cuenta: 
                     <input type="hidden" name="pedidoId" value={p.id} />
                     {pagado ? <BotonEnviar className="l-b">Entregar</BotonEnviar> : (
                       <>
-                        <p className="font-bold">¿Cómo paga? Se cobra y se entrega</p>
-                        <BotonesCobro />
+                        <p className="font-bold">¿Cómo paga?</p>
+                        <BotonesCobro total={p.total} />
                         {p.factura && (
                           <label className="mt-2 flex items-center justify-between gap-3 font-bold">Pidió factura
                             <select name="tipoDocumento" defaultValue="factura" className="l-in !w-36">
