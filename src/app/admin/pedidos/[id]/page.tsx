@@ -76,6 +76,7 @@ export default async function FichaPedido({
       <form action={cambiarEstadoPedido} className="mt-4 flex flex-wrap items-center gap-2">
         <input type="hidden" name="pedidoId" value={pedido.id} />
         <select name="estado" defaultValue={pedido.estado} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-slate-500">
+          {!(ESTADOS_PEDIDO as readonly string[]).includes(pedido.estado) && <option value={pedido.estado}>{estadoPedidoLabel[pedido.estado] ?? pedido.estado}</option>}
           {ESTADOS_PEDIDO.map((e) => (
             <option key={e} value={e}>{estadoPedidoLabel[e]}</option>
           ))}
@@ -85,6 +86,7 @@ export default async function FichaPedido({
         </button>
         <span className="text-xs text-slate-400">El estado del pedido no afecta al pago.</span>
       </form>
+      {pedido.cierreMotivo && <p className="mt-3 rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-700">{estadoPedidoLabel[pedido.estado]}: {pedido.cierreMotivo}. {pedido.cierrePor}, {pedido.cierreEn?.toLocaleString("es-CL", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false })}.</p>}
 
       <div className="mt-6 grid gap-5 lg:grid-cols-3">
         {/* Líneas del pedido */}

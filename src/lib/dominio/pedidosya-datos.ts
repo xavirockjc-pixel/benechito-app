@@ -1,6 +1,7 @@
 // PedidosYa con base de datos: lee las condiciones, junta ventas y pagos, y arma la
 // comparación con la página propia. La lógica de cálculo está en pedidosya.ts.
 
+import { SIN_ENTREGAR } from "@/lib/dominio/pedidos";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { leerComponentes } from "@/lib/sabores-eleccion";
@@ -237,7 +238,7 @@ export async function compararConPagina(desde: Date, hasta: Date): Promise<Compa
     leerAjuste(),
     prisma.ventaPedidosYa.findMany({ where: { venta: { fecha: { gte: desde, lt: hasta } } }, include: conVenta }),
     prisma.pedido.findMany({
-      where: { canal: "online", createdAt: { gte: desde, lt: hasta } },
+      where: { canal: "online", estado: { notIn: SIN_ENTREGAR }, createdAt: { gte: desde, lt: hasta } },
       select: {
         estado: true, costoReparto: true, negocio: { select: { tipoCliente: true } },
         items: { select: { productoId: true, cantidad: true, precioUnit: true, producto: { select: { nombre: true } } } },

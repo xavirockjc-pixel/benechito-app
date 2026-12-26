@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { fmtCLP } from "@/lib/dominio/pedidos";
+import { ESTADOS_CERRADOS, fmtCLP } from "@/lib/dominio/pedidos";
 import { getCanalMaps } from "@/lib/dominio/canales";
 import PanelMontos from "./PanelMontos";
 import AvisoAccesoAdmin from "./AvisoAccesoAdmin";
@@ -32,7 +32,7 @@ export default async function Panel({ searchParams }: { searchParams: Promise<{ 
     prisma.venta.aggregate({ _sum: { total: true }, where: { fecha: { gte: desde } } }),
     prisma.venta.aggregate({ _sum: { total: true } }),
     prisma.pago.aggregate({ _sum: { monto: true } }),
-    prisma.pedido.count({ where: { estado: { notIn: ["entregado", "finalizado"] } } }),
+    prisma.pedido.count({ where: { estado: { notIn: ESTADOS_CERRADOS } } }),
     prisma.negocio.count(),
     prisma.venta.groupBy({ by: ["canal"], _sum: { total: true }, where: { fecha: { gte: desde } } }),
     prisma.movimientoStock.groupBy({ by: ["productoId"], _sum: { cantidad: true }, where: { tipo: "venta", fecha: { gte: desde } } }),

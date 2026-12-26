@@ -13,6 +13,10 @@ export const ESTADOS_PEDIDO = [
 
 export type EstadoPedido = (typeof ESTADOS_PEDIDO)[number];
 
+/** Fuera de las listas de pendientes. Cancelado y quitado no son ventas. */
+export const ESTADOS_CERRADOS = ["entregado", "finalizado", "cancelado", "quitado"];
+export const SIN_ENTREGAR = ["cancelado", "quitado"];
+
 export const estadoPedidoLabel: Record<string, string> = {
   solicitud: "Solicitud",
   confirmado: "Confirmado",
@@ -20,6 +24,8 @@ export const estadoPedidoLabel: Record<string, string> = {
   listo: "Listo",
   entregado: "Entregado",
   finalizado: "Finalizado",
+  cancelado: "Cancelado",
+  quitado: "No se preparó",
 };
 
 /** Color de cada estado (para chips en la UI). */
@@ -30,6 +36,8 @@ export const estadoPedidoColor: Record<string, { color: string; bg: string }> = 
   listo: { color: "#5b21b6", bg: "#ede9fe" },
   entregado: { color: "#166534", bg: "#dcfce7" },
   finalizado: { color: "#334155", bg: "#f1f5f9" },
+  cancelado: { color: "#991b1b", bg: "#fee2e2" },
+  quitado: { color: "#475569", bg: "#e2e8f0" },
 };
 
 export function esEstadoPedido(v: string): v is EstadoPedido {

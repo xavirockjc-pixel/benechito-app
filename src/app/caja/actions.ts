@@ -1,5 +1,6 @@
 "use server";
 
+import { ESTADOS_CERRADOS } from "@/lib/dominio/pedidos";
 import { normal, seccionDe, seccionPorId } from "@/lib/dominio/secciones-local";
 import { nombreCorto } from "@/lib/dominio/compras-local-datos";
 import { revalidatePath } from "next/cache";
@@ -252,7 +253,7 @@ export async function sesionParaCerrar(formData: FormData) {
 export async function contarPedidosPendientes(): Promise<number> {
   // Mismo filtro que la lista de Pedidos del local: el reparto de ruta es del vendedor.
   return prisma.pedido.count({
-    where: { estado: { notIn: ["entregado", "finalizado"] }, OR: [{ destino: { not: "reparto" } }, { destino: null }] },
+    where: { estado: { notIn: ESTADOS_CERRADOS }, OR: [{ destino: { not: "reparto" } }, { destino: null }] },
   });
 }
 

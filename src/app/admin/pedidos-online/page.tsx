@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { ESTADOS_PEDIDO, estadoPedidoLabel, estadoPedidoColor, fmtCLP } from "@/lib/dominio/pedidos";
+import { ESTADOS_CERRADOS, ESTADOS_PEDIDO, estadoPedidoLabel, estadoPedidoColor, fmtCLP } from "@/lib/dominio/pedidos";
 import { bucketPedido, BUCKETS_ONLINE, type BucketOnline } from "@/lib/dominio/pedidosOnline";
 import { cambiarEstadoPedido, derivarRepartoPedido } from "@/app/admin/pedidos/actions";
 import AvisoNuevosPedidos from "@/app/_shared/AvisoNuevosPedidos";
@@ -24,7 +24,7 @@ function siguiente(estado: string): string | null {
 export default async function PedidosOnline() {
   // Pedidos de la tienda online aún activos (sin entregar/finalizar).
   const pedidos = await prisma.pedido.findMany({
-    where: { canal: "online", estado: { notIn: ["entregado", "finalizado"] } },
+    where: { canal: "online", estado: { notIn: ESTADOS_CERRADOS } },
     orderBy: [{ fechaAgenda: "asc" }, { createdAt: "asc" }],
     include: {
       negocio: { select: { id: true, nombreNegocio: true, whatsapp: true, comuna: true, direccion: true, latitud: true, longitud: true, tipoCliente: true } },
@@ -115,7 +115,7 @@ export default async function PedidosOnline() {
                         </div>
                         <div className="flex shrink-0 flex-col items-end gap-1">
                           <span className="rounded-full px-2.5 py-1 text-xs font-bold" style={{ color: c.color, backgroundColor: c.bg }}>{estadoPedidoLabel[p.estado] ?? p.estado}</span>
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${p.pagado ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-800"}`}>{p.pagado ? "💰 Pagado" : "⏳ Por cobrar"}</span>
+                          {p.pagado && <span className="rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-extrabold text-green-700">💰 Pagado</span>}
                         </div>
                       </div>
 

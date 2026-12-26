@@ -1,3 +1,4 @@
+import { ESTADOS_CERRADOS } from "@/lib/dominio/pedidos";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import EnviarWhatsApp from "@/components/EnviarWhatsApp";
@@ -19,7 +20,7 @@ export default async function SocioPage() {
   ] = await Promise.all([
     prisma.venta.aggregate({ _sum: { total: true }, _count: true, where: { fecha: { gte: hoy0 } } }),
     prisma.venta.aggregate({ _sum: { total: true }, where: { fecha: { gte: hace7 } } }),
-    prisma.pedido.count({ where: { estado: { notIn: ["entregado", "finalizado"] } } }),
+    prisma.pedido.count({ where: { estado: { notIn: ESTADOS_CERRADOS } } }),
     prisma.negocio.count({ where: { createdAt: { gte: hoy0 } } }),
     prisma.venta.count({ where: { estadoPago: "vencido" } }),
     prisma.venta.count({ where: { estadoPago: { in: ["pendiente", "parcial", "vencido"] } } }),

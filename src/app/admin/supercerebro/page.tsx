@@ -1,3 +1,4 @@
+import { ESTADOS_CERRADOS } from "@/lib/dominio/pedidos";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { areaNotaLabel, areaNotaIcono } from "@/lib/dominio/notas";
@@ -38,7 +39,7 @@ export default async function SupercerebroPage() {
     prisma.venta.count({ where: { estadoPago: { in: ["pendiente", "parcial", "vencido"] } } }),
     prisma.venta.count({ where: { estadoPago: "vencido" } }),
     prisma.venta.aggregate({ _sum: { total: true }, _count: true, where: { fecha: { gte: hace30 } } }),
-    prisma.pedido.count({ where: { estado: { notIn: ["entregado", "finalizado"] }, createdAt: { lt: hace2 } } }),
+    prisma.pedido.count({ where: { estado: { notIn: ESTADOS_CERRADOS }, createdAt: { lt: hace2 } } }),
     prisma.negocio.count({ where: { estado: { not: "inactivo" }, proximaReposicion: { lt: hoy } } }),
     prisma.negocio.count({ where: { estado: "inactivo" } }),
     prisma.negocio.count({ where: { estado: { in: ["punto_activo", "reposicion"] } } }),

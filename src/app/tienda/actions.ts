@@ -263,7 +263,7 @@ export async function crearPedidoTienda(formData: FormData) {
     const paraVendedor = destino === "reparto";
     const quien = paraVendedor ? "🚚 RUTA (vendedor)" : "🏪 LOCAL";
     const entregaMsg = tipoEntrega === "retiro" ? "🏪 Retiro en local" : `🚚 ${tipoReparto} · ${comuna}`;
-    const avisoEquipo = `🔔 *NUEVO PEDIDO WEB* — ${quien}\n👤 ${nombre}${telefono ? ` · ${telefono}` : ""}\n${entregaMsg}${direccion ? `\n🏠 ${direccion}` : ""}\n\n${lineasEquipo}\n💰 $${totalMsg.toLocaleString("es-CL")} ${pedido.pagado ? "(pagado)" : "(por cobrar)"}\n\n→ Míralo en la app, en Pedidos.`;
+    const avisoEquipo = `🔔 *NUEVO PEDIDO WEB* — ${quien}\n👤 ${nombre}${telefono ? ` · ${telefono}` : ""}\n${entregaMsg}${direccion ? `\n🏠 ${direccion}` : ""}\n\n${lineasEquipo}\n💰 Total $${totalMsg.toLocaleString("es-CL")}${pedido.pagado ? " (pagado)" : ""}\n\n→ Míralo en la app, en Pedidos.`;
     after(async () => {
       await Promise.all([
         avisarPedido(pedido.id, paraVendedor, avisoEquipo),

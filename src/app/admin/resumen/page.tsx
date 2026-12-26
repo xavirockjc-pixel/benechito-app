@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { fmtCLP } from "@/lib/dominio/pedidos";
+import { ESTADOS_CERRADOS, fmtCLP } from "@/lib/dominio/pedidos";
 import { lineaLabel } from "@/lib/dominio/produccion";
 import { rolLabel } from "@/lib/dominio/usuarios";
 import { CANALES_RUTA } from "@/lib/dominio/canales";
@@ -40,7 +40,7 @@ export default async function ResumenPorApp() {
     // Repartidor: ventas de ruta hoy + pedidos por entregar.
     prisma.venta.aggregate({ _sum: { total: true }, _count: true, where: { canal: { in: [...CANALES_RUTA] }, fecha: { gte: inicioHoy } } }),
     prisma.pedidoReparto.count({ where: { estado: { in: ["pendiente", "en_ruta"] } } }),
-    prisma.pedido.count({ where: { canal: "online", estado: { notIn: ["entregado", "finalizado"] } } }),
+    prisma.pedido.count({ where: { canal: "online", estado: { notIn: ESTADOS_CERRADOS } } }),
     prisma.usuario.findMany({
       where: { activo: true, rol: { in: ["vendedor", "chofer", "repartidor"] } },
       select: { id: true, nombre: true, rol: true, ultimaLat: true, ultimaLng: true, ubicacionEn: true },

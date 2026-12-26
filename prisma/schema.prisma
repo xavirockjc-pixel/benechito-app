@@ -354,7 +354,7 @@ model Pedido {
   negocio           Negocio    @relation(fields: [negocioId], references: [id])
   negocioId         String
   canal             String // whatsapp | online | llamada | agenda | sala | vendedor | preventa | distribuidor
-  estado            String     @default("solicitud") // solicitud|confirmado|preparacion|listo|entregado|finalizado
+  estado            String     @default("solicitud") // solicitud|confirmado|preparacion|listo|entregado|finalizado|cancelado|quitado
   // Cómo se entrega y a qué área se despacha (centraliza con retiros/reparto).
   tipoEntrega       String? // local | retiro | delivery
   destino           String? // bodega | local | reparto
@@ -383,6 +383,18 @@ model Pedido {
   demoraDetalle  String?
   demoraEn       DateTime?
   demoraIntentos Int       @default(0)
+  // Cancelado o quitado: por qué, quién, cuándo y en qué estado estaba (para deshacer).
+  cierreMotivo        String?
+  cierrePor           String?
+  cierreEn            DateTime?
+  cierreAntes         String?
+  // Se le preguntó al cliente si agenda o retira, y se espera su respuesta.
+  esperaMotivo        String?
+  esperaEn            DateTime?
+  // Último aviso al cliente por WhatsApp.
+  clienteAviso        String? // enviando | enviado | fallo
+  clienteAvisoDetalle String?
+  clienteAvisoEn      DateTime?
 
   items PedidoItem[]
   venta Venta?
