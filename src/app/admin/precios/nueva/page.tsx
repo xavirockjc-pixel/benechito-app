@@ -5,7 +5,7 @@ import { crearLista } from "../actions";
 const inputCls =
   "mt-1 w-full rounded-xl border border-crema-2 bg-crema/40 px-3 py-2.5 font-normal text-choco outline-none focus:border-naranja focus:ring-2 focus:ring-naranja/30";
 
-const canales = ["sala", "web", "reparto", "negocio", "punto", "revendedor", "distribuidor", "supermercado"];
+const canales = ["sala", "caja", "web", "reparto", "negocio", "punto", "revendedor", "distribuidor", "supermercado"];
 
 export default function NuevaLista() {
   return (

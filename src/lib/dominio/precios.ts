@@ -84,6 +84,7 @@ export const compraLabel: Record<string, string> = {
 /** Etiquetas legibles de canales (para UI). */
 export const canalLabel: Record<string, string> = {
   sala: "Sala de Ventas",
+  caja: "Caja del local",
   minorista: "Local minorista",
   mayorista: "Local mayorista",
   web: "Web",
