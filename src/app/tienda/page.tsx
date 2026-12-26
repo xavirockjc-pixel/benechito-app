@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { distribuidorPorCodigo, normCodigoDistribuidor } from "@/lib/codigo-distribuidor";
 import { site } from "@/lib/config";
-import { mpConfigurado } from "@/lib/mercadopago";
 import Tienda from "./Tienda";
 import { stockBodegaPorProducto, estadoDisponible } from "@/lib/disponibilidad";
 import { MIXTO, leerComponentes, listaSabores, type CompSpec } from "@/lib/sabores-eleccion";
@@ -193,7 +192,6 @@ export default async function TiendaPage({ searchParams }: { searchParams: Promi
       tarifas={tarifas}
       email={site.email}
       sinConfig={listaIds.length === 0 || productos.length === 0}
-      mpActivo={mpConfigurado()}
       retiroTxt={site.salaVentas.replace(/^Sala de ventas:\s*/i, "")}
       horarioRetiro={site.horarioRetiro}
       tarifaInicial={tarifaInicial}

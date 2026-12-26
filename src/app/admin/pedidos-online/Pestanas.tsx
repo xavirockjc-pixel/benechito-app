@@ -5,6 +5,7 @@ const PESTANAS = [
   { id: "pedidosya", href: "/admin/pedidos-online/pedidosya", texto: "🛵 PedidosYa" },
   { id: "fondo", href: "/admin/pedidos-online/fondo", texto: "📣 Fondo" },
   { id: "avisos", href: "/admin/pedidos-online/avisos", texto: "🔔 Avisos" },
+  { id: "cuenta", href: "/admin/pedidos-online/cuenta", texto: "💳 Cuenta" },
 ] as const;
 
 /** Pedidos online: los de la página propia, lo vendido en PedidosYa y el fondo que dejan. */

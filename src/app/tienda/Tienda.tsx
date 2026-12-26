@@ -2,10 +2,11 @@
 
 import { ETIQUETA_DISP, type Disponibilidad } from "@/lib/disponibilidad-ui";
 import { useMemo, useState, type CSSProperties } from "react";
+import EntregaPago from "./EntregaPago";
+import { DIAS_REPARTO } from "@/lib/dominio/reparto-zona";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { whatsappLink } from "@/lib/config";
 import { crearPedidoTienda } from "./actions";
-import UbicacionCliente from "./UbicacionCliente";
 import CarruselFotos from "@/app/_shared/CarruselFotos";
 import ComoPedir from "@/app/_shared/ComoPedir";
 import { conEleccion, textoEleccion } from "@/lib/sabores-eleccion";
@@ -115,12 +116,12 @@ const CHISPAS = [
 const KEY = (id: string, sabor: string) => `${id}::${sabor}`;
 
 export default function Tienda({
-  negocio, logoUrl, productos, tarifas = [], email, sinConfig, tarifaInicial, clientePrefill, mpActivo = false, retiroTxt, horarioRetiro,
+  negocio, logoUrl, productos, tarifas = [], email, sinConfig, tarifaInicial, clientePrefill, retiroTxt, horarioRetiro,
   codigoDistribuidor, distribuidorNombre, codigoMalo = false, agotadosTyy = [], agotadosPaleta = [],
 }: {
   negocio: string; logoUrl?: string; productos: Prod[]; tarifas?: Tarifa[]; email?: string; sinConfig: boolean;
   tarifaInicial?: string; clientePrefill?: { nombre: string; telefono: string; documento?: string; rut?: string | null } | null;
-  mpActivo?: boolean; retiroTxt?: string; horarioRetiro?: string;
+  retiroTxt?: string; horarioRetiro?: string;
   codigoDistribuidor?: string; distribuidorNombre?: string; codigoMalo?: boolean;
   agotadosTyy?: string[]; agotadosPaleta?: string[];
 }) {
@@ -136,8 +137,7 @@ export default function Tienda({
   // Tipo de cliente: el reparto es SOLO para negocios; los particulares solo retiran.
   const [tipoCliente, setTipoCliente] = useState<"" | "negocio" | "particular">(clientePrefill ? "negocio" : "");
   const [entrega, setEntrega] = useState("retiro");
-  const [comuna, setComuna] = useState(""); // comuna del reparto (día de ruta)
-  const [ubicOk, setUbicOk] = useState(false); // ¿el cliente compartió ubicación?
+  const [envio, setEnvio] = useState({ listo: false, agenda: false }); // ¿falta algo de la entrega o el pago?
   const [detalleSabor, setDetalleSabor] = useState<SaborInfo | null>(null); // modal "¿cómo es?"
   const [detalleProd, setDetalleProd] = useState<Prod | null>(null); // ficha del producto
 
@@ -218,9 +218,8 @@ export default function Tienda({
     .filter((x) => x.p && x.p.minReparto > 0 && x.q < x.p.minReparto) as { p: Prod; q: number }[];
   // Promos y box: solo con retiro en local (precio con retiro).
   const llevaPromo = items.some((i) => i.p.seccion === "promo");
-  const puedeReparto = tipoCliente === "negocio" && faltaParaReparto.length === 0 && !llevaPromo;
-  const entregaFinal = puedeReparto ? entrega : "retiro";
-  const despachoListo = tipoCliente !== "" && (entregaFinal !== "despacho" || (comuna.trim() !== "" && ubicOk));
+  const entregaFinal = tipoCliente === "negocio" && !llevaPromo ? entrega : "retiro";
+  const llevaAgotado = items.filter((i) => i.p.sabores.some((s) => s.nombre === i.sabor && s.agotado)).map((i) => `${i.p.nombre} (${i.sabor})`);
   const nUnid = items.reduce((s, i) => s + i.cant, 0);
   const carroJSON = JSON.stringify(items.map((i) => ({ productoId: i.id, cantidad: i.cant, sabor: i.sabor || undefined })));
   const enCarroProd = (id: string) => items.filter((i) => i.id === id).reduce((s, i) => s + i.cant, 0);
@@ -234,7 +233,7 @@ export default function Tienda({
   // Sabor elegido: el que marcó el cliente si sigue disponible; si no, el primero que hay.
   const saborDe = (p: Prod) => {
     const marcado = sel[p.id];
-    if (marcado && p.sabores.some((s) => s.nombre === marcado && !s.agotado)) return marcado;
+    if (marcado && p.sabores.some((s) => s.nombre === marcado)) return marcado;
     return p.sabores.find((s) => !s.agotado)?.nombre ?? "";
   };
   const esPromoConSabores = (p: Prod) => (p.componentes?.length ?? 0) > 0;
@@ -295,7 +294,7 @@ export default function Tienda({
             {p.sabores.length > 0 && (
               <div className="flex items-center gap-1.5">
                 <select value={saborSel} onChange={(e) => setSel((s) => ({ ...s, [p.id]: e.target.value }))} className="min-w-0 flex-1 rounded-lg border border-crema-2 bg-crema/40 px-2 py-2 text-xs font-semibold text-tinta">
-                  {p.sabores.map((sb) => <option key={sb.nombre} value={sb.nombre} disabled={sb.agotado}>{sb.agotado ? `✕ ${sb.nombre} (agotado)` : sb.nombre}</option>)}
+                  {p.sabores.map((sb) => <option key={sb.nombre} value={sb.nombre}>{sb.agotado ? `${sb.nombre} (agotado, se agenda)` : sb.nombre}</option>)}
                 </select>
                 <button type="button" onClick={() => saborObj && setDetalleSabor(saborObj)} title="¿Cómo es este sabor?"
                   className="shrink-0 rounded-lg bg-azul/10 px-2 py-2 text-sm font-bold text-azul active:scale-90">ⓘ</button>
@@ -378,7 +377,6 @@ export default function Tienda({
               <div className="mt-4 flex flex-wrap justify-center gap-2 text-xs font-bold text-azul sm:justify-start">
                 <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">🏪 Retiro en local</span>
                 <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">🚚 Reparto a negocios</span>
-                {mpActivo && <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">💳 Pago en línea</span>}
               </div>
             </div>
             {/* Vitrina: los productos de hoy flotando en 3D (mismas piezas que la portada) */}
@@ -446,8 +444,8 @@ export default function Tienda({
             {/* Cómo se entrega y cómo se paga (lo que el cliente busca antes de pedir) */}
             <div className="mt-4 grid gap-2 rounded-2xl border border-crema-2 bg-white p-4 text-sm text-choco-2 shadow-sm sm:grid-cols-3">
               <p><b className="text-tinta">🏪 Retiro en local</b><br />{retiroTxt || "En nuestra sala de ventas"}.{horarioRetiro ? <> Retiro {horarioRetiro}.</> : null} Vendemos packs de fábrica y por mayor.</p>
-              <p><b className="text-tinta">🚚 Reparto solo a negocios</b><br />Entre San Pedro y Lota: en el día de ruta desde 50 und (postres 16), y otro día desde 100 und. Chiguayante, Hualpén, Talcahuano y otras comunas: se juntan en un solo día agendado. Puedes pedir desde 50 und; salimos cuando juntamos unos 10 pedidos o más de 500 und en total.</p>
-              <p><b className="text-tinta">💳 Pago</b><br />{mpActivo ? "En línea con Mercado Pago al enviar tu pedido." : "Transferencia o efectivo. Te confirmamos el pedido por WhatsApp. Tarjeta solo pagando en el local."}</p>
+              <p><b className="text-tinta">🚚 Reparto solo a negocios</b><br />{DIAS_REPARTO.map((z) => <span key={z.zona} className="block">{z.zona}: {z.dias}</span>)}Desde 50 unidades (postres, 16). El día se confirma por WhatsApp. ¿Otra comuna? Déjalo agendado y te avisamos qué día andaremos por ahí, o retíralo.</p>
+              <p><b className="text-tinta">💳 Pago</b><br />Con reparto, efectivo o transferencia. Al retirar, también débito. Pagas cuando aceptemos tu pedido.</p>
             </div>
 
             {/* Distribución: precios privados; se ven con el código que entrega Benechito */}
@@ -677,12 +675,6 @@ export default function Tienda({
               </div>
               <input type="hidden" name="tipoCliente" value={tipoCliente} />
               {tipoCliente === "negocio" && (
-                <div className="grid grid-cols-2 gap-2">
-                  <button type="button" onClick={() => setEntrega("retiro")} className={`rounded-xl py-3 text-sm font-bold transition ${entregaFinal === "retiro" ? "bg-azul text-white shadow" : "bg-crema text-choco-2 ring-1 ring-crema-2"}`}>🏪 Retiro en local</button>
-                  <button type="button" disabled={!puedeReparto} onClick={() => setEntrega("despacho")} className={`rounded-xl py-3 text-sm font-bold transition disabled:opacity-40 ${entregaFinal === "despacho" ? "bg-azul text-white shadow" : "bg-crema text-choco-2 ring-1 ring-crema-2"}`}>🚚 Reparto a negocio</button>
-                </div>
-              )}
-              {tipoCliente === "negocio" && (
                 <div>
                   <p className="mb-1 text-xs font-bold text-choco-2">¿Boleta o factura para este pedido?</p>
                   <div className="grid grid-cols-2 gap-2">
@@ -695,58 +687,15 @@ export default function Tienda({
                   <p className="mt-1 text-[10px] text-choco-2">{clientePrefill?.rut ? `La factura sale con los datos de tu portal (RUT ${clientePrefill.rut}).` : "Para factura, deja tus datos en tu portal de socio o te los pedimos al confirmar."}</p>
                 </div>
               )}
-              {llevaPromo && (
-                <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">
-                  🎁 Las promociones y box son con retiro en local.
-                </p>
+              {tipoCliente !== "" && (
+                <EntregaPago negocio={tipoCliente === "negocio"} llevaPromo={llevaPromo} llevaAgotado={llevaAgotado}
+                  falta={faltaParaReparto.map((x) => `${x.p.minReparto} de ${x.p.nombre}`)}
+                  retiro={`${retiroTxt || "el local"}${horarioRetiro ? `, ${horarioRetiro}` : ""}`} entrega={entregaFinal} setEntrega={setEntrega} onListo={setEnvio} />
               )}
-              {tipoCliente === "negocio" && !puedeReparto && !llevaPromo && (
-                <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">
-                  🚚 El reparto es desde el pack de fábrica. Te falta: {faltaParaReparto.map((x) => `${x.p.nombre} (mín. ${x.p.minReparto})`).join(", ")}. Con menos, es con retiro en local.
-                </p>
-              )}
-              <input type="hidden" name="entrega" value={entregaFinal} />
-              {tipoCliente !== "" && entregaFinal === "retiro" && (
-                <p className="rounded-xl bg-green-50 px-3 py-2 text-xs font-semibold text-green-700">✅ Retiro en local{retiroTxt ? ` (${retiroTxt}${horarioRetiro ? `, ${horarioRetiro}` : ""})` : ""}, sin costo de despacho. Elige el día de retiro abajo. 🏪</p>
-              )}
-              {entregaFinal === "despacho" && (
-                <>
-                  <div className="rounded-xl bg-azul/10 px-3 py-2.5 text-xs font-semibold text-azul">
-                    🚚 <b>Reparto para negocios</b> entre San Pedro y Lota, en el día de ruta de tu sector (Lota lunes y jueves · San Pedro martes y sábado · Coronel miércoles y viernes) desde 50 und, u otro día desde 100 und. Otras comunas, agendado. 📍 <b>Compartir la ubicación del negocio es obligatorio.</b>
-                  </div>
-                  <select name="comuna" value={comuna} onChange={(e) => setComuna(e.target.value)} required
-                    className="w-full rounded-xl border border-crema-2 bg-crema/40 px-4 py-3 text-sm outline-none focus:border-naranja">
-                    <option value="">¿En qué comuna está tu negocio? *</option>
-                    <option value="Coronel">Coronel</option>
-                    <option value="Lota">Lota</option>
-                    <option value="San Pedro">San Pedro</option>
-                    <option value="Chiguayante">Chiguayante (agendado)</option>
-                    <option value="Hualpén">Hualpén (agendado)</option>
-                    <option value="Talcahuano">Talcahuano (agendado)</option>
-                    <option value="Otra">Otra comuna (agendado)</option>
-                  </select>
-                  {comuna !== "" && !["Coronel", "Lota", "San Pedro"].includes(comuna) && (
-                    <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">📅 Fuera de la ruta San Pedro · Coronel · Lota vamos agendado, juntando Chiguayante, Hualpén y Talcahuano en un solo día. Puedes pedir desde 50 unidades; salimos cuando juntamos unos 10 pedidos o más de 500 unidades en total. Te confirmamos el día por WhatsApp.</p>
-                  )}
-                  <input name="direccion" placeholder="Dirección del negocio" className="w-full rounded-xl border border-crema-2 bg-crema/40 px-4 py-3 text-sm outline-none focus:border-naranja" />
-                  <UbicacionCliente onUbic={setUbicOk} />
-                  {!ubicOk && <p className="text-[11px] font-semibold text-naranja">La ubicación es obligatoria para el reparto 📍</p>}
-                </>
-              )}
-              {/* Agendar cuándo lo quiere */}
-              <div className="rounded-xl bg-crema/40 p-3 ring-1 ring-crema-2">
-                <p className="text-xs font-bold text-tinta">📅 ¿Cuándo lo {entregaFinal === "despacho" ? "recibes" : "retiras"}?</p>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <input type="date" name="fecha" min={new Date().toLocaleDateString("en-CA")} className="w-full rounded-lg border border-crema-2 bg-white px-3 py-2.5 text-sm outline-none focus:border-naranja" />
-                  <input type="time" name="hora" className="w-full rounded-lg border border-crema-2 bg-white px-3 py-2.5 text-sm outline-none focus:border-naranja" />
-                </div>
-                <p className="mt-1 text-[10px] text-choco-2">Opcional. Si lo dejas en blanco, coordinamos contigo.</p>
-              </div>
               <textarea name="notas" rows={2} placeholder="Notas del pedido (opcional)" className="w-full rounded-xl border border-crema-2 bg-crema/40 px-4 py-3 text-sm outline-none focus:border-naranja" />
-              <button disabled={!despachoListo} className="w-full rounded-2xl bg-gradient-to-r from-naranja to-naranja-2 py-4 text-base font-extrabold text-white shadow-lg active:scale-95 disabled:opacity-50">
-                Enviar pedido · {fmtCLP(total)}
+              <button disabled={tipoCliente === "" || !envio.listo} className="w-full rounded-2xl bg-gradient-to-r from-naranja to-naranja-2 py-4 text-base font-extrabold text-white shadow-lg active:scale-95 disabled:opacity-50">
+                {envio.agenda ? "Dejar agendado" : "Enviar pedido"} · {fmtCLP(total)}
               </button>
-              <p className="text-center text-[11px] text-choco-2">Tu pedido llega a {negocio} y te contactan para confirmar el pago y la entrega.</p>
             </form>
           </div>
         </div>

@@ -2,6 +2,10 @@ import { estadoPedidoLabel, fmtCLP } from "@/lib/dominio/pedidos";
 import { avanzarPedido, cancelarDelLocal, cobrarYEntregar, devolverALista, preguntarDelLocal, quitarDelLocal, yaEntregado } from "../../pedidos/actions";
 import { MOTIVOS } from "@/lib/dominio/cierre-pedido";
 import { ERROR_COBRO, GRUPOS, HECHO, cerradosDelLocal, pedidosDelLocal } from "../../pedidos/datos";
+import { moverPago } from "@/app/_shared/mover-pago";
+import { estadoDelPago } from "@/lib/dominio/pago-pedido";
+import { hayCuenta } from "@/lib/dominio/pagar-pedido";
+import { resumenSectores } from "@/lib/dominio/resumen-sectores";
 import { sesionAbierta } from "../../actions";
 import NavPOS from "../NavPOS";
 import { POS_CSS } from "../estilos";
@@ -15,7 +19,7 @@ const fmtHora = (d: Date) => new Date(d).toLocaleTimeString("es-CL", { hour: "2-
 const fmtDia = (d: Date) => new Date(d).toLocaleDateString("es-CL", { weekday: "short", day: "2-digit", month: "short" });
 
 export default async function PedidosPOS({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; hecho?: string }> }) {
-  const [sp, pedidos, sesion, cerrados] = await Promise.all([searchParams, pedidosDelLocal(), sesionAbierta(), cerradosDelLocal()]);
+  const [sp, pedidos, sesion, cerrados, sectores, cuenta] = await Promise.all([searchParams, pedidosDelLocal(), sesionAbierta(), cerradosDelLocal(), resumenSectores(), hayCuenta()]);
   return (
     <div className="posx-root">
       <style dangerouslySetInnerHTML={{ __html: POS_CSS }} />
@@ -30,9 +34,11 @@ export default async function PedidosPOS({ searchParams }: { searchParams: Promi
           {sp.ok && <p className="posx-ok">✓ Pedido cobrado y entregado: {fmtCLP(Number(sp.ok) || 0)}. Ya quedó en las ventas del día.</p>}
           {sp.error && <p className="posx-alerta">{ERROR_COBRO[sp.error] ?? "No se pudo. Inténtalo de nuevo."}</p>}
           {sp.hecho && HECHO[sp.hecho] && <p className="posx-ok">✓ {HECHO[sp.hecho]}</p>}
+          {sectores.length > 0 && <div className="posx-card"><ul className="posx-ped-items">{sectores.map((s) => <li key={s.clave}><span>{s.reparto ? `Reparto ${s.nombre}` : s.nombre}<small>{s.pedidos} {s.pedidos === 1 ? "pedido" : "pedidos"}, {s.unidades} unidades{s.dias ? `. ${s.dias}` : ""}</small></span><span>{fmtCLP(s.pesos)}</span></li>)}</ul></div>}
           {pedidos.length === 0 && <p className="posx-vacio">No hay pedidos por preparar.</p>}
 
           {GRUPOS.map((g) => pedidos.filter((p) => p.grupo === g.id).map((p, n) => {
+            const pago = estadoDelPago({ ...p, pagado: p.pagadoYa });
             const pagado = p.pagadoYa, esMoto = Boolean(p.tipoEntrega && !["retiro", "local"].includes(p.tipoEntrega));
             return (
               <div key={p.id}>
@@ -61,6 +67,22 @@ export default async function PedidosPOS({ searchParams }: { searchParams: Promi
                   ))}
                 </ul>
                 <div className="posx-total-row"><span>{pagado ? "Pagado" : "Total"}</span><span>{fmtCLP(p.total)}</span></div>
+
+                {pago && pago.id !== "pagado" && (
+                  <>
+                    <p className="posx-hint"><b>{pago.id === "entrega" ? pago.texto : `Transferencia: ${pago.texto.toLowerCase()}`}</b></p>
+                    {pago.id === "falta" && p.estado !== "solicitud" && !p.datosPagoEn && <p className="posx-alerta">{cuenta ? "No se le mandó cómo pagar." : "No se le mandó cómo pagar: falta que el dueño escriba la cuenta."}</p>}
+                    {(pago.id === "revisar" || (pago.id === "falta" && p.estado !== "solicitud")) && (
+                      <form action={moverPago}>
+                        <input type="hidden" name="pedidoId" value={p.id} /><input type="hidden" name="volver" value={RUTA} />
+                        {pago.id === "revisar"
+                          ? <><button type="submit" name="accion" value="confirmar" className="posx-btn-primary">Llegó la plata a la cuenta</button><button type="submit" name="accion" value="sin" className="posx-btn-sec">El comprobante no sirve</button></>
+                          : <><button type="submit" name="accion" value="comprobante" className="posx-btn-sec">Mandó el comprobante</button>{cuenta && p.negocio?.whatsapp && <button type="submit" name="accion" value="mandar" className="posx-btn-sec">Mandarle la cuenta</button>}</>}
+                      </form>
+                    )}
+                  </>
+                )}
+                {p.agendado && !p.fechaAgenda && !p.listo && p.estado !== "preparacion" && <p className="posx-alerta">Agendado: avísale cuando se pueda.</p>}
 
                 {p.atrasado && !p.listo && (
                   <>

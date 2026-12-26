@@ -8,6 +8,10 @@ import AutoRefrescar from "./AutoRefrescar";
 import BotonesCobro from "./BotonesCobro";
 import { Cancelar, Preguntar } from "./AvisarCliente";
 import { lugarRetiro } from "@/lib/dominio/estado-pedido";
+import PagoPedido from "@/app/_shared/PagoPedido";
+import ResumenSectores from "@/app/_shared/ResumenSectores";
+import { hayCuenta } from "@/lib/dominio/pagar-pedido";
+import { resumenSectores } from "@/lib/dominio/resumen-sectores";
 import { ERROR_COBRO, GRUPOS, HECHO, cerradosDelLocal, pedidosDelLocal, type PedidoLocal } from "./datos";
 
 export const dynamic = "force-dynamic";
@@ -18,8 +22,8 @@ const entregaLabel: Record<string, string> = { retiro: "Retira", local: "Retira"
 type Sesion = Awaited<ReturnType<typeof sesionAbierta>>;
 const conDevolver = ["cancelado", "quitado", "entregado"];
 
-export default async function PedidosLocal({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; hecho?: string }> }) {
-  const [sp, pedidos, sesion, cerrados] = await Promise.all([searchParams, pedidosDelLocal(), sesionAbierta(), cerradosDelLocal()]);
+export default async function PedidosLocal({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; hecho?: string; avisados?: string }> }) {
+  const [sp, pedidos, sesion, cerrados, sectores, cuenta] = await Promise.all([searchParams, pedidosDelLocal(), sesionAbierta(), cerradosDelLocal(), resumenSectores(), hayCuenta()]);
   const grupos = GRUPOS.map((g) => ({ ...g, lista: pedidos.filter((p) => p.grupo === g.id) })).filter((g) => g.lista.length > 0);
   const quitables = pedidos.filter((p) => p.atrasado && !p.pagadoYa && !p.venta).length;
   const hecho = sp.hecho && HECHO[sp.hecho] ? sp.hecho : null;
@@ -32,6 +36,9 @@ export default async function PedidosLocal({ searchParams }: { searchParams: Pro
       {sp.ok && <p role="status" className="rounded-2xl bg-[#dff4e6] px-4 py-3 font-bold text-[#125c30]">Pedido cobrado y entregado: {fmtCLP(Number(sp.ok) || 0)}</p>}
       {hecho && <p role="status" className="rounded-2xl bg-[#dff4e6] px-4 py-3 font-bold text-[#125c30]">{HECHO[hecho]}{conDevolver.includes(hecho) ? " Si fue un error, devuélvelo más abajo." : ""}</p>}
       {sp.error && <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 font-bold text-red-800">{ERROR_COBRO[sp.error] ?? "No se pudo. Inténtalo de nuevo."}</p>}
+
+      {sp.avisados && <p role="status" className="rounded-2xl bg-[#dff4e6] px-4 py-3 font-bold text-[#125c30]">{Number(sp.avisados) === 1 ? "Le avisamos a 1 cliente." : `Les avisamos a ${Number(sp.avisados) || 0} clientes.`}</p>}
+      <ResumenSectores sectores={sectores} volver="/caja/pedidos" />
 
       {pedidos.length === 0 && (
         <div className="py-12 text-center">
@@ -49,7 +56,7 @@ export default async function PedidosLocal({ searchParams }: { searchParams: Pro
             )}
           </div>
           {g.id === "atrasado" && <p className="-mt-2 mb-3 text-slate-500">Quitar no le avisa al cliente. Ya se entregó es si pagó en la caja: no suma otra venta.</p>}
-          <ul className="space-y-4">{g.lista.map((p) => <Ficha key={p.id} p={p} sesion={sesion} />)}</ul>
+          <ul className="space-y-4">{g.lista.map((p) => <Ficha key={p.id} p={p} sesion={sesion} cuenta={cuenta} />)}</ul>
         </section>
       ))}
 
@@ -78,7 +85,7 @@ export default async function PedidosLocal({ searchParams }: { searchParams: Pro
   );
 }
 
-function Ficha({ p, sesion }: { p: PedidoLocal; sesion: Sesion }) {
+function Ficha({ p, sesion, cuenta }: { p: PedidoLocal; sesion: Sesion; cuenta: boolean }) {
             const pagado = p.pagadoYa;
             const esNuevo = p.estado === "solicitud" && !p.atrasado;
             // Reparto: mensaje con todos los datos para el repartidor (propio o moto arrendada).
@@ -124,6 +131,7 @@ function Ficha({ p, sesion }: { p: PedidoLocal; sesion: Sesion }) {
                     );
                   })}
                 </ul>
+                {p.agendado && !p.fechaAgenda && !p.listo && p.estado !== "preparacion" && <p className="mt-2 font-bold text-[#8a4a00] dark:text-[#ffc27a]">Agendado: avísale cuando se pueda.</p>}
                 {p.nota && <p className="mt-2 font-bold">{p.nota}</p>}
                 {p.esperaMotivo && <p className="mt-2 font-bold text-[#8a4a00] dark:text-[#ffc27a]">{p.esperaMotivo}. Se le preguntó si agenda o retira.</p>}
                 {p.cliente && <p className={`mt-2 text-sm font-bold ${p.cliente.ok ? "text-green-700" : "text-[#8a4a00] dark:text-[#ffc27a]"}`}>{p.cliente.texto}</p>}
@@ -133,6 +141,8 @@ function Ficha({ p, sesion }: { p: PedidoLocal; sesion: Sesion }) {
                   {pagado ? <b className="rounded-full bg-[#dff4e6] px-3 py-1 text-[#125c30]">Pagado</b> : <span className="text-slate-500">Total</span>}
                   <b className="l-num text-2xl">{fmtCLP(p.total)}</b>
                 </div>
+
+                <PagoPedido p={{ ...p, pagado }} volver="/caja/pedidos" hayCuenta={cuenta} conTelefono={Boolean(p.negocio?.whatsapp)} />
 
                 {p.listo && (sesion ? (
                   <form action={cobrarYEntregar} className="mt-3">
