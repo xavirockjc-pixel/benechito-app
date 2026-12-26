@@ -4,7 +4,9 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { crearDocumentoVenta } from "@/lib/facturacion";
-import { documentoLegacy, faltaParaFactura, MEDIO_PAGADO_ANTES } from "./ventas";
+import { documentoLegacy, MEDIO_PAGADO_ANTES } from "./ventas";
+import { avisarFacturaPedida, clienteDeFactura, pedirFacturaDeVenta, type DatosFactura } from "./facturas";
+import { rutValido } from "./rut";
 import { getCanales } from "./canales";
 import { ESTADOS_CERRADOS } from "./pedidos";
 import { aportarAlFondo, descontarVenta } from "./venta-local";
@@ -36,7 +38,7 @@ export async function anotarEntrega(pedidoId: string) {
   }).catch(() => {});
 }
 
-export async function cobrarPedido(o: { pedidoId: string; medio: string; tipoDocumento: string; sesion: Sesion }): Promise<ResultadoCobro> {
+export async function cobrarPedido(o: { pedidoId: string; medio: string; tipoDocumento: string; sesion: Sesion; factura?: DatosFactura | null; pedidaPor?: string | null }): Promise<ResultadoCobro> {
   const pedido = await prisma.pedido.findUnique({
     where: { id: o.pedidoId },
     include: { negocio: true, items: true, venta: { include: { pagos: true } } },
@@ -52,7 +54,11 @@ export async function cobrarPedido(o: { pedidoId: string; medio: string; tipoDoc
   const yaPagado = pedido.pagado || pedido.venta?.estadoPago === "pagado";
   if (!yaPagado && !(MEDIOS_COBRO as readonly string[]).includes(o.medio)) return { ok: false, error: "medio" };
   const tipoDoc = o.tipoDocumento === "factura" ? "factura" : "boleta";
-  if (tipoDoc === "factura" && faltaParaFactura(pedido.negocio).length > 0) return { ok: false, error: "factura" };
+  // El RUT y a dónde mandarla se anotan al cobrar; si no vinieron, sirven los de su ficha.
+  if (tipoDoc === "factura") {
+    if (o.factura) await clienteDeFactura({ ...o.factura, clienteId: pedido.negocioId });
+    else if (!rutValido(pedido.negocio.rut) || !(pedido.negocio.whatsapp || pedido.negocio.emailFacturacion)) return { ok: false, error: "factura" };
+  }
 
   // Lo ya pagado en línea entra a la venta, pero no al efectivo ni a la máquina.
   // Una transferencia que alguien confirmó queda como transferencia.
@@ -108,7 +114,13 @@ export async function cobrarPedido(o: { pedidoId: string; medio: string; tipoDoc
     await crearDocumentoVenta({
       ventaId: venta.id, negocioId: pedido.negocioId, tipo: tipoDoc, total,
       items: pedido.items.map((it) => ({ productoId: it.productoId, cantidad: it.cantidad, precioUnit: Number(it.precioUnit) })),
+      ...(tipoDoc === "factura" && o.factura ? { factura: { ...o.factura, pedidaPor: o.pedidaPor } } : {}),
     });
+  }
+  // La oficina ya había hecho la venta: se le pide la factura a esa misma.
+  if (!venta.nueva && tipoDoc === "factura" && o.factura) {
+    const id = await pedirFacturaDeVenta(venta.id, o.factura, o.pedidaPor ?? null);
+    if (id) void avisarFacturaPedida(id);
   }
   await anotarEntrega(pedido.id);
   return { ok: true, ventaId: venta.id, total: pedido.venta ? Number(pedido.venta.total) : total };

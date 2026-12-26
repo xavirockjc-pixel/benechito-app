@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { TIPOS_DOCUMENTO, tipoDocumentoLabel } from "@/lib/dominio/ventas";
+import DatosFactura from "@/app/_shared/facturas/DatosFactura";
 import { afichePromo, fotoProducto } from "@/lib/dominio/fotos-producto";
 import { cantidadesDe, imagenCantidad, unidadesDelNombre } from "@/lib/dominio/cantidades-caja";
 import { SECCIONES } from "@/lib/dominio/secciones-local";
@@ -61,7 +62,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   const [seccion, setSeccion] = useState(seccionInicial); // vacía = se ven solo las secciones, sin productos
   const [producto, setProducto] = useState(""); // en una sección, de cuál se ven las cantidades
   const [editando, setEditando] = useState(""); // producto cuyo precio se está cambiando
-  const [abrirExtras, setAbrirExtras] = useState(errorFactura);
+  const [abrirExtras, setAbrirExtras] = useState(false);
   const ventaRef = useRef<HTMLElement>(null);
   const [ventaALaVista, setVentaALaVista] = useState(false);
   const hayVenta = Object.keys(cart).length > 0;
@@ -180,7 +181,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
       saltos: saltos(p),
     };
   });
-  const faltaCliente = tipoDoc === "factura" && !cliente && !nuevoCliente;
+  const conFactura = tipoDoc === "factura"; // el cliente sale del RUT, en su propio bloque
   /** Elegir cómo paga abre el último paso. Si a un cliente nuevo le falta un dato, primero se pide. */
   const pagar = (m: string) => { if (formRef.current?.reportValidity()) setMedio(m); };
   const itemsVenta = lineas.map((l) => ({ productoId: l.productoId, cantidad: l.cantidad, precioUnit: l.precioUnit }));
@@ -189,13 +190,14 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   const desc = Math.max(0, Math.min(Number(descuento) || 0, subtotal));
   const total = subtotal - desc;
   // Lo elegido se ve aunque la sección esté cerrada.
-  const resumenExtras = [tipoDoc !== "boleta" ? tipoDocumentoLabel[tipoDoc] ?? tipoDoc : "", cliente?.nombreNegocio ?? "", desc > 0 ? `Descuento ${fmtCLP(desc)}` : ""].filter(Boolean).join(", ") || "Factura, cliente o descuento";
+  const resumenExtras = [tipoDoc === "sin_documento" ? tipoDocumentoLabel[tipoDoc] : "", conFactura ? "" : cliente?.nombreNegocio ?? "", desc > 0 ? `Descuento ${fmtCLP(desc)}` : ""].filter(Boolean).join(", ") || (conFactura ? "Descuento" : "Cliente o descuento");
 
   const unidades = lineas.reduce((s, l) => s + l.cantidad, 0);
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-5">
+        {errorFactura && <p role="alert" className="rounded-2xl bg-red-50 p-3 text-sm font-bold text-red-800">No se vendió: a la factura le faltaba el RUT o a dónde mandarla.</p>}
         <DictarVenta productos={productos} alPartir={() => { setQuery(""); setDictado(null); }} alEntender={entender}>
           <input value={query} onChange={(e) => { setQuery(e.target.value); setDictado(null); }} placeholder="Buscar" aria-label="Buscar producto" className="l-in min-w-0 flex-1" />
         </DictarVenta>
@@ -290,19 +292,23 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
             onSubmit={(e) => { if ((e.nativeEvent as SubmitEvent).submitter?.getAttribute("name") !== "confirmado") e.preventDefault(); }}>
             <input type="hidden" name="items" value={JSON.stringify(itemsVenta)} />
             <input type="hidden" name="descuento" value={String(desc)} />
-            <input type="hidden" name="negocioId" value={cliente?.id ?? ""} />
+            <input type="hidden" name="negocioId" value={conFactura ? "" : cliente?.id ?? ""} />
             <input type="hidden" name="medio" value={medio} />
-            {errorFactura && <p role="alert" className="rounded-2xl bg-red-50 p-3 text-sm font-bold text-red-800">Para factura, el cliente necesita RUT, razón social y giro.</p>}
+
+            <label className="l-op flex cursor-pointer items-center justify-between gap-3 text-lg !font-extrabold">Pide factura
+              <input type="checkbox" checked={conFactura} onChange={(e) => setTipoDoc(e.target.checked ? "factura" : "boleta")} className="h-6 w-6 shrink-0 accent-[#1479c4]" />
+            </label>
+            {conFactura && <><input type="hidden" name="tipoDocumento" value="factura" /><DatosFactura clientes={clientes} clienteId={cliente?.id} /></>}
 
             {/* Lo que no se usa en cada venta queda guardado aquí. */}
             <details className="l-mas" open={abrirExtras} onToggle={(e) => setAbrirExtras(e.currentTarget.open)}>
               <summary>{resumenExtras}</summary>
               <div className="mt-2 space-y-2">
-                <select name="tipoDocumento" aria-label="Documento" value={tipoDoc} onChange={(e) => setTipoDoc(e.target.value)} className="l-in">
-                  {TIPOS_DOCUMENTO.map((t) => <option key={t} value={t}>{tipoDocumentoLabel[t]}</option>)}
-                </select>
+                {!conFactura && <select name="tipoDocumento" aria-label="Documento" value={tipoDoc} onChange={(e) => setTipoDoc(e.target.value)} className="l-in">
+                  {TIPOS_DOCUMENTO.filter((t) => t !== "factura").map((t) => <option key={t} value={t}>{tipoDocumentoLabel[t]}</option>)}
+                </select>}
 
-                {cliente ? (
+                {conFactura ? null : cliente ? (
                   <div className="flex items-center justify-between gap-2 py-1">
                     <span className="min-w-0 truncate font-bold">{cliente.nombreNegocio}{cliente.rut ? <span className="ml-1.5 font-normal text-slate-500">{cliente.rut}</span> : null}</span>
                     <button type="button" onClick={() => setCliente(null)} className="shrink-0 py-2 font-bold text-slate-500 underline">Quitar</button>
@@ -311,25 +317,18 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
                   <div className="space-y-2">
                     <input name="nuevoNombre" required placeholder="Nombre del cliente o negocio" defaultValue={qCliente.trim()} className="l-in" />
                     <input name="nuevoWhatsapp" inputMode="tel" placeholder="WhatsApp" className="l-in" />
-                    {tipoDoc === "factura" && (
-                      <>
-                        <input name="nuevoRut" required placeholder="RUT" className="l-in" />
-                        <input name="nuevaRazonSocial" required placeholder="Razón social" className="l-in" />
-                        <input name="nuevoGiro" required placeholder="Giro" className="l-in" />
-                      </>
-                    )}
                     <button type="button" onClick={() => setNuevoCliente(false)} className="py-1 font-bold text-slate-500 underline">Cancelar</button>
                   </div>
                 ) : (
                   <>
-                    <input value={qCliente} onChange={(e) => setQCliente(e.target.value)} aria-label="Cliente" placeholder={tipoDoc === "factura" ? "Cliente con RUT" : "Cliente"} className="l-in" />
+                    <input value={qCliente} onChange={(e) => setQCliente(e.target.value)} aria-label="Cliente" placeholder="Cliente" className="l-in" />
                     {clientesFiltrados.map((c) => (
                       <button key={c.id} type="button" onClick={() => { setCliente(c); setQCliente(""); }} className="l-op flex w-full items-center justify-between gap-2 text-left">
                         <span className="truncate">{c.nombreNegocio}</span>
                         <span className="shrink-0 text-sm font-normal text-slate-500">{c.rut ?? c.comuna}</span>
                       </button>
                     ))}
-                    {(qCliente.trim().length >= 2 || tipoDoc === "factura") && (
+                    {qCliente.trim().length >= 2 && (
                       <button type="button" onClick={() => setNuevoCliente(true)} className="l-g">Crear cliente{qCliente.trim() ? ` «${qCliente.trim()}»` : ""}</button>
                     )}
                   </>
@@ -346,16 +345,14 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
             <h3 className="text-lg">¿Cómo paga?</h3>
             <div className="grid grid-cols-3 gap-2">
               {([["efectivo", "Efectivo"], ["debito", "Débito"], ["transferencia", "Transferencia"]] as const).map(([m, lbl]) => (
-                <button key={m} type="button" disabled={faltaCliente} onClick={() => pagar(m)} className="l-b !min-h-[58px] !px-1 !text-[15px]">{lbl}</button>
+                <button key={m} type="button" onClick={() => pagar(m)} className="l-b !min-h-[58px] !px-1 !text-[15px]">{lbl}</button>
               ))}
             </div>
             <div className="flex gap-5">
               {([["tarjeta", "Crédito"], ["otro", "Otro medio"]] as const).map(([m, lbl]) => (
-                <button key={m} type="button" disabled={faltaCliente} onClick={() => pagar(m)} className="py-1 font-bold text-slate-500 underline underline-offset-4">{lbl}</button>
+                <button key={m} type="button" onClick={() => pagar(m)} className="py-1 font-bold text-slate-500 underline underline-offset-4">{lbl}</button>
               ))}
             </div>
-
-            {faltaCliente && <p className="font-bold">Elige el cliente de la factura.</p>}
 
             {medio && (
               <Confirmar volver={() => setMedio("")}>
@@ -367,6 +364,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
                 </ul>
                 <p className="flex items-baseline justify-between border-t-2 border-[#13293d] pt-3 dark:border-slate-500"><span className="text-xl font-bold">Total</span><b className="l-num text-4xl">{fmtCLP(total)}</b></p>
                 <p className="flex items-baseline justify-between text-xl"><span>Paga con</span><b>{NOMBRE_MEDIO[medio]}</b></p>
+                {conFactura && <p className="flex items-baseline justify-between text-xl"><span>Documento</span><b>Factura</b></p>}
                 <BotonConfirmar>Confirmar venta</BotonConfirmar>
               </Confirmar>
             )}

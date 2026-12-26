@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { TIPOS_DOCUMENTO, tipoDocumentoLabel } from "@/lib/dominio/ventas";
+import DatosFactura from "@/app/_shared/facturas/DatosFactura";
 import { venderTerreno } from "../../../actions";
 import ControlVoz from "../../../ControlVoz";
 import { palabraPack } from "@/lib/dominio/empaque";
@@ -23,15 +24,11 @@ export default function VenderTerreno({
   productos,
   canales = [],
   docDefault = "boleta",
-  faltaFactura = [],
-  datosFactura = { rut: "", razonSocial: "", giro: "" },
 }: {
   negocioId: string;
   productos: Prod[];
   canales?: { codigo: string; nombre: string }[];
   docDefault?: string;
-  faltaFactura?: string[];
-  datosFactura?: { rut: string; razonSocial: string; giro: string };
 }) {
   const [cart, setCart] = useState<Record<string, number>>({});
   const add = (id: string) => setCart((c) => ({ ...c, [id]: (c[id] ?? 0) + 1 }));
@@ -186,7 +183,8 @@ export default function VenderTerreno({
       )}
 
       {/* Cobro */}
-      <form action={venderTerreno} className="sticky bottom-20 space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+      {/* Con factura el bloque es alto: si quedara pegado abajo, taparía los productos. */}
+      <form action={venderTerreno} className={`${tipoDoc === "factura" ? "" : "sticky bottom-20 "}space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg`}>
         <input type="hidden" name="negocioId" value={negocioId} />
         <input type="hidden" name="items" value={JSON.stringify(lineas)} />
         <input type="hidden" name="aumento" value={aumentoN} />
@@ -203,16 +201,7 @@ export default function VenderTerreno({
           ))}
         </select>
         {tipoDoc === "factura" && (
-          <div className="rounded-lg border border-sky-200 bg-sky-50 p-2.5">
-            <p className="text-xs font-bold text-sky-800">🧾 Datos para la factura</p>
-            <p className="text-[11px] text-sky-700">Si no están, cárgalos aquí: se guardan en el cliente y la factura cierra al tiro.</p>
-            <input name="rut" defaultValue={datosFactura.rut} placeholder="RUT (ej: 12.345.678-9)"
-              className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-sky-500" />
-            <input name="razonSocial" defaultValue={datosFactura.razonSocial} placeholder="Razón social"
-              className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-sky-500" />
-            <input name="giro" defaultValue={datosFactura.giro} placeholder="Giro"
-              className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-sky-500" />
-          </div>
+          <DatosFactura estilo="ruta" clienteId={negocioId} fijo />
         )}
         <select name="modo" value={modo} onChange={(e) => setModo(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-800">
           <option value="efectivo">Pago: Efectivo</option>

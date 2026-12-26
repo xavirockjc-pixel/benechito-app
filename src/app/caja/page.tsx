@@ -159,7 +159,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
       {nuevo && <p role="status" className="rounded-2xl bg-[#dff4e6] px-4 py-3 font-bold text-[#125c30]">{nuevo.nombre} {sp.nuevo ? "quedó en" : "ya estaba en"} {seccionPorId(nuevo.seccion)?.nombre}.</p>}
 
       <CajaPOS productos={productos} clientes={clientes} errorFactura={sp.error === "factura"} seccionInicial={sp.seccion ?? ""}
-        vendido={recien?.id} aviso={recien ? `✓ Venta guardada: ${fmtCLP(Number(recien.total))} ${recien.pagos[0]?.medio === "otro" ? "con otro medio" : `en ${(medioPagoLabel[recien.pagos[0]?.medio ?? ""] ?? "efectivo").toLowerCase()}`}` : ""} />
+        vendido={recien?.id} aviso={recien ? `✓ Venta guardada: ${fmtCLP(Number(recien.total))} ${recien.pagos[0]?.medio === "otro" ? "con otro medio" : `en ${(medioPagoLabel[recien.pagos[0]?.medio ?? ""] ?? "efectivo").toLowerCase()}`}${recien.documento === "factura" ? ". Factura pedida." : ""}` : ""} />
 
       <RetirosDepto destino="local" acento="#1479c4" />
 

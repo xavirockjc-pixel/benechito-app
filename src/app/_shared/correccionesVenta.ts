@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { reabrirPedido } from "@/lib/dominio/venta-local";
+import { facturaSubida } from "@/lib/dominio/facturas";
 import { usuarioActual } from "@/lib/auth";
 import { ROLES_FULL } from "@/lib/dominio/permisos";
 import { MEDIOS_PAGO } from "@/lib/dominio/ventas";
@@ -38,6 +39,8 @@ export async function anularVentaConPin(formData: FormData): Promise<ResultadoCo
 
   const venta = await prisma.venta.findUnique({ where: { id: ventaId }, select: { id: true, total: true, pedidoId: true } });
   if (!venta) return { ok: false, error: "La venta ya no existe." };
+  const numero = await facturaSubida(ventaId);
+  if (numero !== null) return { ok: false, error: `Esta venta tiene la factura ${numero}. Primero hay que quitarla en Facturas.` };
 
   const u = await usuarioActual();
 

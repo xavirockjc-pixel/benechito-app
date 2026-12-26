@@ -7,7 +7,8 @@
 import { prisma } from "@/lib/prisma";
 import { desglosarDocumento } from "@/lib/dominio/ventas";
 import { notificarTelegram } from "@/lib/telegram";
-import { enviarWhatsApp } from "@/lib/whatsapp";
+import { enviarWhatsApp, normalizarTelefono } from "@/lib/whatsapp";
+import { avisarFacturaPedida } from "@/lib/dominio/facturas";
 
 const CLP = (n: number) => "$" + Math.round(n).toLocaleString("es-CL");
 
@@ -25,6 +26,8 @@ export type CrearDocumentoOpts = {
   total: number;
   /** Detalle de líneas: se guarda como VentaItem y viaja en el DTE. */
   items?: LineaDocumento[];
+  /** Solo factura: a dónde mandarla y quién la anotó. Sin esto se usa lo de la ficha del cliente. */
+  factura?: { correo: string; telefono: string; pedidaPor?: string | null };
 };
 
 /** Código de DTE del SII: boleta electrónica = 39, factura electrónica = 33. */
@@ -66,6 +69,7 @@ async function dispararEmision(documentoId: string) {
   if (!doc) return;
   const codigo = tipoDTE(doc.tipo);
   if (!codigo) return; // sin_documento y otros no se emiten
+  if (doc.tipo === "factura") return; // la factura la hace el dueño a mano y la sube en Facturas
 
   const payload = {
     documentoId: doc.id,
@@ -108,6 +112,8 @@ export async function crearDocumentoVenta(opts: CrearDocumentoOpts) {
     }
   }
 
+  const esFactura = opts.tipo === "factura";
+  const ficha = esFactura && !opts.factura ? await prisma.negocio.findUnique({ where: { id: opts.negocioId }, select: { emailFacturacion: true, whatsapp: true } }) : null;
   const doc = await prisma.documentoVenta.create({
     data: {
       ventaId: opts.ventaId,
@@ -117,13 +123,20 @@ export async function crearDocumentoVenta(opts: CrearDocumentoOpts) {
       montoNeto,
       iva,
       montoTotal,
+      ...(esFactura ? {
+        correoEnvio: (opts.factura ? opts.factura.correo : ficha?.emailFacturacion) || null,
+        telefonoEnvio: (opts.factura ? opts.factura.telefono : normalizarTelefono(ficha?.whatsapp)) || null,
+        pedidaPor: opts.factura?.pedidaPor ?? null, avisoEstado: "enviando", avisoEn: new Date(),
+      } : {}),
     },
   });
+  // WhatsApp al dueño: piden una factura. No frena la venta.
+  if (esFactura) void avisarFacturaPedida(doc.id);
 
   // Modo manual (sin emisión automática): deja un recordatorio en la ficha del
   // cliente de que falta emitir esta factura en el SII, y avisa a la central
   // (Telegram) con los datos para hacerla (cliente, RUT, fono, total, detalle).
-  if (opts.tipo === "factura" && !process.env.SII_N8N_WEBHOOK_URL) {
+  if (esFactura) {
     const neg = await prisma.negocio.findUnique({
       where: { id: opts.negocioId },
       select: { nombreNegocio: true, razonSocial: true, rut: true, whatsapp: true },
@@ -137,7 +150,7 @@ export async function crearDocumentoVenta(opts: CrearDocumentoOpts) {
     const lineas = await prisma.ventaItem.findMany({ where: { ventaId: opts.ventaId }, select: { nombre: true, cantidad: true } });
     const detalle = lineas.length ? "\n" + lineas.map((l) => `• ${l.cantidad}× ${l.nombre}`).join("\n") : "";
     notificarTelegram(
-      `🧾 *Factura por emitir* (venta en ruta)\n👤 ${nombre}\n🪪 RUT: ${neg?.rut ?? "— (falta)"}\n📞 ${neg?.whatsapp || "—"}\n💵 Total: ${CLP(opts.total)} (neto ${CLP(montoNeto ?? Math.round(opts.total / 1.19))})${detalle}\n\n→ Hazla en benechito.com/admin/facturacion`,
+      `🧾 *Factura por hacer*\n👤 ${nombre}\n🪪 RUT: ${neg?.rut ?? "— (falta)"}\n📞 ${neg?.whatsapp || "—"}\n💵 Total: ${CLP(opts.total)} (neto ${CLP(montoNeto ?? Math.round(opts.total / 1.19))})${detalle}\n\n→ Datos en benechito.com/admin/facturas`,
     ).catch(() => {});
   }
 

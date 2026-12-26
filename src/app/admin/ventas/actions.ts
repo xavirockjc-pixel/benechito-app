@@ -135,6 +135,8 @@ export async function eliminarVenta(formData: FormData) {
 
   const venta = await prisma.venta.findUnique({ where: { id: ventaId }, select: { id: true, total: true, pedidoId: true } });
   if (!venta) return;
+  const factura = await prisma.documentoVenta.findFirst({ where: { ventaId, tipo: "factura", archivo: { isNot: null } }, select: { id: true } });
+  if (factura) redirect(`/admin/facturas/${factura.id}`); // primero hay que quitar su factura
 
   // Repone el stock que la venta había descontado (movimientos tipo "venta").
   const movs = await prisma.movimientoStock.findMany({ where: { referencia: ventaId, tipo: "venta" } });

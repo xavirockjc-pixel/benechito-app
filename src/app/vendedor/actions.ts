@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { pasarPedidoA, quitarPedido } from "@/lib/dominio/estado-pedido";
 import { borrarCookieSesion, usuarioActual } from "@/lib/auth";
 import { estadoPagoDe, MEDIOS_PAGO, faltaParaFactura, documentoLegacy } from "@/lib/dominio/ventas";
+import { clienteDeFactura, leerDatosFactura } from "@/lib/dominio/facturas";
 import { crearDocumentoVenta } from "@/lib/facturacion";
 import { canalPorTipoCliente } from "@/lib/dominio/canales";
 import { ordenarPorCercania } from "@/lib/dominio/reparto";
@@ -577,28 +578,14 @@ export async function venderTerreno(formData: FormData) {
   }
 
   // Documento tributario elegido en la venta (o el default del cliente).
-  let negFac = await prisma.negocio.findUnique({
-    where: { id: negocioId },
-    select: { tipoDocumentoDefault: true, rut: true, razonSocial: true, giro: true },
-  });
+  const negFac = await prisma.negocio.findUnique({ where: { id: negocioId }, select: { tipoDocumentoDefault: true } });
   const tipoDoc = String(formData.get("tipoDocumento") ?? "").trim() || negFac?.tipoDocumentoDefault || "boleta";
+  // El RUT y a dónde mandarla se anotan en la venta y quedan en su ficha para la próxima.
+  const factura = tipoDoc === "factura" ? leerDatosFactura(formData) : null;
   if (tipoDoc === "factura") {
-    // Datos de factura cargados en la misma pantalla de venta (RUT/razón social/giro):
-    // se guardan en el cliente para no tener que ir a la ficha a completarlos.
-    const rut = String(formData.get("rut") ?? "").trim();
-    const razonSocial = String(formData.get("razonSocial") ?? "").trim();
-    const giro = String(formData.get("giro") ?? "").trim();
-    if (rut || razonSocial || giro) {
-      const data: Record<string, unknown> = { tipoDocumentoDefault: "factura", requiereFactura: true };
-      if (rut) data.rut = rut;
-      if (razonSocial) data.razonSocial = razonSocial;
-      if (giro) data.giro = giro;
-      await prisma.negocio.update({ where: { id: negocioId }, data });
-      negFac = { ...(negFac ?? { tipoDocumentoDefault: "factura" }), ...data } as typeof negFac;
-    }
-    if (faltaParaFactura(negFac ?? {}).length > 0) {
-      redirect(`/vendedor/cliente/${negocioId}/vender?error=factura&doc=factura`);
-    }
+    if (!factura) redirect(`/vendedor/cliente/${negocioId}/vender?error=factura&doc=factura`);
+    await clienteDeFactura({ ...factura, clienteId: negocioId });
+    await prisma.negocio.update({ where: { id: negocioId }, data: { tipoDocumentoDefault: "factura", requiereFactura: true } });
   }
 
   const u = await usuarioActual();
@@ -641,7 +628,7 @@ export async function venderTerreno(formData: FormData) {
     data: { negocioId, tipo: "venta", descripcion },
   });
 
-  await crearDocumentoVenta({ ventaId: venta.id, negocioId, tipo: tipoDoc, total, items });
+  await crearDocumentoVenta({ ventaId: venta.id, negocioId, tipo: tipoDoc, total, items, ...(factura ? { factura: { ...factura, pedidaPor: u?.nombre } } : {}) });
   await promoverSiProspecto(negocioId); // dejó pedido → se define para la ruta
 
   revalidatePath(`/vendedor/cliente/${negocioId}`);
@@ -754,8 +741,13 @@ export async function ventaRapida(formData: FormData) {
 
   // Cliente: registrado, o uno rápido con el nombre escrito (para poder fiar/abonar
   // aunque no esté ingresado), o mostrador (contado).
+  const pideFactura = String(formData.get("tipoDocumento") ?? "").trim() === "factura";
+  const factura = pideFactura ? leerDatosFactura(formData) : null;
+  if (pideFactura && !factura) redirect("/vendedor/venta-rapida?error=factura");
   let cliente;
-  if (negocioIdSel) {
+  if (factura) {
+    cliente = await clienteDeFactura({ ...factura, clienteId: negocioIdSel || factura.clienteId });
+  } else if (negocioIdSel) {
     cliente = (await prisma.negocio.findUnique({ where: { id: negocioIdSel } })) ?? (await clienteMostrador());
   } else if (modoDeuda && nombreLibre) {
     // Busca un cliente con ese nombre (no duplicar); si no existe, lo crea.
@@ -774,9 +766,7 @@ export async function ventaRapida(formData: FormData) {
     String(formData.get("tipoDocumento") ?? "").trim() ||
     (cliente as { tipoDocumentoDefault?: string }).tipoDocumentoDefault ||
     "boleta";
-  if (tipoDoc === "factura" && faltaParaFactura(cliente).length > 0) {
-    redirect("/vendedor/venta-rapida?error=factura");
-  }
+  if (tipoDoc === "factura" && !factura) redirect("/vendedor/venta-rapida?error=factura");
 
   // Abono: paga una parte ahora, el resto queda de deuda.
   let abono = Number(String(formData.get("abono") ?? "").replace(/[^0-9.]/g, ""));
@@ -835,7 +825,7 @@ export async function ventaRapida(formData: FormData) {
     });
   }
 
-  await crearDocumentoVenta({ ventaId: venta.id, negocioId: cliente.id, tipo: tipoDoc, total, items });
+  await crearDocumentoVenta({ ventaId: venta.id, negocioId: cliente.id, tipo: tipoDoc, total, items, ...(factura ? { factura: { ...factura, pedidaPor: u?.nombre } } : {}) });
   if (clienteReal) await promoverSiProspecto(cliente.id); // dejó venta → se define para la ruta
 
   revalidatePath("/vendedor/venta-rapida");
