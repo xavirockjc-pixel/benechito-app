@@ -11,7 +11,7 @@ export const ERROR_COBRO: Record<string, string> = {
   caja: "Primero abre la caja: el pedido se cobra en el turno abierto.",
   medio: "Elige cómo paga el cliente.",
   precio: "Este pedido no tiene precio. Pide que lo completen en Pedidos antes de cobrarlo.",
-  factura: "Para factura faltan datos del cliente (RUT, razón social o giro). Cóbralo con boleta o completa su ficha.",
+  factura: "Para la factura falta el RUT o a dónde mandarla.",
   entregado: "Ese pedido ya estaba entregado.",
   pedido: "Ese pedido no se cobra aquí.",
   motivo: "Elige el motivo. Si es otro, escríbelo.",

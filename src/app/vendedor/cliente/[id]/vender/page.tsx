@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { listaParaCliente } from "@/lib/dominio/precios";
-import { faltaParaFactura } from "@/lib/dominio/ventas";
 import { getCanales } from "@/lib/dominio/canales";
 import VenderTerreno from "./VenderTerreno";
 
@@ -65,7 +64,7 @@ export default async function VenderPage({
 
       {error === "factura" && (
         <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-700">
-          ⚠️ No se pudo cerrar como factura: al cliente le faltan datos tributarios (RUT, razón social o giro). Complétalos en su ficha.
+          No se vendió: a la factura le faltaba el RUT o a dónde mandarla.
         </p>
       )}
 
@@ -75,8 +74,6 @@ export default async function VenderPage({
           productos={productos}
           canales={canales}
           docDefault={doc === "factura" ? "factura" : cliente.tipoDocumentoDefault}
-          faltaFactura={faltaParaFactura(cliente)}
-          datosFactura={{ rut: cliente.rut ?? "", razonSocial: cliente.razonSocial ?? "", giro: cliente.giro ?? "" }}
         />
       </div>
     </div>

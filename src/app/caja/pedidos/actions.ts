@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { usuarioActual } from "@/lib/auth";
 import { ROLES_CAJA, ROLES_FULL } from "@/lib/dominio/permisos";
 import { cobrarPedido } from "@/lib/dominio/cobro-pedido";
+import { leerDatosFactura } from "@/lib/dominio/facturas";
 import { cambiarEstadoPedido } from "@/app/admin/pedidos/actions";
 import { cancelarPedido, cerrarEntregado, deshacerCierre, preguntarCliente, quitarPedido } from "@/lib/dominio/estado-pedido";
 import { sesionAbierta } from "../actions";
@@ -35,6 +36,7 @@ export async function cobrarYEntregar(formData: FormData) {
     medio: String(formData.get("medio") ?? "").trim(),
     tipoDocumento: String(formData.get("tipoDocumento") ?? "").trim(),
     sesion: { id: sesion.id, ubicacionId: sesion.ubicacionId },
+    factura: leerDatosFactura(formData), pedidaPor: (await usuarioActual())?.nombre,
   });
   for (const ruta of [...PANTALLAS, "/caja", "/caja/pos", "/caja/pos/ventas", "/admin/pedidos", "/admin/pedidos-online", "/admin/pedidos-online/fondo", "/admin/ventas", "/admin"]) revalidatePath(ruta);
   redirect(r.ok ? `${volver}?ok=${Math.round(r.total)}` : `${volver}?error=${r.error}`);

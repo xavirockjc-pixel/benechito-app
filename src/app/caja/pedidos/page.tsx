@@ -12,6 +12,7 @@ import PagoPedido from "@/app/_shared/PagoPedido";
 import ResumenSectores from "@/app/_shared/ResumenSectores";
 import { hayCuenta } from "@/lib/dominio/pagar-pedido";
 import { resumenSectores } from "@/lib/dominio/resumen-sectores";
+import FacturaPedido from "./FacturaPedido";
 import { ERROR_COBRO, GRUPOS, HECHO, cerradosDelLocal, pedidosDelLocal, type PedidoLocal } from "./datos";
 
 export const dynamic = "force-dynamic";
@@ -147,18 +148,11 @@ function Ficha({ p, sesion, cuenta }: { p: PedidoLocal; sesion: Sesion; cuenta: 
                 {p.listo && (sesion ? (
                   <form action={cobrarYEntregar} className="mt-3">
                     <input type="hidden" name="pedidoId" value={p.id} />
+                    {p.factura && <FacturaPedido clienteId={p.negocioId} />}
                     {pagado ? <BotonEnviar className="l-b">Entregar</BotonEnviar> : (
                       <>
                         <p className="font-bold">¿Cómo paga?</p>
                         <BotonesCobro total={p.total} />
-                        {p.factura && (
-                          <label className="mt-2 flex items-center justify-between gap-3 font-bold">Pidió factura
-                            <select name="tipoDocumento" defaultValue="factura" className="l-in !w-36">
-                              <option value="factura">Factura</option>
-                              <option value="boleta">Boleta</option>
-                            </select>
-                          </label>
-                        )}
                       </>
                     )}
                   </form>

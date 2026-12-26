@@ -10,7 +10,8 @@ import { prisma } from "@/lib/prisma";
 import { crearDocumentoVenta } from "@/lib/facturacion";
 import { borrarCookieSesion, usuarioActual } from "@/lib/auth";
 import { ROLES_CAJA, ROLES_FULL } from "@/lib/dominio/permisos";
-import { MEDIOS_PAGO, faltaParaFactura, documentoLegacy } from "@/lib/dominio/ventas";
+import { MEDIOS_PAGO, documentoLegacy } from "@/lib/dominio/ventas";
+import { clienteDeFactura, leerDatosFactura } from "@/lib/dominio/facturas";
 import { descontarVenta } from "@/lib/dominio/venta-local";
 import { datosCierre, guardarCierreSesion, quedoUltimoCierre, cierreSinContar } from "@/lib/dominio/caja-local";
 
@@ -135,11 +136,19 @@ export async function venderCaja(formData: FormData) {
   const descuento = Math.max(0, Math.min(Number(String(formData.get("descuento") ?? "0")) || 0, subtotal));
   const total = subtotal - descuento;
 
-  // Cliente: el elegido en la caja, uno nuevo creado al vuelo, o mostrador.
+  // Documento tributario elegido (boleta por defecto). La factura trae su cliente por RUT; si le
+  // falta el RUT o a dónde mandarla, no se vende: nada quedó guardado y se puede corregir.
+  const tipoDoc = String(formData.get("tipoDocumento") ?? "").trim() || "boleta";
+  const factura = tipoDoc === "factura" ? leerDatosFactura(formData) : null;
+  if (tipoDoc === "factura" && !factura) redirect(`${volver}?error=factura`);
+
+  // Cliente: el de la factura, el elegido en la caja, uno nuevo creado al vuelo, o mostrador.
   const negocioIdSel = String(formData.get("negocioId") ?? "").trim();
   const nuevoNombre = String(formData.get("nuevoNombre") ?? "").trim();
   let cliente;
-  if (negocioIdSel) {
+  if (factura) {
+    cliente = await clienteDeFactura(factura);
+  } else if (negocioIdSel) {
     cliente = (await prisma.negocio.findUnique({ where: { id: negocioIdSel } })) ?? (await clienteMostrador());
   } else if (nuevoNombre) {
     // No duplicar: si ya existe uno con ese nombre, se usa.
@@ -151,9 +160,6 @@ export async function venderCaja(formData: FormData) {
           nombreContacto: String(formData.get("nuevoContacto") ?? "").trim() || nuevoNombre,
           whatsapp: String(formData.get("nuevoWhatsapp") ?? "").trim(),
           comuna: String(formData.get("nuevaComuna") ?? "").trim(),
-          rut: String(formData.get("nuevoRut") ?? "").trim() || null,
-          razonSocial: String(formData.get("nuevaRazonSocial") ?? "").trim() || null,
-          giro: String(formData.get("nuevoGiro") ?? "").trim() || null,
           tipoCliente: "consumidor",
           estado: "nuevo",
           origen: "pos",
@@ -161,12 +167,6 @@ export async function venderCaja(formData: FormData) {
       }));
   } else {
     cliente = await clienteMostrador();
-  }
-
-  // Documento tributario elegido (boleta por defecto, como siempre).
-  const tipoDoc = String(formData.get("tipoDocumento") ?? "").trim() || "boleta";
-  if (tipoDoc === "factura" && faltaParaFactura(cliente).length > 0) {
-    redirect(`${volver}?error=factura`);
   }
 
   const venta = await prisma.venta.create({
@@ -187,7 +187,7 @@ export async function venderCaja(formData: FormData) {
   // Una promo descuenta lo que trae (30 Tú y Yo), no "1 promo".
   await descontarVenta(prisma, { ventaId: venta.id, ubicacionId: sesion.ubicacionId, lineas: items });
 
-  await crearDocumentoVenta({ ventaId: venta.id, negocioId: cliente.id, tipo: tipoDoc, total, items });
+  await crearDocumentoVenta({ ventaId: venta.id, negocioId: cliente.id, tipo: tipoDoc, total, items, ...(factura ? { factura: { ...factura, pedidaPor: (await usuarioActual())?.nombre } } : {}) });
 
   revalidatePath("/caja");
   // El POS de la máquina del local vuelve directo a vender, con el aviso verde de
@@ -196,9 +196,9 @@ export async function venderCaja(formData: FormData) {
     revalidatePath("/caja/pos");
     redirect(`/caja/pos?ok=${encodeURIComponent(venta.id)}`);
   }
-  // La factura sí pasa por el comprobante: ahí están los datos para emitirla y mandarla.
-  // Las demás vuelven a vender; el comprobante queda en la lista de ventas del día.
-  if (tipoDoc === "factura" || volver !== "/caja") redirect(`/caja/comprobante/${venta.id}?volver=${encodeURIComponent(volver)}`);
+  // Todas vuelven a vender, también la factura: la hace el dueño y sale desde Facturas.
+  // El comprobante queda en la lista de ventas del día.
+  if (volver !== "/caja") redirect(`/caja/comprobante/${venta.id}?volver=${encodeURIComponent(volver)}`);
   redirect(`/caja?vendido=${encodeURIComponent(venta.id)}`);
 }
 

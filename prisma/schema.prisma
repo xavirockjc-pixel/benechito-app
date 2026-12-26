@@ -1502,11 +1502,43 @@ model DocumentoVenta {
   // Enlace propio para que el mensaje al cliente lleve la factura (el PDF).
   // No se rastrea si la abrió: solo nos importa dejar registro de que se envió.
   enlaceToken           String?   @unique
+  // --- Facturas pedidas en la venta (la factura la hace el dueño a mano y la sube) ---
+  correoEnvio           String?   // a dónde se manda ESTA factura
+  telefonoEnvio         String?
+  pedidaPor             String?   // quién la anotó en la venta
+  rutCalza              Boolean?  // el RUT del cliente aparece en el archivo; null = no se pudo leer
+  avisoEstado           String?   // WhatsApp al dueño: enviando | enviado | fallo | sin_numero
+  avisoDetalle          String?
+  avisoEn               DateTime?
+  envioEstado           String?   // al cliente: enviando | enviado | parcial | fallo | duda
+  envioDetalle          String?
+  envioEn               DateTime?
+  archivo               FacturaArchivo?
   createdAt             DateTime  @default(now())
 
   @@index([ventaId])
   @@index([negocioId])
   @@index([estado])
+}
+
+/// El archivo de la factura (PDF o foto), aparte para que las listas no lo carguen.
+model FacturaArchivo {
+  id          String         @id @default(cuid())
+  documento   DocumentoVenta @relation(fields: [documentoId], references: [id], onDelete: Cascade)
+  documentoId String         @unique
+  nombre      String
+  tipo        String // application/pdf | image/jpeg | image/png
+  datos       Bytes
+  createdAt   DateTime       @default(now())
+}
+
+/// Total de boletas del mes según el SII o la máquina. Lo escribe el dueño para comparar.
+model BoletasMes {
+  mes        String   @id // AAAA-MM
+  total      Int
+  cantidad   Int?
+  anotadoPor String?
+  updatedAt  DateTime @updatedAt
 }
 
 /// Credenciales de facturación por instancia de Panal (una por Empresa).

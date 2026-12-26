@@ -59,6 +59,7 @@ function construirModulosSimple(L: Etiquetas): Modulo[] {
       items: [
         { href: "/admin/pos", label: "Vender", icon: "🛒" },
         { href: "/admin/ventas", label: "Ventas", icon: "💵" },
+        { href: "/admin/facturas", label: "Facturas", icon: "📄" },
         { href: "/admin/caja", label: "Ventas del local", icon: "🧾" },
         { href: "/admin/compras-local", label: "Compras y stock del local", icon: "🏪" },
         { href: "/admin/salidas-pendientes", label: "Salidas por confirmar", icon: "🚚" },
@@ -130,6 +131,7 @@ function construirModulos(L: Etiquetas): Modulo[] {
       items: [
         { href: "/admin/pos", label: L.pos, icon: "🛒" },
         { href: "/admin/ventas", label: "Ventas", icon: "💵" },
+        { href: "/admin/facturas", label: "Facturas", icon: "📄" },
         { href: "/admin/caja", label: "Ventas del local", icon: "🧾" },
         { href: "/admin/compras-local", label: "Compras y stock del local", icon: "🏪" },
         { href: "/admin/salidas-pendientes", label: "Salidas por confirmar", icon: "🚚" },
@@ -186,6 +188,7 @@ function construirModulos(L: Etiquetas): Modulo[] {
     },
     {
       // Herramientas de uso ocasional. Ocultas en modo simple (Configuración lo activa/desactiva).
+      // "Facturación" (emitir por la app) salió del menú: las facturas se hacen a mano y van en Facturas.
       // NOTA (optimización fase 1): se retiraron del menú vistas legado/duplicadas
       // (Tablero antiguo, Supercerebro, Panorama, Socio, Rentabilidad vieja, Ventas Local).
       // Las rutas siguen existiendo por si acaso; si en un tiempo nadie las usa, se eliminan.
@@ -214,7 +217,6 @@ function construirModulos(L: Etiquetas): Modulo[] {
         { href: "/admin/reposiciones", label: "Reposiciones", icon: "🔁" },
         { href: "/admin/negocios/duplicados", label: "Duplicados", icon: "🔁" },
         { href: "/admin/iva", label: "Ayudante de IVA", icon: "🧾" },
-        { href: "/admin/facturacion", label: "Facturación", icon: "🧾" },
         { href: "/admin/control-calidad", label: "Control calidad y turnos", icon: "✅" },
       ],
     },
@@ -236,6 +238,9 @@ export default async function AdminLayout({
   const modoSimple = empresa?.modoSimple ?? true;
   // En modo simple, menú corto y curado. En modo completo, el menú modular de siempre.
   const modulos = modoSimple ? construirModulosSimple(rubro.labels) : construirModulos(rubro.labels);
+  // Cuántas facturas hay por hacer, a la vista en el menú.
+  const porHacer = esFull ? await prisma.documentoVenta.count({ where: { tipo: "factura", estado: "pendiente" } }) : 0;
+  if (porHacer > 0) for (const m of modulos) for (const i of m.items) if (i.href === "/admin/facturas") i.label = `Facturas (${porHacer})`;
   const ocultos = new Set(rubro.ocultar);
   const tema = rubro.tema;
   const gradMarca = `linear-gradient(135deg, ${tema.degradado[0]}, ${tema.degradado[1]})`;

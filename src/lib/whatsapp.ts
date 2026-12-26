@@ -133,6 +133,32 @@ export async function enviarWhatsApp(e: EnvioWhatsApp): Promise<{ ok: boolean; m
   return { ok: false, motivo: "sin_configurar" };
 }
 
+/**
+ * Manda un archivo (la factura) con su texto en UN solo mensaje, y dice si salió. A diferencia de
+ * `enviarWhatsApp`, aquí lo que importa es el archivo: si no se mandó, no cuenta como enviado.
+ */
+export async function enviarArchivoWhatsApp(e: { telefono: string; nombre?: string; texto: string; archivoNombre: string; archivoTipo: string; base64: string }): Promise<{ ok: boolean; motivo: string }> {
+  const telefono = normalizarTelefono(e.telefono);
+  if (!telefono) return { ok: false, motivo: "sin_telefono" };
+  const { url, key, instancia } = evoCfg();
+  if (!url || !key) return enviarWhatsApp({ telefono, nombre: e.nombre, mensaje: e.texto, archivoBase64: e.base64, archivoNombre: e.archivoNombre, archivoTipo: e.archivoTipo });
+  try {
+    const r = await fetch(`${url}/message/sendMedia/${instancia}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: key },
+      body: JSON.stringify({ number: telefono, mediatype: e.archivoTipo.startsWith("image/") ? "image" : "document", mimetype: e.archivoTipo, media: e.base64, fileName: e.archivoNombre, caption: e.texto }),
+      signal: AbortSignal.timeout(30000),
+    });
+    if (r.ok) return { ok: true, motivo: "ok" };
+    const cuerpo = await r.text().catch(() => "");
+    if (/"exists"\s*:\s*false/.test(cuerpo)) return { ok: false, motivo: "sin_whatsapp" };
+    if (/connection closed|not connected/i.test(cuerpo)) return { ok: false, motivo: "desconectado" };
+    return { ok: false, motivo: `http_${r.status}` };
+  } catch (err) {
+    return { ok: false, motivo: (err as Error)?.name === "TimeoutError" ? "tiempo" : "error_red" };
+  }
+}
+
 /** ¿Está configurado el envío centralizado? (para decidir si mostrar botones manuales). */
 export function whatsappCentralActivo(): boolean {
   const { url, key } = evoCfg();

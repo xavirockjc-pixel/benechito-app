@@ -3,12 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { tipoDocumentoLabel, estadoDocumentoLabel, medioPagoLabel } from "@/lib/dominio/ventas";
 import EnviarWhatsApp from "@/components/EnviarWhatsApp";
-import EmitirSII from "./EmitirSII";
 import { whatsappCentralActivo } from "@/lib/whatsapp";
-
-// Facturador gratuito del SII (sección Factura electrónica). Se puede sobrescribir
-// con la variable SII_EMITIR_URL si usas un enlace directo distinto.
-const SII_URL = process.env.SII_EMITIR_URL || "https://www.sii.cl/servicios_online/1039-.html";
 
 /**
  * Comprobante de una venta recién hecha (caja local y vendedor ruta):
@@ -49,30 +44,7 @@ export default async function ComprobanteVenta({ ventaId, volver, volverLabel }:
   const fecha = new Date(venta.fecha).toLocaleString("es-CL", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const pdfPublico = doc?.urlPdf && doc.urlPdf.startsWith("http") ? doc.urlPdf : null;
 
-  // Datos para emitir en el SII (modo manual): solo tiene sentido en FACTURA y
-  // mientras no esté ya emitida (sin folio). Neto/IVA desde el documento o calculados.
   const esFactura = doc?.tipo === "factura";
-  const yaEmitida = !!doc?.folio;
-  const neto = doc?.montoNeto != null ? Math.round(Number(doc.montoNeto)) : Math.round(total / 1.19);
-  const iva = doc?.iva != null ? Math.round(Number(doc.iva)) : total - neto;
-  const mostrarSII = esFactura && !yaEmitida;
-  // Detalle por producto en valores NETOS (sin IVA): el precio cobrado incluye IVA,
-  // así que el neto unitario = precio / 1.19. Es lo que se pega línea a línea en e-Factura.
-  const lineasNeto = venta.items.map((i) => {
-    const netoUnit = Math.round(Number(i.precioUnit) / 1.19);
-    return { nombre: i.nombre, cantidad: i.cantidad, netoUnit, netoTotal: netoUnit * i.cantidad };
-  });
-  const detalleSII = lineasNeto.length > 0
-    ? lineasNeto.map((l) => `${l.cantidad} x ${l.nombre} — neto ${fmtCLP(l.netoUnit)} c/u`).join("\n")
-    : `Venta — Neto ${fmtCLP(neto)}`;
-  const datosSII = [
-    { label: "RUT comprador", value: venta.negocio.rut || "— (ingrésalo en el SII)" },
-    { label: "Razón social", value: nombreCliente },
-    ...(venta.negocio.giro ? [{ label: "Giro", value: venta.negocio.giro }] : []),
-    { label: "Neto", value: fmtCLP(neto) },
-    { label: "IVA (19%)", value: fmtCLP(iva) },
-    { label: "Total", value: fmtCLP(total) },
-  ];
 
   // Mensaje de WhatsApp listo para enviar (editable en pantalla).
   const lineasTxt = venta.items.map((i) => `• ${i.cantidad}× ${i.nombre} — ${fmtCLP(Number(i.precioUnit) * i.cantidad)}`);
@@ -113,7 +85,7 @@ export default async function ComprobanteVenta({ ventaId, volver, volverLabel }:
           </div>
           {esDTE && doc.estado === "pendiente" && (
             <p className="mt-1.5 text-xs text-slate-500">
-              El documento electrónico se emite aparte; el folio y el PDF aparecen en el panel de Facturación cuando estén listos.
+              {esFactura ? "Quedó pedida. Cuando esté hecha, le llega al cliente." : "El documento electrónico se emite aparte; el folio y el PDF aparecen en el panel de Facturación cuando estén listos."}
             </p>
           )}
           {pdfPublico && (
@@ -150,9 +122,6 @@ export default async function ComprobanteVenta({ ventaId, volver, volverLabel }:
           {deuda > 0 && <p className="text-right text-xs font-bold text-red-600">Queda debiendo {fmtCLP(deuda)}</p>}
         </div>
       )}
-
-      {/* Emitir en el SII (modo manual): link directo + datos para copiar */}
-      {mostrarSII && <EmitirSII url={SII_URL} datos={datosSII} detalle={detalleSII} lineas={lineasNeto} />}
 
       {/* Envío al cliente: si el número central (Benechito) está activo, se envió
           solo desde ahí; si no, botón manual (abre tu WhatsApp). */}

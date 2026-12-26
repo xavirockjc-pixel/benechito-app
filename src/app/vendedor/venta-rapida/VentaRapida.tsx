@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { ETIQUETAS_VENTA, etiquetaVentaLabel, TIPOS_DOCUMENTO, tipoDocumentoLabel } from "@/lib/dominio/ventas";
+import DatosFactura from "@/app/_shared/facturas/DatosFactura";
 import { ventaRapida } from "../actions";
 import ControlVoz from "../ControlVoz";
 import CarruselFotos from "@/app/_shared/CarruselFotos";
@@ -24,6 +25,7 @@ export default function VentaRapida({ productos, clientes = [] }: { productos: P
   const [cart, setCart] = useState<Record<string, number>>({});
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [q, setQ] = useState("");
+  const [tipoDoc, setTipoDoc] = useState("boleta");
   const [modo, setModo] = useState("efectivo");
   const [abono, setAbono] = useState("");
   const [verVenta, setVerVenta] = useState(false); // el panel de cobro se esconde hasta que quiera vender
@@ -189,12 +191,14 @@ export default function VentaRapida({ productos, clientes = [] }: { productos: P
           ))}
         </select>
 
-        {/* Documento tributario (extensión Facturación). Factura requiere cliente con RUT/razón social/giro. */}
-        <select name="tipoDocumento" defaultValue="boleta" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700">
+        {/* Documento tributario (extensión Facturación). La factura pide el RUT y a dónde mandarla. */}
+        <select name="tipoDocumento" value={tipoDoc} onChange={(e) => setTipoDoc(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700">
           {TIPOS_DOCUMENTO.map((t) => (
             <option key={t} value={t}>📄 {tipoDocumentoLabel[t]}</option>
           ))}
         </select>
+
+        {tipoDoc === "factura" && <DatosFactura key={cliente?.id ?? ""} estilo="ruta" clienteId={cliente?.id} fijo={Boolean(cliente)} />}
 
         {/* Cliente opcional (para abono / fiado) */}
         {cliente ? (
