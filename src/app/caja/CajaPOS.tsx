@@ -331,7 +331,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
             <h3 className="text-lg">¿Cómo paga?</h3>
             <div className="grid grid-cols-3 gap-2">
               {([["efectivo", "Efectivo"], ["debito", "Débito"], ["transferencia", "Transferencia"]] as const).map(([m, lbl]) => (
-                <button key={m} type="button" disabled={faltaCliente} onClick={() => pagar(m)} className="l-b !px-1 !text-[14px]">{lbl}</button>
+                <button key={m} type="button" disabled={faltaCliente} onClick={() => pagar(m)} className="l-b !min-h-[58px] !px-1 !text-[15px]">{lbl}</button>
               ))}
             </div>
             <div className="flex gap-5">

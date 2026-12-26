@@ -11,5 +11,5 @@ export default function BotonConfirmar({ children }: { children: React.ReactNode
   const { pending } = useFormStatus();
   const [listo, setListo] = useState(false);
   useEffect(() => { const t = setTimeout(() => setListo(true), 600); return () => clearTimeout(t); }, []);
-  return <button type="submit" name="confirmado" value="si" disabled={!listo || pending} className="l-b text-xl">{pending ? "Guardando…" : children}</button>;
+  return <button type="submit" name="confirmado" value="si" disabled={!listo || pending} className="l-b !min-h-[60px] !text-xl">{pending ? "Guardando…" : children}</button>;
 }
