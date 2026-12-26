@@ -6,6 +6,7 @@ import { logout } from "./actions";
 import NotaRapida from "@/components/NotaRapida";
 import MicDictado from "@/components/MicDictado";
 import AutoActualizar from "@/app/_shared/AutoActualizar";
+import AvisoCambios from "@/app/_shared/AvisoCambios";
 import AvisoSabores from "@/app/_shared/AvisoSabores";
 import OcultarEnRutas from "@/app/caja/OcultarEnRutas";
 import Pildora from "@/app/caja/Pildora";
@@ -50,6 +51,7 @@ export default async function BodegaLayout({ children }: { children: React.React
       </nav>
       <AutoActualizar />
       <main className="l-hoja flex-1 px-4 pb-24 pt-5">
+        <AvisoCambios app="bodega" />
         {/* Recordatorio diario de sabores (se oculta en la propia pestaña Sabores). */}
         <OcultarEnRutas rutas={["/bodega/sabores"]}><AvisoSabores href="/bodega/sabores" corto /></OcultarEnRutas>
         {children}

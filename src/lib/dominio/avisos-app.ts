@@ -1,0 +1,52 @@
+/*
+ * Avisos de cambios para el equipo. Salen solos arriba de su app hasta que cada usuario toca OK.
+ *
+ * Para avisar otro cambio: agregar uno a la lista, con un id nuevo. Para usarlo en otra app, poner
+ * <AvisoCambios app="caja" /> en su layout. Textos cortos: un título y hasta tres puntos.
+ */
+
+export type AppConAviso = "bodega" | "produccion" | "caja" | "vendedor";
+export type AvisoApp = {
+  /** No se repite ni se cambia: con él se sabe quién ya lo vio. */
+  id: string;
+  app: AppConAviso;
+  /** Día en que empieza a salir (AAAA-MM-DD). Deja de salir solo a los 60 días. */
+  desde: string;
+  titulo: string;
+  puntos: { titulo: string; texto: string }[];
+};
+
+export const AVISOS: AvisoApp[] = [
+  {
+    id: "bodega-2026-12-ordenar", app: "bodega", desde: "2026-12-26", titulo: "Bodega cambió",
+    puntos: [
+      { titulo: "Primero", texto: "entra a Control y toca Hacer inventario." },
+      { titulo: "Llegó", texto: "cuenta las bolsas que manda Producción." },
+      { titulo: "Por sabor", texto: "deja aparte las de cada sabor. El resto queda surtido." },
+    ],
+  },
+  {
+    id: "produccion-2026-12-total", app: "produccion", desde: "2026-12-26", titulo: "Ahora es más corto anotar",
+    puntos: [
+      { titulo: "Tú y Yo y paletas", texto: "anota el total: bolsas de 50 y sueltos." },
+      { titulo: "Sabores", texto: "marca cuáles hiciste, sin decir cuántos de cada uno." },
+      { titulo: "El pago", texto: "se calcula igual que antes." },
+    ],
+  },
+];
+
+export const APPS_AVISO: Record<AppConAviso, { nombre: string; roles: string[] }> = {
+  bodega: { nombre: "Bodega", roles: ["bodega"] },
+  produccion: { nombre: "Producción", roles: ["produccion"] },
+  caja: { nombre: "Caja", roles: ["caja"] },
+  vendedor: { nombre: "Vendedor", roles: ["vendedor", "chofer"] },
+};
+
+const DIAS = 60;
+/** Los de una app que están saliendo, del más antiguo al más nuevo. */
+export function avisosVigentes(app: AppConAviso, hoy: Date = new Date()): AvisoApp[] {
+  return AVISOS.filter((a) => {
+    const dias = (hoy.getTime() - new Date(`${a.desde}T00:00:00-03:00`).getTime()) / 86_400_000;
+    return a.app === app && dias >= 0 && dias < DIAS;
+  }).sort((a, b) => a.desde.localeCompare(b.desde));
+}

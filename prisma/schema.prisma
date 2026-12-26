@@ -936,6 +936,17 @@ model NotaPersonal {
   @@index([fecha])
 }
 
+/// Avisos de cambios dentro de cada app (los textos están en lib/dominio/avisos-app.ts): quién tocó OK.
+model AvisoVisto {
+  id        String   @id @default(cuid())
+  avisoId   String
+  usuarioId String
+  nombre    String   @default("")
+  fecha     DateTime @default(now())
+
+  @@unique([avisoId, usuarioId])
+}
+
 model MovimientoBodega {
   id            String   @id @default(cuid())
   zona          String   @default("bodega") // bodega | sala | produccion | ajuste (a qué registro pertenece)

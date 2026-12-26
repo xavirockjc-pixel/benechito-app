@@ -94,6 +94,7 @@ function construirModulosSimple(L: Etiquetas): Modulo[] {
       titulo: "Ajustes",
       activo: true,
       items: [
+        { href: "/admin/avisos-equipo", label: "Avisos al equipo", icon: "📣" },
         { href: "/admin/configuracion", label: "Configuración", icon: "⚙️" },
       ],
     },
@@ -179,6 +180,7 @@ function construirModulos(L: Etiquetas): Modulo[] {
         { href: "/admin/equipo", label: "Equipo", icon: "👥" },
         { href: "/admin/usuarios", label: "Usuarios", icon: "🔑" },
         { href: "/admin/reiniciar", label: "Reiniciar números", icon: "🔄" },
+        { href: "/admin/avisos-equipo", label: "Avisos al equipo", icon: "📣" },
         { href: "/admin/configuracion", label: "Configuración", icon: "⚙️" },
       ],
     },
