@@ -50,14 +50,14 @@ export default async function HistorialBodega() {
                 <div key={motivo}><p className="font-extrabold text-red-700 dark:text-red-300">Salió: {motivoLabel(motivo).label}</p><ul className="mt-1 space-y-1">{l.map((m) => <Fila key={m.id} a={cuanto(m)} b={`${m.nombre}${firma(m) ? ` (${firma(m)})` : ""}`} h={m.fecha} />)}</ul></div>
               ))}
               {d.entradas.length > 0 && (
-                <div><p className="font-extrabold text-[#125c30] dark:text-green-300">Llegó o se armó</p>
-                  <ul className="mt-1 space-y-1">{d.entradas.map((m) => <Fila key={m.id} a={cuanto(m)} b={`${m.nombre}${m.tipo === "mixto" ? `, armadas con ${m.detalle ?? "sabores"}` : ""}`} h={m.fecha} />)}</ul></div>
+                <div><p className="font-extrabold text-[#125c30] dark:text-green-300">Llegó o se ordenó</p>
+                  <ul className="mt-1 space-y-1">{d.entradas.map((m) => <Fila key={m.id} a={cuanto(m)} b={`${m.nombre}${m.tipo === "mixto" ? `, ${(m.detalle ?? "").toLowerCase()}` : ""}`} h={m.fecha} />)}</ul></div>
               )}
               {d.devos.length > 0 && <div><p className="font-extrabold">Volvió de la ruta</p><ul className="mt-1 space-y-1">{d.devos.map((x) => <Fila key={x.id} a={`${n0(x.cantidad)}`} b={x.producto.nombre} h={x.fecha} />)}</ul></div>}
               {d.ventas.length > 0 && <p className="flex justify-between font-extrabold"><span>Ventas de bodega ({d.ventas.length})</span><span>{fmtCLP(d.ventas.reduce((s, v) => s + num(v.total), 0))}</span></p>}
               {d.correcciones.length > 0 && (
                 <details><summary className="cursor-pointer font-bold text-slate-500 underline">Correcciones de conteo ({d.correcciones.length})</summary>
-                  <ul className="mt-1 space-y-1">{d.correcciones.map((m) => <Fila key={m.id} a={m.motivo === "conteo" ? `${m.cantidad > 0 ? "+" : "−"}${cuanto(m)}` : cuanto(m)} b={`${m.nombre}${m.detalle ? `. ${m.detalle}` : ""}`} h={m.fecha} />)}</ul></details>
+                  <ul className="mt-1 space-y-1">{d.correcciones.map((m) => <Fila key={m.id} a={["conteo", "recepcion", "ordenar"].includes(m.motivo ?? "") ? `${m.cantidad > 0 ? "+" : "−"}${cuanto(m)}` : cuanto(m)} b={`${m.nombre}${m.detalle ? `. ${m.detalle}` : ""}`} h={m.fecha} />)}</ul></details>
               )}
             </div>
           </details>

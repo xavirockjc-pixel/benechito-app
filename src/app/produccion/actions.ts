@@ -167,7 +167,9 @@ export async function confirmarMezcla(formData: FormData) {
   redirect("/produccion?mezcla=1");
 }
 
-type ItemProd = { saborId?: string; nombre: string; cantidad: number };
+/** `sabores`: cuáles se hicieron cuando se anota el total del turno, sin decir cuántos de cada uno (eso se ve al sellar). */
+type ItemProd = { saborId?: string; nombre: string; cantidad: number; sabores?: string[] };
+const etiquetaItem = (it: ItemProd) => (Array.isArray(it.sabores) ? it.sabores.map((x) => String(x).replace(/[,()]/g, " ").trim()).filter(Boolean).slice(0, 20).join(", ") : "") || it.nombre.trim();
 
 /**
  * Registra producción por TIPO (línea) + SABOR. Cada sabor producido entra al
@@ -273,7 +275,7 @@ export async function registrarProduccion(formData: FormData) {
     let saborId = it.saborId?.trim();
     if (!saborId) {
       const existe = await prisma.sabor.findFirst({ where: { nombre: it.nombre.trim(), linea } });
-      saborId = existe?.id ?? (await prisma.sabor.create({ data: { nombre: it.nombre.trim(), linea } })).id;
+      saborId = existe?.id ?? (await prisma.sabor.create({ data: { nombre: it.nombre.trim(), linea, activo: !/^sin separar/i.test(it.nombre.trim()) } })).id; // la cuenta del total no es un sabor para elegir
     }
     await prisma.stockSabor.upsert({
       where: { saborId_ubicacionId: { saborId, ubicacionId: bod } },
@@ -283,7 +285,7 @@ export async function registrarProduccion(formData: FormData) {
     await prisma.movimientoBodega.create({
       data: {
         zona: "produccion", ubicacionId: bod, tipo: "entrada", clase: "sabor",
-        refId: saborId, nombre: `${it.nombre.trim()} (${linea})`, cantidad: it.cantidad,
+        refId: saborId, nombre: `${etiquetaItem(it)} (${linea})`, cantidad: it.cantidad,
         detalle: operarios, // quién lo produjo (para el registro del día)
         turno, maquina,
         usuarioId: u?.sub ?? null, nombreUsuario: u?.nombre ?? null, participantes, participantesTrab,
@@ -315,7 +317,7 @@ export async function registrarProduccion(formData: FormData) {
   }
 
   const total = items.reduce((s, i) => s + i.cantidad, 0);
-  const sabores = items.map((i) => `${i.cantidad} ${i.nombre.trim()}`).join(", ");
+  const sabores = items.map((i) => `${i.cantidad} ${etiquetaItem(i)}`).join(", ");
   // Observaciones del registro: lo escrito + overrun + cálculo de dinero (si hay valor).
   const dinero = valorUnit > 0 ? valorUnit * total : 0;
   const observaciones = [

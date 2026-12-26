@@ -7,6 +7,15 @@ import { registrarProduccion } from "./actions";
 
 type Fila = { key: number; nombre: string; cantidad: string };
 
+/**
+ * El Tú y Yo y las paletas se anotan por el total del turno: al fabricar no se sabe cuántos salen de cada
+ * sabor, eso se ve en bodega al sellar. Aquí se marca solo qué sabores se hicieron.
+ */
+const POR_TOTAL: Record<string, { id: string; label: string; nombre: string }[]> = {
+  tuyyo: [{ id: "sabores", label: "De sabores", nombre: "Sin separar" }, { id: "tradicional", label: "Tradicional", nombre: "Tradicional" }],
+  paletas: [{ id: "leche", label: "De leche", nombre: "Sin separar, de leche" }, { id: "agua", label: "De agua", nombre: "Sin separar, de agua" }],
+};
+
 type SpeechRec = {
   lang: string; interimResults: boolean; continuous: boolean; maxAlternatives: number;
   start: () => void; stop: () => void;
@@ -97,6 +106,14 @@ export default function ProduccionForm({ saboresPorLinea = {}, equipo = [], reco
   const quitarNombre = (n: string) => setNombres((s) => s.filter((x) => x !== n));
   const saboresTipo = esNuevo ? [] : (saboresPorLinea[linea] ?? []);
   const [filas, setFilas] = useState<Fila[]>([{ key: 1, nombre: "", cantidad: "" }]);
+  // Total del turno (Tú y Yo y paletas): bolsas de 50, sueltos y qué sabores se hicieron.
+  const [porSabor, setPorSabor] = useState(false);
+  const [tipoTotal, setTipoTotal] = useState("");
+  const [bolsas, setBolsas] = useState("");
+  const [sueltos, setSueltos] = useState("");
+  const [hechos, setHechos] = useState<string[]>([]);
+  const [otroSabor, setOtroSabor] = useState("");
+  const marcar = (s: string) => setHechos((h) => (h.includes(s) ? h.filter((x) => x !== s) : [...h, s]));
   const [litros, setLitros] = useState("");
   const [overrun, setOverrun] = useState("");
   const [observaciones, setObservaciones] = useState("");
@@ -141,6 +158,7 @@ export default function ProduccionForm({ saboresPorLinea = {}, equipo = [], reco
   const volver = () => {
     setLinea(""); setNuevoTipo(""); setNuevoNombre(""); setFilas([{ key: 1, nombre: "", cantidad: "" }]);
     setLitros(""); setOverrun(""); setObservaciones("");
+    setPorSabor(false); setTipoTotal(""); setBolsas(""); setSueltos(""); setHechos([]); setOtroSabor("");
   };
 
   const escuchar = () => {
@@ -158,9 +176,15 @@ export default function ProduccionForm({ saboresPorLinea = {}, equipo = [], reco
     try { rec.start(); setEscuchando(true); } catch { setEscuchando(false); }
   };
 
-  const items = filas
-    .map((f) => ({ nombre: f.nombre.trim(), cantidad: Number(f.cantidad.replace(/[^0-9]/g, "")) || 0 }))
-    .filter((i) => i.nombre && i.cantidad > 0);
+  const tipos = POR_TOTAL[linea], porTotal = !!tipos && !porSabor;
+  const tipo = tipos?.find((t) => t.id === tipoTotal) ?? (linea === "tuyyo" ? tipos?.[0] : undefined);
+  const soloNumero = (v: string) => Number(v.replace(/[^0-9]/g, "")) || 0;
+  const elegibles = [...new Set([...saboresTipo, ...hechos])].filter((s) => !/surtid|mixt|tradicional|vainilla (y )?chocolate|sin separar/i.test(s));
+  const items: { nombre: string; cantidad: number; sabores?: string[] }[] = porTotal
+    ? (tipo ? [{ nombre: tipo.nombre, cantidad: soloNumero(bolsas) * 50 + soloNumero(sueltos), sabores: tipo.id === "tradicional" ? [] : hechos }] : []).filter((i) => i.cantidad > 0)
+    : filas
+      .map((f) => ({ nombre: f.nombre.trim(), cantidad: soloNumero(f.cantidad) }))
+      .filter((i) => i.nombre && i.cantidad > 0);
   const total = items.reduce((s, i) => s + i.cantidad, 0);
   const listo = total > 0 && lineaFinal.length > 0 && nombres.length > 0;
   const notasRec = esNuevo ? [] : [...(recomendaciones["__todas__"] ?? []), ...(recomendaciones[linea] ?? [])];
@@ -313,8 +337,43 @@ export default function ProduccionForm({ saboresPorLinea = {}, equipo = [], reco
           </details>
         )}
 
+        {porTotal && (
+          <div className="space-y-3">
+            <p className="text-sm font-bold text-slate-700">¿Cuánto salió en total?</p>
+            <div className="flex gap-2">
+              {tipos.map((t) => (
+                <button key={t.id} type="button" onClick={() => setTipoTotal(t.id)} aria-pressed={tipo?.id === t.id} className="flex-1 rounded-xl border-2 py-2.5 text-sm font-bold"
+                  style={tipo?.id === t.id ? { borderColor: accent, background: `${accent}14`, color: accent } : { borderColor: "#e2e8f0", color: "#64748b" }}>{t.label}</button>
+              ))}
+            </div>
+            <div className="flex items-end gap-2">
+              <label className="flex-1 text-sm font-bold text-slate-700">Bolsas de 50
+                <input value={bolsas} onChange={(e) => setBolsas(e.target.value)} inputMode="numeric" placeholder="Ej: 60" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-lg font-bold" /></label>
+              <label className="flex-1 text-sm font-bold text-slate-700">Sueltos
+                <input value={sueltos} onChange={(e) => setSueltos(e.target.value)} inputMode="numeric" placeholder="0" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-lg font-bold" /></label>
+              <p className="flex-1 pb-3 text-center text-lg font-extrabold" style={{ color: accent }}>{total.toLocaleString("es-CL")} u.</p>
+            </div>
+            {tipo && tipo.id !== "tradicional" && (
+              <div>
+                <p className="mb-1.5 text-sm font-bold text-slate-700">¿Qué sabores hicieron? <span className="font-semibold text-slate-500">Solo márcalos</span></p>
+                <div className="flex flex-wrap gap-2">
+                  {elegibles.map((s) => (
+                    <button key={s} type="button" onClick={() => marcar(s)} aria-pressed={hechos.includes(s)} className="rounded-full border-2 px-3.5 py-2 text-sm font-bold"
+                      style={hechos.includes(s) ? { borderColor: accent, background: accent, color: "#fff" } : { borderColor: "#cbd5e1", color: "#334155" }}>{s}</button>
+                  ))}
+                </div>
+                <div className="mt-2 flex gap-2">
+                  <input value={otroSabor} onChange={(e) => setOtroSabor(e.target.value)} placeholder="Otro sabor" maxLength={40} className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2.5 text-sm" />
+                  <button type="button" onClick={() => { const v = otroSabor.trim(); if (v) { if (!hechos.includes(v)) marcar(v); setOtroSabor(""); } }} className="shrink-0 rounded-lg bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700">Agregar</button>
+                </div>
+              </div>
+            )}
+            <button type="button" onClick={() => setPorSabor(true)} className="text-sm font-semibold text-slate-500 underline">Ya sé cuántos salieron de cada sabor</button>
+          </div>
+        )}
+
         {/* Cuántos y de qué (por voz) */}
-        <div>
+        {!porTotal && <div>
           <p className="mb-1.5 text-sm font-bold text-slate-700">¿Cuánto hicieron hoy? Por sabor — <span className="font-semibold text-slate-500">escribe o dicta</span></p>
           {soportado && (
             <button type="button" onClick={escuchar} disabled={escuchando}
@@ -336,7 +395,7 @@ export default function ProduccionForm({ saboresPorLinea = {}, equipo = [], reco
             ))}
           </div>
           <button type="button" onClick={addFila} className="mt-2 rounded-lg bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700 active:bg-slate-200">+ Otro sabor</button>
-        </div>
+        </div>}
 
         {/* Litros (solo moldeo/mezcla) */}
         {(cfg?.litros ?? true) && (

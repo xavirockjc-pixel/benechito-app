@@ -1,11 +1,12 @@
 /**
  * Cómo se cuenta en Bodega. Funciones puras, sin base de datos.
  *
- * Los helados de una familia (Tú y Yo, paletas de leche, paletas de agua) se llevan en dos cuentas
- * que no se repiten:
- *   - por sabor, en unidades: lo que llegó de Producción y todavía no se mezcla;
- *   - en bolsas de 50: las surtidas, y el Tú y Yo tradicional, que es de un solo sabor.
- * Al armar surtidas se descuenta de los sabores y se suma a las bolsas.
+ * Al fabricar no se sabe cuántos helados salen de cada sabor: se sabe al sellar. Por eso el Tú y Yo y
+ * las paletas pasan por tres montones que no se repiten:
+ *   1. por ordenar: las bolsas del turno, sin sabor todavía;
+ *   2. aparte, por sabor: selladas de a 50, o guardadas sin sellar (la reserva, que es aproximada);
+ *   3. surtidas: todas las demás. El Tú y Yo tradicional es de un sabor y entra directo a sus bolsas.
+ * Ordenar mueve bolsas de la primera cuenta a las otras dos. Una bolsa apartada puede volver a surtirse.
  */
 import { packInfo } from "./empaque";
 
@@ -24,6 +25,14 @@ export const familiaPorId = (id: string) => FAMILIAS.find((f) => f.id === id);
 export const familiaPorLinea = (linea: string) => FAMILIAS.find((f) => f.linea === linea);
 /** Producción anota las paletas de leche y de agua en una sola línea. */
 export const LINEA_PALETAS = "paletas";
+/** La cuenta de bolsas sin ordenar de cada familia. Va como un sabor apagado: no sale en ninguna lista. */
+export const POR_ORDENAR = "Por ordenar";
+/** La reserva sin sellar de un sabor: también un sabor apagado, con el nombre de su sabor. */
+export const RESERVA = "Reserva de ";
+/** Desde cuántas bolsas de un sabor se avisa que se está juntando mucho. */
+export const JUNTA = 5;
+/** Cuántas bolsas de cada sabor se dejan aparte si no eligen otra cosa. */
+export const APARTAR = 1;
 
 export const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 
@@ -52,20 +61,21 @@ export function clasificar(s: { nombre: string; linea: string }, listas: Listas)
 /** Unidades → bolsas completas y las que sobran. */
 export const enBolsas = (unidades: number) => { const { packs, resto } = packInfo(unidades, BOLSA); return { bolsas: packs, resto }; };
 
-/** Reparte las unidades de unas bolsas en partes iguales entre los sabores, sin pasar de lo que hay de cada uno. */
-export function repartir(unidades: number, hay: { id: string; cantidad: number }[]): Record<string, number> {
-  const r: Record<string, number> = Object.fromEntries(hay.map((h) => [h.id, 0]));
-  let faltan = Math.min(unidades, hay.reduce((s, h) => s + Math.max(0, h.cantidad), 0));
-  while (faltan > 0) {
-    const abiertos = hay.filter((h) => h.cantidad > r[h.id]);
-    if (abiertos.length === 0) break;
-    const parte = Math.floor(faltan / abiertos.length);
-    for (const h of abiertos) {
-      const n = Math.min(parte || 1, h.cantidad - r[h.id], faltan);
-      r[h.id] += n; faltan -= n;
-      if (faltan <= 0) break;
-    }
-  }
+/** "58 bolsas y 30 sueltos" */
+export function enTexto(unidades: number): string {
+  const { bolsas, resto } = enBolsas(Math.max(0, unidades));
+  const b = `${bolsas.toLocaleString("es-CL")} ${bolsas === 1 ? "bolsa" : "bolsas"}`, r = `${resto} ${resto === 1 ? "suelto" : "sueltos"}`;
+  return bolsas && resto ? `${b} y ${r}` : resto ? r : b;
+}
+
+/**
+ * Lo que la app propone al ordenar: completar lo apartado de cada sabor que se hizo, sin pasar de las
+ * bolsas que hay. El resto queda para surtir.
+ */
+export function proponerApartado(bolsas: number, sabores: { id: string; cantidad: number }[], dejar: number): Record<string, number> {
+  const r: Record<string, number> = {};
+  let quedan = bolsas;
+  for (const s of sabores) { const n = Math.min(quedan, Math.max(0, dejar - Math.floor(Math.max(0, s.cantidad) / BOLSA))); r[s.id] = n; quedan -= n; }
   return r;
 }
 
@@ -94,11 +104,18 @@ export function seccionBodega(nombre: string, linea: string): string {
 /** "bolsa", "pack" o "unidad": en qué se cuenta un producto en bodega. */
 export const medida = (porPack: number | null | undefined, n = 2) => (!porPack ? (n === 1 ? "unidad" : "unidades") : porPack === PACK_POSTRE ? (n === 1 ? "pack" : "packs") : n === 1 ? "bolsa" : "bolsas");
 
-/* ------------------------------ Control con Producción ------------------------------ */
+/* ------------------------------ Control, de un inventario al otro ------------------------------ */
 
-export type Flujo = { hecho: number; otras: number; devuelto: number; salio: number; corregido: number; hay: number };
-/** Cuadra lo hecho en Producción con lo que hay: lo que falta o sobra es lo que apareció al contar. */
-export function cuadrar(f: Flujo) {
-  const deberia = f.hay - f.corregido;
-  return { habia: deberia - f.hecho - f.otras - f.devuelto + f.salio, deberia, diferencia: f.corregido };
+export type Tramos = {
+  /** Lo que se contó en el inventario anterior y lo que Producción tenía sin entregar ese día. */ habia: number; pendienteAntes: number;
+  hecho: number; pendiente: number; recibido: number; otras: number; salio: number; hay: number;
+};
+/**
+ * La diferencia, separada por tramo:
+ *   entrega: lo que anotó Producción contra lo que recibió bodega (lo que sigue sin entregar no falta);
+ *   bodega: lo que debería quedar contra lo que hay. Negativo es que falta; positivo, que sobra.
+ */
+export function cuadrar(t: Tramos) {
+  const deberia = t.habia + t.recibido + t.otras - t.salio;
+  return { entrega: t.recibido + t.pendiente - t.pendienteAntes - t.hecho, deberia, bodega: t.hay - deberia };
 }

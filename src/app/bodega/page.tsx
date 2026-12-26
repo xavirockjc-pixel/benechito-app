@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { ubicacionBodegaId } from "@/lib/dominio/ubicaciones";
-import { hoyDesde, productosDePostre } from "@/lib/dominio/bodega-datos";
-import { medida } from "@/lib/dominio/bodega-familias";
+import { hoyDesde, inventarios, productosDePostre, saboresBodega } from "@/lib/dominio/bodega-datos";
+import { BOLSA, enBolsas, medida } from "@/lib/dominio/bodega-familias";
 import { REVISION_BODEGA_ID } from "@/lib/dominio/checklists";
 import { respuestasDeHoy } from "@/lib/dominio/checklists-hoy";
 import { esEntrada, esSalida, motivoDe } from "@/lib/dominio/movimientos";
@@ -26,13 +26,15 @@ export default async function BodegaHome({ searchParams }: { searchParams: Promi
   if (!bodegaId) return <p className="l-carta text-center">No hay una bodega configurada. Se crea en el panel, en Inventario.</p>;
   await productosDePostre();
 
-  const [cosas, movs, negocios, dinero, revision, packs] = await Promise.all([
+  const [cosas, movs, negocios, dinero, revision, packs, { grupos }, inv] = await Promise.all([
     cosasDeBodega(bodegaId),
     prisma.movimientoBodega.findMany({ where: { zona: "bodega", fecha: { gte: hoyDesde() } }, orderBy: { fecha: "desc" }, take: 300 }),
     prisma.negocio.findMany({ select: { nombreNegocio: true, nombreContacto: true }, take: 400 }),
     prisma.dineroBodega.findMany({ where: { cerrado: false }, orderBy: { fecha: "desc" }, take: 100 }),
     respuestasDeHoy(REVISION_BODEGA_ID).catch(() => null),
     prisma.producto.findMany({ where: { unidadesPack: { gt: 0 } }, select: { id: true, unidadesPack: true } }),
+    saboresBodega(bodegaId),
+    inventarios(1),
   ]);
   const clientes = [...new Set(negocios.map((n) => n.nombreNegocio || n.nombreContacto).filter((x): x is string => Boolean(x)))].sort();
   const pack = new Map(packs.map((p) => [p.id, p.unidadesPack]));
@@ -46,6 +48,8 @@ export default async function BodegaHome({ searchParams }: { searchParams: Promi
   const salidas = movs.filter(esSalida), entradas = movs.filter(esEntrada);
   const porDestino = Object.keys(DESTINO).map((d) => ({ d, l: salidas.filter((m) => motivoDe(m) === d) })).filter((x) => x.l.length > 0);
   const total = dinero.reduce((s, d) => s + Number(d.monto), 0);
+  const semana = hoyDesde(); semana.setDate(semana.getDate() - 7);
+  const tocaInventario = inv.length > 0 && inv[0].fecha < semana; // uno por semana; el primero lo parten cuando quieran
   const avisos = revision?.[0]?.avisos.length ?? 0;
 
   return (
@@ -56,6 +60,16 @@ export default async function BodegaHome({ searchParams }: { searchParams: Promi
           {avisos ? `${avisos === 1 ? "Hay 1 cosa" : `Hay ${avisos} cosas`} por arreglar de la revisión` : "Falta la revisión de la mañana"}<span className="shrink-0 font-extrabold underline">{avisos ? "Ver" : "Hacerla"}</span>
         </Link>
       )}
+      {tocaInventario && (
+        <Link href="/bodega/contar?todo=1" className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-[#ffe2bd] px-4 py-3 text-[15px] font-bold text-[#5a3000]">
+          Hace más de una semana del último inventario<span className="shrink-0 font-extrabold underline">Hacerlo</span>
+        </Link>
+      )}
+      {grupos.filter((g) => g.porOrdenar >= BOLSA).map((g) => (
+        <Link key={g.familia} href={`/bodega/por-sabor/ordenar?f=${g.familia}`} className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-[#e2f1fc] px-4 py-3 text-[15px] font-bold text-[#0d4f84]">
+          {n0(enBolsas(g.porOrdenar).bolsas)} bolsas de {g.nombre} por ordenar<span className="shrink-0 font-extrabold underline">Ordenar</span>
+        </Link>
+      ))}
       <SacarBodega cosas={cosas} clientes={clientes} />
 
       <section className="l-carta mt-6 divide-y divide-slate-200">
@@ -70,7 +84,7 @@ export default async function BodegaHome({ searchParams }: { searchParams: Promi
             <ul className="mt-2 space-y-2">
               {[...salidas, ...entradas].sort((a, b) => b.fecha.getTime() - a.fecha.getTime()).map((m) => (
                 <li key={m.id} className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0"><b className={esSalida(m) ? "text-red-700 dark:text-red-300" : "text-[#125c30] dark:text-green-300"}>{esSalida(m) ? "−" : "+"}{n0(Math.abs(m.cantidad))}</b> {m.nombre} <span className="text-sm text-slate-500">{esSalida(m) ? `${DESTINO[motivoDe(m)] ?? ""}${m.detalle?.startsWith("Para: ") ? `, ${m.detalle.slice(6)}` : ""}` : m.tipo === "mixto" ? "armado" : m.motivo === "produccion" ? "de producción" : "anotado"}</span></span>
+                  <span className="min-w-0"><b className={esSalida(m) ? "text-red-700 dark:text-red-300" : "text-[#125c30] dark:text-green-300"}>{esSalida(m) ? "−" : "+"}{n0(Math.abs(m.cantidad))}</b> {m.nombre} <span className="text-sm text-slate-500">{esSalida(m) ? `${DESTINO[motivoDe(m)] ?? ""}${m.detalle?.startsWith("Para: ") ? `, ${m.detalle.slice(6)}` : ""}` : m.tipo === "mixto" ? (m.clase === "sabor" ? "aparte" : "surtidas") : m.motivo === "produccion" ? "de producción" : "anotado"}</span></span>
                   <span className="shrink-0 text-sm text-slate-500">{hora(m.fecha)}</span>
                 </li>
               ))}
