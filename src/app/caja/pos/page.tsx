@@ -108,7 +108,7 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
     prisma.listaPrecio.findMany({ where: { activo: true }, orderBy: { nombre: "asc" } }),
     // Catálogo del LOCAL: sin productos de la sección ruta (del vendedor) ni las promos
     // que en la página siguen como "Pronto".
-    prisma.producto.findMany({ where: { activo: true, seccion: { not: "ruta" }, NOT: { seccion: "promo", tiendaPronto: true } }, orderBy: { nombre: "asc" } }),
+    prisma.producto.findMany({ where: { activo: true, ocultoCaja: false, seccion: { not: "ruta" }, NOT: { seccion: "promo", tiendaPronto: true } }, orderBy: { nombre: "asc" } }),
     prisma.precioProducto.findMany({ where: { cantidadMinima: 1 } }),
     salaUbic ? prisma.stock.findMany({ where: { ubicacionId: salaUbic.id } }) : Promise.resolve([]),
     prisma.venta.findMany({ where: { sesionCajaId: sesion.id }, include: { pagos: true } }),
@@ -213,9 +213,8 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
         <input id="posxBuscar" className="posx-buscar" type="text" placeholder="Buscar producto…" autoComplete="off" />
       </div>
 
-      {/* Pestañas de categorías */}
-      <div className="posx-cats" id="posxCats">
-        <button type="button" className="posx-cat posx-cat-on" data-linea="__all__">Todos</button>
+      {/* Secciones: se parte solo por ellas, en grande; al abrir una quedan arriba y salen sus productos. */}
+      <div className="posx-cats posx-cats-ini" id="posxCats">
         {categorias.map((c) => (
           <button type="button" key={c} className="posx-cat" data-linea={c}>{c}</button>
         ))}
@@ -234,6 +233,7 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
             data-precio={precioInicial(p)}
           >
             <span className="posx-pcant">0</span>
+            <span className="posx-pmenos" data-menos="1" aria-label={`Quitar uno de ${p.nombre}`}>{"\u2212"}</span>
             <span className="posx-pnom">{p.nombre}</span>
             <span className="posx-pmeta">{[p.formato, `stock ${p.stock}`].filter(Boolean).join(" · ")}</span>
             <span className="posx-pprecio">{fmtCLP(precioInicial(p))}</span>
@@ -491,15 +491,17 @@ const POS_SCRIPT = `
   // --- Categorías ---
   function filtrar(){
     var catOn = document.querySelector('.posx-cat-on');
-    var linea = catOn ? catOn.getAttribute('data-linea') : '__all__';
+    var linea = catOn ? catOn.getAttribute('data-linea') : '';
     var q = norm((document.getElementById('posxBuscar')||{}).value || '');
     var btns = document.getElementsByClassName('posx-pbtn');
     for (var i=0;i<btns.length;i++){
       var b = btns[i];
-      var okCat = (linea === '__all__') || (b.getAttribute('data-linea') === linea);
-      var okQ = (q === '') || (norm(b.getAttribute('data-buscar')).indexOf(q) !== -1);
-      b.style.display = (okCat && okQ) ? '' : 'none';
+      // Al buscar se mira en todas las secciones; si no, solo en la que está abierta.
+      var ok = q === '' ? (b.getAttribute('data-linea') === linea) : (norm(b.getAttribute('data-buscar')).indexOf(q) !== -1);
+      b.style.display = ok ? '' : 'none';
     }
+    var cats = document.getElementById('posxCats');
+    if (cats){ cats.className = (linea === '' && q === '') ? 'posx-cats posx-cats-ini' : 'posx-cats'; }
   }
 
   // --- Overlays ---
@@ -512,8 +514,9 @@ const POS_SCRIPT = `
   if (prodsCont){
     prodsCont.addEventListener('click', function(ev){
       var t = ev.target;
+      var n = t && t.getAttribute && t.getAttribute('data-menos') ? -1 : 1;
       while (t && t !== prodsCont && (!t.className || String(t.className).indexOf('posx-pbtn') === -1)){ t = t.parentNode; }
-      if (t && t.getAttribute){ var id = t.getAttribute('data-id'); if(id){ addItem(id, 1); } }
+      if (t && t.getAttribute){ var id = t.getAttribute('data-id'); if(id){ addItem(id, n); } }
     });
   }
 
@@ -524,8 +527,12 @@ const POS_SCRIPT = `
       var t = ev.target;
       if (t && t.getAttribute && t.getAttribute('data-linea') !== null){
         var all = catsCont.getElementsByClassName('posx-cat');
+        var estaba = t.className.indexOf('posx-cat-on') !== -1;
         for (var i=0;i<all.length;i++){ all[i].className = 'posx-cat'; }
-        t.className = 'posx-cat posx-cat-on';
+        // Tocar la que ya está abierta la cierra y vuelve a las secciones.
+        if (!estaba){ t.className = 'posx-cat posx-cat-on'; }
+        if (buscar){ buscar.value = ''; }
+        var prodsTop = document.getElementById('posxProds'); if (prodsTop){ prodsTop.scrollTop = 0; }
         filtrar();
       }
     });
@@ -622,5 +629,6 @@ const POS_SCRIPT = `
   }
 
   renderCart();
+  filtrar();
 })();
 `;

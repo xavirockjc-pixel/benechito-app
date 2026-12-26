@@ -2,7 +2,7 @@
 // Todo pasa en una sola operación: o queda completo (stock, caja y gasto) o no queda nada.
 
 import { Prisma } from "@prisma/client";
-import { fotoCorta } from "@/lib/dominio/fotos-producto";
+import { fotoDeCaja } from "@/lib/dominio/fotos-producto";
 import { prisma } from "@/lib/prisma";
 import {
   MEDIOS_COMPRA, TIPOS_DOC, UNIDADES_INSUMO, categoriaInsumo, claveDocumento, factorAlTotal, lineaReventa,
@@ -137,6 +137,8 @@ async function insumoDe(tx: Tx, l: LineaCompra): Promise<{ id: string; nombre: s
 /** Suma (o resta) al stock del local y deja el movimiento con su motivo. */
 async function moverLocal(tx: Tx, m: { productoId: string; ubicacionId: string; delta: number; tipo: string; referencia: string; motivo: string }) {
   if (m.delta === 0) return;
+  // Si lo habían quitado de la Caja porque no quedaba, al llegar más vuelve solo.
+  if (m.delta > 0) await tx.producto.updateMany({ where: { id: m.productoId, ocultoCaja: true }, data: { ocultoCaja: false } });
   await tx.stock.upsert({
     where: { productoId_ubicacionId: { productoId: m.productoId, ubicacionId: m.ubicacionId } },
     update: { cantidad: { increment: m.delta } },
@@ -374,7 +376,7 @@ export async function stockDelLocal(): Promise<FilaStock[]> {
   if (!sala) return [];
   const desde = new Date(); desde.setHours(0, 0, 0, 0);
   const [productos, stock, movs] = await Promise.all([
-    prisma.producto.findMany({ where: { activo: true, seccion: { notIn: ["ruta", "promo"] } }, orderBy: [{ linea: "asc" }, { nombre: "asc" }], select: { id: true, nombre: true, formato: true, fotoUrl: true, tipo: true, stockMinimo: true, costo: true } }),
+    prisma.producto.findMany({ where: { activo: true, seccion: { notIn: ["ruta", "promo"] } }, orderBy: [{ linea: "asc" }, { nombre: "asc" }], select: { id: true, nombre: true, formato: true, fotoUrl: true, fotoCaja: true, ocultoCaja: true, tipo: true, stockMinimo: true, costo: true } }),
     prisma.stock.findMany({ where: { ubicacionId: sala.id } }),
     prisma.movimientoStock.findMany({ where: { fecha: { gte: desde }, OR: [{ ubicacionDestinoId: sala.id }, { ubicacionOrigenId: sala.id }] }, orderBy: { fecha: "desc" } }),
   ]);
@@ -393,10 +395,11 @@ export async function stockDelLocal(): Promise<FilaStock[]> {
     f.movs.set(texto, (f.movs.get(texto) ?? 0) + delta);
     porProducto.set(m.productoId, f);
   }
-  return productos.map((p) => {
+  // Lo que quitaron de la Caja y ya no queda no se lista; si aún queda algo, se sigue viendo.
+  return productos.filter((p) => !p.ocultoCaja || (stockDe.get(p.id)?.cantidad ?? 0) > 0 || porProducto.has(p.id)).map((p) => {
     const s = stockDe.get(p.id), f = porProducto.get(p.id);
     return {
-      id: p.id, fotoUrl: fotoCorta(p.id, p.fotoUrl), nombre: nombreCorto(p.nombre, p.formato), propio: p.tipo === "propio", cantidad: s?.cantidad ?? 0, contado: Boolean(s?.contadoEn),
+      id: p.id, fotoUrl: fotoDeCaja(p), nombre: nombreCorto(p.nombre, p.formato), propio: p.tipo === "propio", cantidad: s?.cantidad ?? 0, contado: Boolean(s?.contadoEn),
       minimo: p.stockMinimo, costo: p.costo == null ? null : Number(p.costo), entro: f?.entro ?? 0, salio: f?.salio ?? 0,
       movs: [...(f?.movs ?? [])].map(([texto, delta]) => ({ texto, delta })),
     };

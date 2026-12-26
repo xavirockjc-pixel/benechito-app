@@ -44,6 +44,20 @@
 .l-sec { flex: none; min-height: 44px; border-radius: 99px; border: 2px solid var(--l-control); background: var(--l-carta); color: var(--l-tinta); font-weight: 800; padding: 6px 16px; }
 .l-sec[aria-pressed="true"] { border-color: #13293d; background: #13293d; color: #fff; }
 :root[data-theme="dark"] .local-app .l-sec[aria-pressed="true"] { border-color: #8ccbf5; background: #12324a; }
+/* Vender parte por estas puertas: una por sección, sin fotos. */
+.local-app .l-puerta { min-height: 82px; }
+.l-puerta { display: grid; place-items: center; border-radius: 20px; padding: 10px; text-align: center; font-size: 20px; line-height: 1.1; font-weight: 800; color: #13293d; background: #d3e9fa; }
+.l-puerta:active { transform: scale(.98); }
+.l-puerta-promos { background: #f7a348; }
+.l-puerta-helados { background: #8fcaf3; }
+.l-puerta-bebidas { background: #9fe0d4; }
+.l-puerta-dulces { background: #f9b8c6; }
+.l-puerta-abarrotes { background: #f6d98a; }
+.l-puerta-congelados { background: #c3dcf7; }
+.l-puerta-aseo { background: #c5e6a8; }
+.l-puerta-otros { background: #e6dcc9; }
+.l-puerta-mas { background: none; border: 2px dashed var(--l-control); font-size: 17px; color: #0f5f9c; }
+:root[data-theme="dark"] .local-app .l-puerta-mas { color: #8ccbf5; }
 .l-in { width: 100%; min-height: 48px; border-radius: 13px; border: 2px solid var(--l-control); background: var(--l-carta); color: var(--l-tinta); padding: 8px 14px; font-size: 16px; font-weight: 700; outline: none; }
 .l-in:focus { border-color: #1479c4; }
 .l-tag { border-radius: 99px; padding: 3px 11px; font-size: 13px; font-weight: 800; background: #ffe2bd; color: #6b3a00; }
@@ -53,6 +67,8 @@
 .l-tile:active, .l-promo:active { transform: scale(.98); }
 .l-promo { position: relative; border-radius: 18px; overflow: hidden; outline: 4px solid transparent; }
 .l-van { position: absolute; right: 8px; top: 8px; min-width: 32px; height: 32px; border-radius: 99px; background: #1479c4; color: #fff; display: grid; place-items: center; padding: 0 9px; font-weight: 800; box-shadow: 0 0 0 3px #fff; }
+.l-menos { position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; border-radius: 99px; background: #b91c1c; color: #fff; font-size: 30px; line-height: 1; font-weight: 800; box-shadow: 0 0 0 3px #fff; }
+.l-menos:active { transform: scale(.94); }
 .l-mas > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; font-weight: 800; }
 .l-mas > summary::-webkit-details-marker { display: none; }
 .l-mas > summary::after { content: ""; flex: none; width: 9px; height: 9px; border: solid var(--l-suave); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-2px, -2px); transition: transform .15s; }
