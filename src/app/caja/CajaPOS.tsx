@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { TIPOS_DOCUMENTO, tipoDocumentoLabel } from "@/lib/dominio/ventas";
 import { afichePromo, fotoProducto } from "@/lib/dominio/fotos-producto";
+import { cantidadesDe, imagenCantidad, unidadesDelNombre } from "@/lib/dominio/cantidades-caja";
 import { SECCIONES } from "@/lib/dominio/secciones-local";
 import { buscarProductos, type Dictado } from "@/lib/dominio/voz-local";
 import DictarVenta from "./DictarVenta";
@@ -27,8 +28,11 @@ function escalonActivo(esc: Escalon[], cantidad: number): Escalon | null {
   return activo ?? esc[0] ?? null;
 }
 const precioAuto = (p: Prod, cantidad: number) => escalonActivo(p.escalera, cantidad)?.precio ?? 0;
-/** Las cantidades en que baja el precio, para llegar de un toque (10, 25, 50…). */
-const saltos = (p: Prod) => p.escalera.map((e) => e.desde).filter((n, i, a) => n > 1 && n <= 200 && a.indexOf(n) === i).slice(0, 5);
+/** Las cantidades del producto en orden, para llegar de un toque (1, 10, 25, 50… 1.000). */
+const saltos = (p: Prod) => cantidadesDe(p.escalera);
+/** La foto que identifica al producto: la que subieron o, si no, varios juntos (el surtido, de colores). */
+const fotoGrupo = (p: Prod) => { const varios = p.fotoUrl ? null : imagenCantidad(p.nombre, 10); return varios ? { ...varios, recorte: true } : fotoProducto(p.nombre, p.fotoUrl); };
+const miles = (n: number) => n.toLocaleString("es-CL");
 /**
  * El precio puesto a mano vale mientras no cambie el tramo. Si llevan más y por esa cantidad sale
  * más barato, manda la lista: así 2 a 400 que pasan a 100 no se quedan cobrando 400 cada uno.
@@ -55,6 +59,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   const [medio, setMedio] = useState(""); // sin elegir: nada se cobra hasta decir cómo paga y confirmar
   const formRef = useRef<HTMLFormElement>(null);
   const [seccion, setSeccion] = useState(seccionInicial); // vacía = se ven solo las secciones, sin productos
+  const [producto, setProducto] = useState(""); // en una sección, de cuál se ven las cantidades
   const [editando, setEditando] = useState(""); // producto cuyo precio se está cambiando
   const [abrirExtras, setAbrirExtras] = useState(errorFactura);
   const ventaRef = useRef<HTMLElement>(null);
@@ -151,9 +156,13 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
       ]
     : [{ texto: query.trim(), titulo: "", n: 1, opciones: resultados }]
   ).filter((g) => g.opciones.length > 0);
-  // Una sección por tipo de producto. Dentro vienen ordenados: primero lo que más se vende hoy.
+  // Una sección por tipo de producto. Dentro vienen siempre en el mismo orden.
   const secciones = useMemo(() => SECCIONES.map((x) => ({ ...x, productos: productos.filter((p) => p.seccion === x.id && precioAuto(p, 1) > 0) })).filter((x) => x.productos.length > 0), [productos]);
   const abierta = secciones.find((x) => x.id === seccion);
+  // Lo que se vende por cantidad muestra sus cantidades; lo demás, como siempre, de a uno.
+  const porCantidad = (abierta?.productos ?? []).filter((p) => !p.promo && saltos(p).length > 1);
+  const deAUno = (abierta?.productos ?? []).filter((p) => !porCantidad.includes(p));
+  const elegido = porCantidad.find((p) => p.id === producto) ?? porCantidad[0];
 
   // Líneas: precio unitario automático por cantidad (o el forzado a mano).
   const lineas = Object.entries(cart).filter(([id]) => porId.has(id)).map(([id, it]) => {
@@ -223,12 +232,20 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
             <button type="button" onClick={() => { setDictado(null); setQuery(""); setEditando(""); }} className="block w-full py-2 text-center font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Ver las secciones</button>
           </div>
         ) : abierta && (
-          <section aria-label={abierta.nombre} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <section aria-label={abierta.nombre} className="space-y-4">
             <h2 className="sr-only">{abierta.nombre}</h2>
-            {abierta.productos.map((p) => p.promo
+            {porCantidad.length > 1 && (
+              <div role="group" aria-label="Productos" className="grid grid-cols-3 gap-2">
+                {porCantidad.map((p) => <Elegir key={p.id} p={p} van={cart[p.id]?.cantidad} activo={p.id === elegido?.id} tocar={() => setProducto(p.id)} />)}
+              </div>
+            )}
+            {elegido && <Cantidades key={elegido.id} p={elegido} linea={lineas.find((l) => l.productoId === elegido.id)} sumar={(n) => add(elegido.id, n)} cantidad={(n) => setCantidad(elegido.id, n)} />}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {deAUno.map((p) => p.promo
               ? <Afiche key={p.id} p={p} van={cart[p.id]?.cantidad} tocar={() => add(p.id)} menos={() => add(p.id, -1)} />
               : <Ficha key={p.id} p={p} van={cart[p.id]?.cantidad} tocar={() => add(p.id)} menos={() => add(p.id, -1)} />)}
             {abierta.id !== "promos" && <Link href={`/caja/nuevo-producto?seccion=${abierta.id}`} onClick={guardarVenta} className="grid min-h-[150px] place-items-center rounded-[18px] border-2 border-dashed border-slate-300 p-3 text-center font-extrabold text-[#0f5f9c] dark:text-[#8ccbf5]">+ Agregar</Link>}
+            </div>
           </section>
         )}
         {!buscando && abierta && <Link href={`/caja/inventario?seccion=${abierta.id}`} onClick={guardarVenta} className="block py-2 text-center font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">{abierta.id === "promos" ? "Quitar promos" : "Quitar productos o poner fotos"}</Link>}
@@ -261,9 +278,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
                 </div>
                 {l.manual && l.lista > 0 && l.precioUnit !== l.lista && <button type="button" onClick={() => quitarManual(l.productoId)} className="block py-1 text-[15px] font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Volver a {fmtCLP(l.lista)}</button>}
                 {l.saltos.length > 0 && (
-                  <div className="mt-2 flex gap-2">
-                    {l.saltos.map((n) => <button key={n} type="button" aria-pressed={l.cantidad === n} onClick={() => setCantidad(l.productoId, n)} className="l-op min-h-[42px] min-w-0 flex-1 !px-1">{n}</button>)}
-                  </div>
+                  <Saltos nombre={l.nombre} hay={l.saltos} va={l.cantidad} poner={(n) => setCantidad(l.productoId, n)} />
                 )}
               </li>
             ))}
@@ -425,9 +440,79 @@ function Afiche({ p, van, tocar, menos }: { p: Prod; van?: number; tocar: () => 
   );
 }
 
+/** Un producto que se vende por cantidad, en chico: al tocarlo se ven sus cantidades. */
+function Elegir({ p, van, activo, tocar }: { p: Prod; van?: number; activo: boolean; tocar: () => void }) {
+  const foto = fotoGrupo(p);
+  return (
+    <button type="button" onClick={tocar} aria-pressed={activo} className="l-elegir">
+      <span className="grid h-12 w-full place-items-center overflow-hidden rounded-xl" style={{ background: foto?.fondo ?? "#d6ecfb" }}>
+        {foto
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={foto.src} alt="" className={foto.recorte ? "h-11 w-auto object-contain" : "h-full w-full object-cover"} />
+          : <span className="l-num text-2xl text-[#0f5e9c]">{p.nombre.slice(0, 1)}</span>}
+      </span>
+      <span className="flex min-h-[34px] items-center text-[14px] font-bold leading-tight">{p.nombre}</span>
+      {van && <span className="l-van !right-1 !top-1 !h-6 !min-w-6 !px-1.5 text-[13px]">{miles(van)}</span>}
+    </button>
+  );
+}
+
+/** Las cantidades de un producto en orden, cada una con su imagen y lo que cuesta. Cada toque suma esa cantidad. */
+function Cantidades({ p, linea, sumar, cantidad }: { p: Prod; linea?: { cantidad: number; precioUnit: number }; sumar: (n: number) => void; cantidad: (n: number) => void }) {
+  const ultimo = useRef({ n: 0, t: 0 });
+  // Un doble toque sin querer en una caja no suma dos.
+  const tocar = (n: number, t: number) => { const u = ultimo.current; ultimo.current = { n, t }; if (n < 10 || u.n !== n || t - u.t > 450) sumar(n); };
+  return (
+    <section aria-label={`Cantidades de ${p.nombre}`}>
+      <div className="mb-2 flex min-h-[48px] items-center justify-between gap-3">
+        <h3 className="min-w-0 text-lg leading-tight">{p.nombre}<span className={`block text-sm font-bold ${p.stock > 0 ? "text-slate-500" : "text-[#8a4a00] dark:text-[#ffc27a]"}`}>{p.stock > 0 ? `Quedan ${miles(p.stock)}` : "No queda"}</span></h3>
+        {linea && (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button type="button" aria-label={`Menos ${p.nombre}`} onClick={() => sumar(-1)} className="l-op w-11 !px-0 text-xl">−</button>
+            <Numero etiqueta={`Cuántos ${p.nombre}`} valor={linea.cantidad} alCambiar={cantidad} className="l-in !w-[70px] !px-1 text-center" />
+            <button type="button" aria-label={`Más ${p.nombre}`} onClick={() => sumar(1)} className="l-op w-11 !px-0 text-xl">+</button>
+            <button type="button" aria-label={`Sacar ${p.nombre}`} onClick={() => cantidad(0)} className="-mr-2 grid h-11 w-9 place-items-center rounded-full text-red-700 active:bg-red-50 dark:text-red-300"><Equis /></button>
+          </div>
+        )}
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {saltos(p).map((n) => {
+          const dibujo = imagenCantidad(p.nombre, n), foto = dibujo ? { ...dibujo, recorte: true } : fotoProducto(p.nombre, p.fotoUrl), cada = precioAuto(p, n);
+          return (
+            <button key={n} type="button" onClick={(e) => tocar(n, e.timeStamp)} aria-pressed={linea?.cantidad === n} aria-label={`${miles(n)} ${p.nombre}, ${fmtCLP(cada * n)}`} className="l-cant">
+              <span className="grid h-[84px] w-full place-items-center overflow-hidden" style={{ background: foto?.fondo ?? "#d6ecfb" }}>
+                {foto
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={foto.src} alt="" className={foto.recorte ? "h-20 w-full object-contain" : "h-full w-full object-cover"} />
+                  : <span className="l-num text-3xl text-[#0f5e9c]">{p.nombre.slice(0, 1)}</span>}
+              </span>
+              <span className="px-2 pb-2 pt-1.5 leading-tight">
+                <b className="l-num block text-2xl leading-none">{miles(n)}</b>
+                <b className="l-num mt-1 block text-[17px] text-[#0f5e9c] dark:text-[#8ccbf5]">{fmtCLP(cada * n)}</b>
+                {n > 1 && <span className="text-[13px] text-slate-500">a {fmtCLP(cada)}</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** Dejar justo esa cantidad, de un toque. */
+function Saltos({ nombre, hay, va, poner }: { nombre: string; hay: number[]; va: number; poner: (n: number) => void }) {
+  return (
+    <div role="group" aria-label={`Dejar en, ${nombre}`} className="mt-2 grid grid-cols-5 gap-1.5">
+      {hay.map((n) => <button key={n} type="button" aria-pressed={va === n} onClick={() => poner(n)} className="l-op !min-h-[42px] min-w-0 !px-0 text-[15px]">{miles(n)}</button>)}
+    </div>
+  );
+}
+
 /** Un producto, con su foto y su precio. */
 function Ficha({ p, van, tocar, menos }: { p: Prod; van?: number; tocar: () => void; menos: () => void }) {
-  const foto = fotoProducto(p.nombre, p.fotoUrl), precio = precioAuto(p, van ?? 1);
+  // Un producto que ya viene armado ("x 50") lleva la imagen de esas unidades.
+  const armado = p.fotoUrl ? 0 : unidadesDelNombre(p.nombre), dibujo = armado > 1 ? imagenCantidad(p.nombre, armado) : null;
+  const foto = dibujo ? { ...dibujo, recorte: true } : fotoProducto(p.nombre, p.fotoUrl), precio = precioAuto(p, van ?? 1);
   return (
     <div className="relative grid">
     <button type="button" onClick={tocar} aria-pressed={Boolean(van)} className="l-tile">
@@ -471,7 +556,8 @@ function Encontrado({ p, linea, tocar, mover, cantidad, quitar, editando, editar
   p: Prod; linea?: { cantidad: number; precioUnit: number; manual: boolean; lista: number; saltos: number[] }; tocar: () => void; mover: (n: number) => void; cantidad: (n: number) => void; quitar: () => void;
   editando: boolean; editar: (si: boolean) => void; precio: (n: number) => void; aLista: () => void;
 }) {
-  const afiche = p.promo ? afichePromo(p.nombre) : null, foto = afiche ? null : fotoProducto(p.nombre, p.fotoUrl);
+  const afiche = p.promo ? afichePromo(p.nombre) : null, dibujo = saltos(p).length > 1 && linea ? imagenCantidad(p.nombre, linea.cantidad) : null;
+  const foto = afiche ? null : dibujo ? { ...dibujo, recorte: true } : saltos(p).length > 1 ? fotoGrupo(p) : fotoProducto(p.nombre, p.fotoUrl);
   const src = afiche?.src ?? foto?.src, unit = linea?.precioUnit ?? precioAuto(p, 1);
   return (
     <div className="l-hallado" data-va={linea ? "" : undefined}>
@@ -479,7 +565,7 @@ function Encontrado({ p, linea, tocar, mover, cantidad, quitar, editando, editar
         <span className={`grid w-24 shrink-0 place-items-center overflow-hidden rounded-2xl ${afiche ? "aspect-[4/5]" : "h-24"}`} style={{ background: foto?.fondo ?? "#d6ecfb" }}>
           {src
             // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={src} alt="" className={foto?.recorte ? "h-[88px] w-auto object-contain" : "h-full w-full object-cover"} />
+            ? <img src={src} alt="" className={foto?.recorte ? "h-[88px] w-full object-contain p-0.5" : "h-full w-full object-cover"} />
             : <span className="l-num text-4xl text-[#0f5e9c]">{p.nombre.slice(0, 1)}</span>}
         </span>
         <span className="min-w-0 flex-1">
@@ -501,9 +587,7 @@ function Encontrado({ p, linea, tocar, mover, cantidad, quitar, editando, editar
           </div>
           {linea.manual && linea.lista > 0 && linea.precioUnit !== linea.lista && <button type="button" onClick={aLista} className="block py-1 text-[15px] font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Volver a {fmtCLP(linea.lista)}</button>}
           {linea.saltos.length > 0 && (
-            <div className="mt-2 flex gap-2">
-              {linea.saltos.map((n) => <button key={n} type="button" aria-pressed={linea.cantidad === n} onClick={() => cantidad(n)} className="l-op min-h-[42px] min-w-0 flex-1 !px-1">{n}</button>)}
-            </div>
+            <Saltos nombre={p.nombre} hay={linea.saltos} va={linea.cantidad} poner={cantidad} />
           )}
         </>
       )}

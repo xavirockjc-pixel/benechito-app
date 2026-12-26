@@ -91,6 +91,9 @@ export const POS_CSS = `
 .posx-linea-sub{font-weight:800;font-size:15px;color:#0f172a;}
 .posx-linea-ctrl{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;margin-top:8px;}
 .posx-qbtn{background:#eef2f7;color:#0f172a;font-weight:800;font-size:22px;border-radius:10px;width:48px;height:48px;line-height:1;}
+.posx-saltos{margin:8px -3px 0;overflow:hidden;}
+.posx-salto{float:left;width:18.4%;margin:3px .8%;height:44px;border:2px solid #d5dde6;border-radius:10px;background:#fff;color:#0f172a;font-weight:800;font-size:15px;padding:0;}
+.posx-salto-on{border-color:#1479c4;background:#e2f1fc;color:#0d4f84;}
 .posx-qnum{min-width:44px;text-align:center;font-weight:800;font-size:18px;}
 .posx-linea-quitar{margin-left:auto;background:#fee2e2;color:#b91c1c;font-weight:700;font-size:13px;border-radius:10px;padding:10px 12px;}
 .posx-desc{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:space-between;justify-content:space-between;margin:10px 0 4px;}
