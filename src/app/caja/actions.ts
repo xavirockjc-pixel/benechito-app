@@ -2,8 +2,8 @@
 
 import { ESTADOS_CERRADOS } from "@/lib/dominio/pedidos";
 import { normal, seccionDe, seccionPorId } from "@/lib/dominio/secciones-local";
-import { nombreCorto } from "@/lib/dominio/compras-local-datos";
-import { CATALOGO_LOCAL, vendeLaPagina } from "@/lib/dominio/catalogo-caja";
+import { contarLocal, nombreCorto } from "@/lib/dominio/compras-local-datos";
+import { CATALOGO_LOCAL, esPropioDelLocal, preciosEditables, vendeLaPagina } from "@/lib/dominio/catalogo-caja";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -315,12 +315,64 @@ export async function agregarProductoCaja(formData: FormData) {
   redirect(`/caja?seccion=${seccion.id}&nuevo=${id}`);
 }
 
-/** Cambia un producto de sección (Helados, Bebidas, Abarrotes…). Solo ordena la Caja: Producción sigue igual. */
-export async function cambiarSeccionCaja(id: string, seccionId: string) {
-  const s = seccionPorId(seccionId);
-  if (!s || s.id === "promos" || !(await atiendeLocal())) return;
-  await prisma.producto.updateMany({ where: { id, seccion: { not: "promo" } }, data: { seccionCaja: s.id } });
+/**
+ * Cambia un producto desde la Caja. En lo propio del local vale todo; en lo de la fábrica y la
+ * página, solo su foto y su sección en la Caja, porque el nombre y el precio son de todos.
+ * Devuelve qué falta corregir, o vuelve a Productos.
+ */
+export async function cambiarProductoCaja(_antes: string, formData: FormData): Promise<string> {
+  const u = await usuarioActual();
+  if (!(await atiendeLocal())) return "Tu usuario no puede cambiar productos.";
+  const texto = (k: string) => String(formData.get(k) ?? "").trim();
+  const id = texto("id"), foto = texto("foto"), nueva = seccionPorId(texto("seccion"));
+  const p = await prisma.producto.findFirst({ where: { AND: [CATALOGO_LOCAL, { id, seccion: { not: "promo" } }] }, include: { precios: { include: { lista: { select: { canal: true } } } } } });
+  if (!p) return "Ese producto ya no está.";
+  if (foto && !fotoValida(foto)) return "Esa foto no se pudo guardar. Prueba otra.";
+  const seccionCaja = nueva && nueva.id !== "promos" ? nueva.id : undefined;
+  const cambios: Record<string, [string | number | null, string | number | null]> = {};
+  const datos: { nombre?: string; formato?: string | null } = {};
+  const precios: { id: string; precio: number }[] = [];
+  let hay: number | null = null, precioNuevo = 0;
+
+  if (esPropioDelLocal(p)) {
+    const nombre = texto("nombre").slice(0, 80), formato = texto("formato").slice(0, 40) || null;
+    if (!nombre) return "Falta el nombre.";
+    const clave = normal(nombreCorto(nombre, formato));
+    if (clave !== normal(nombreCorto(p.nombre, p.formato))) {
+      const otros = await prisma.producto.findMany({ where: { AND: [CATALOGO_LOCAL, { id: { not: id } }] }, select: { nombre: true, formato: true } });
+      if (otros.some((o) => normal(nombreCorto(o.nombre, o.formato)) === clave)) return "Ya hay otro producto con ese nombre.";
+    }
+    if (nombre !== p.nombre) { datos.nombre = nombre; cambios.nombre = [p.nombre, nombre]; }
+    if (formato !== p.formato) { datos.formato = formato; cambios.formato = [p.formato, formato]; }
+    // Los precios se buscan en el producto: nunca se toma del formulario a qué fila pertenecen.
+    const actuales = preciosEditables(p.precios);
+    for (const a of actuales) {
+      const v = Number(texto(`precio_${a.id}`).replace(/\D/g, ""));
+      if (!Number.isInteger(v) || v <= 0 || v > 100_000_000) return "Revisa el precio.";
+      if (v !== a.precio) { precios.push({ id: a.id, precio: v }); cambios[a.desde === 1 ? "precio" : `precio desde ${a.desde}`] = [a.precio, v]; }
+    }
+    if (!actuales.some((a) => a.desde === 1)) {
+      precioNuevo = Number(texto("precio_nuevo").replace(/\D/g, ""));
+      if (!Number.isInteger(precioNuevo) || precioNuevo <= 0 || precioNuevo > 100_000_000) return "Falta el precio.";
+      cambios.precio = [null, precioNuevo];
+    }
+    if (texto("hay") !== "") hay = Math.min(1_000_000, Number(texto("hay").replace(/\D/g, "")) || 0);
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.producto.update({ where: { id }, data: { ...datos, ...(seccionCaja ? { seccionCaja } : {}), ...(foto ? { fotoCaja: foto } : {}) } });
+    for (const x of precios) await tx.precioProducto.update({ where: { id: x.id }, data: { precio: x.precio, descuento: null } });
+    if (precioNuevo > 0) {
+      const lista = (await tx.listaPrecio.findFirst({ where: { canal: "sala" } })) ?? (await tx.listaPrecio.findFirst({ where: { activo: true } }));
+      if (lista) await tx.precioProducto.upsert({ where: { productoId_listaId_cantidadMinima: { productoId: id, listaId: lista.id, cantidadMinima: 1 } }, update: { precio: precioNuevo }, create: { productoId: id, listaId: lista.id, cantidadMinima: 1, precio: precioNuevo } });
+    }
+    // Queda quién lo cambió y cómo estaba antes.
+    if (Object.keys(cambios).length > 0) await tx.auditoria.create({ data: { usuarioId: u?.sub ?? null, accion: "cambiar_en_caja", entidad: "Producto", entidadId: id, detalle: JSON.stringify(cambios) } });
+  });
+  if (hay != null) await contarLocal([{ id, cantidad: hay }], u);
   refrescarProductos();
+  revalidatePath("/admin/productos");
+  redirect(`/caja/inventario?seccion=${seccionCaja ?? seccionDe(p)}&listo=${id}`);
 }
 
 /** Quien atiende el local y la administración. */
@@ -351,10 +403,12 @@ async function ocultarEnCaja(formData: FormData, ocultoCaja: boolean) {
   refrescarProductos();
 }
 
+const fotoValida = (foto: string) => foto.length <= 2_500_000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(foto);
+
 /** Guarda la foto que puso quien atiende. La tienda y la fábrica siguen con la suya. */
 export async function fotoProductoCaja(id: string, foto: string): Promise<boolean> {
   if (!(await atiendeLocal()) || typeof id !== "string" || typeof foto !== "string") return false;
-  if (foto.length > 2_500_000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(foto)) return false;
+  if (!fotoValida(foto)) return false;
   const r = await prisma.producto.updateMany({ where: { id }, data: { fotoCaja: foto } });
   refrescarProductos();
   return r.count === 1;
