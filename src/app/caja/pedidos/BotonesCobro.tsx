@@ -15,7 +15,7 @@ export default function BotonesCobro({ total }: { total: number }) {
     <div className="mt-2 space-y-2">
       <div className="grid grid-cols-3 gap-2">
         {MEDIOS.map(([m, texto]) => (
-          <button key={m} type="button" aria-pressed={medio === m} disabled={pending} onClick={() => setMedio(m)} className="l-op px-1 text-[14px]">{texto}</button>
+          <button key={m} type="button" aria-pressed={medio === m} disabled={pending} onClick={() => setMedio(m)} className="l-op !min-h-[56px] !px-0 !text-[14px]">{texto}</button>
         ))}
       </div>
       {medio && (
