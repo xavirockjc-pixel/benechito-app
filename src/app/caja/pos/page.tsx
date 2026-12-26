@@ -439,12 +439,12 @@ const POS_SCRIPT = `
     precios(); renderCart();
   }
   function quitar(id){ delete cart[id]; precios(); renderCart(); }
-  // Sumar sueltos: cada toque agrega. Para otra cantidad se escribe el número.
-  function sumar(p, l){
+  // Dejar justo 1, 10, 25, 50... de un toque.
+  function saltos(p, l){
     var c = (p && p.cant) || []; if (c.length < 2){ return ''; }
-    var n = [5, 10, 20, 50, 100]; var h = '<div class="posx-saltos">';
-    for (var i=0;i<n.length;i++){ h += '<button type="button" class="posx-salto" data-act="sumar" data-n="' + n[i] + '" data-id="' + l.id + '">+' + n[i] + '</button>'; }
-    return h + '</div>';
+    var h = '<div class="posx-saltos">';
+    for (var i=0;i<c.length;i++){ h += '<button type="button" class="posx-salto' + (l.cantidad === c[i] ? ' posx-salto-on' : '') + '" data-act="poner" data-n="' + c[i] + '" data-id="' + l.id + '">' + c[i] + '</button>'; }
+    return h + '</div><label class="posx-mas">¿Cuántos más? <input type="number" min="1" step="1" class="posx-qnum" data-mas="1" data-id="' + l.id + '"></label>';
   }
   function vaciar(){ cart = {}; renderCart(); }
 
@@ -476,7 +476,7 @@ const POS_SCRIPT = `
           + '<input type="number" min="1" step="1" class="posx-qnum" aria-label="Cantidad" data-id="'+l.id+'" value="'+l.cantidad+'">'
           + '<button type="button" class="posx-qbtn" data-act="mas" data-id="'+l.id+'">+</button>'
           + '<button type="button" class="posx-linea-quitar" data-act="quitar" data-id="'+l.id+'">Quitar</button>'
-          + '</div>' + sumar(p, l) + '</div>';
+          + '</div>' + saltos(p, l) + '</div>';
       }
       cont.innerHTML = html;
       // Poner nombres como texto (evita inyección desde el nombre del producto).
@@ -608,13 +608,13 @@ const POS_SCRIPT = `
       if (act === 'mas'){ addItem(id, 1); }
       else if (act === 'menos'){ addItem(id, -1); }
       else if (act === 'quitar'){ quitar(id); }
-      else if (act === 'sumar'){ addItem(id, Number(t.getAttribute('data-n'))); }
+      else if (act === 'poner' && cart[id]){ addItem(id, Number(t.getAttribute('data-n')) - cart[id].cantidad); }
     });
-    // Escribir cualquier cantidad (55, 60, 250): el precio es el del tramo que alcanza. Vacío o 0 deja la que había.
+    // Escribir la cantidad, o cuántos más: el precio es el del tramo que alcanzan todos. Vacío o 0 deja la que había.
     lineasCont.addEventListener('change', function(ev){
       var t = ev.target; if (!t || String(t.className) !== 'posx-qnum'){ return; }
       var id = t.getAttribute('data-id'); var n = Math.floor(Number(t.value));
-      if (cart[id] && n > 0){ addItem(id, n - cart[id].cantidad); } else { renderCart(); }
+      if (cart[id] && n > 0){ addItem(id, t.getAttribute('data-mas') ? n : n - cart[id].cantidad); } else { renderCart(); }
     });
     lineasCont.addEventListener('keydown', function(ev){
       if (ev.keyCode === 13 && ev.target && String(ev.target.className) === 'posx-qnum'){ ev.preventDefault(); ev.target.blur(); }

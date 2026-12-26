@@ -172,7 +172,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   // Líneas: precio unitario automático por cantidad (o el forzado a mano).
   const lineas = Object.entries(cart).filter(([id]) => porId.has(id)).map(([id, it]) => {
     const p = porId.get(id)!;
-    const suman = paraElPrecio(p, cart, porId), auto = escalonActivo(p.escalera, suman);
+    const auto = escalonActivo(p.escalera, paraElPrecio(p, cart, porId));
     const precioUnit = it.precioManual ?? auto?.precio ?? 0;
     return {
       productoId: id,
@@ -183,7 +183,6 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
       tramoLabel: auto?.label ?? "",
       lista: auto?.precio ?? 0,
       saltos: saltos(p),
-      /** Si lleva otros de la misma familia, cuántos son entre todos. */ suman: suman > it.cantidad ? suman : 0,
     };
   });
   const conFactura = tipoDoc === "factura"; // el cliente sale del RUT, en su propio bloque
@@ -246,7 +245,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
                 {porCantidad.map((p) => <Elegir key={p.id} p={p} van={cart[p.id]?.cantidad} activo={p.id === elegido?.id} tocar={() => setProducto(p.id)} />)}
               </div>
             )}
-            {elegido && <Cantidades key={elegido.id} p={elegido} linea={lineas.find((l) => l.productoId === elegido.id)} sumar={(n) => add(elegido.id, n)} cantidad={(n) => setCantidad(elegido.id, n)} />}
+            {elegido && <Cantidades key={elegido.id} p={elegido} linea={lineas.find((l) => l.productoId === elegido.id)} sumar={(n) => add(elegido.id, n)} poner={(n) => (cart[elegido.id] ? setCantidad(elegido.id, n) : add(elegido.id, n))} />}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {deAUno.map((p) => p.promo
               ? <Afiche key={p.id} p={p} van={cart[p.id]?.cantidad} tocar={() => add(p.id)} menos={() => add(p.id, -1)} />
@@ -284,9 +283,11 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
                   )}
                 </div>
                 {l.manual && l.lista > 0 && l.precioUnit !== l.lista && <button type="button" onClick={() => quitarManual(l.productoId)} className="block py-1 text-[15px] font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Volver a {fmtCLP(l.lista)}</button>}
-                {l.suman > 0 && <p className="mt-1 text-[15px] font-bold text-slate-500">Juntos son {miles(l.suman)}</p>}
                 {l.saltos.length > 0 && (
-                  <Sumar nombre={l.nombre} sumar={(n) => add(l.productoId, n)} />
+                  <>
+                    <Saltos nombre={l.nombre} hay={l.saltos} va={l.cantidad} poner={(n) => setCantidad(l.productoId, n)} />
+                    <div className="mt-2 flex justify-end"><CuantosMas nombre={l.nombre} cantidad={l.cantidad} poner={(n) => setCantidad(l.productoId, n)} /></div>
+                  </>
                 )}
               </li>
             ))}
@@ -462,40 +463,37 @@ function Elegir({ p, van, activo, tocar }: { p: Prod; van?: number; activo: bool
 }
 
 /**
- * Las cantidades de un producto en orden, cada una con su imagen y lo que cuesta. Cada toque suma esa cantidad.
- * Para una cantidad intermedia (55, 60, 99, 250) se escribe o se suman sueltos: todo sale al precio del tramo que alcanza.
+ * Las cantidades de un producto en orden, cada una con su imagen y lo que cuesta. Se elige una y, al lado, se
+ * escribe cuántos más llevan: todo sale al precio de la cantidad que alcanza (50 y 10 más son 60 a precio de 50).
  */
-function Cantidades({ p, linea, sumar, cantidad }: { p: Prod; linea?: { cantidad: number; precioUnit: number; suman: number }; sumar: (n: number) => void; cantidad: (n: number) => void }) {
-  const ultimo = useRef({ n: 0, t: 0 });
-  // Un doble toque sin querer en una caja no suma dos.
-  const tocar = (n: number, t: number) => { const u = ultimo.current; ultimo.current = { n, t }; if (n < 10 || u.n !== n || t - u.t > 450) sumar(n); };
+function Cantidades({ p, linea, sumar, poner }: { p: Prod; linea?: { cantidad: number; precioUnit: number }; sumar: (n: number) => void; poner: (n: number) => void }) {
   return (
     <section aria-label={`Cantidades de ${p.nombre}`}>
       <div className="mb-1 flex min-h-[66px] items-center justify-between gap-3">
         <h3 className="min-w-0 text-lg leading-tight">{p.nombre}<span className={`block text-sm font-bold ${p.stock > 0 ? "text-slate-500" : "text-[#8a4a00] dark:text-[#ffc27a]"}`}>{p.stock > 0 ? `Quedan ${miles(p.stock)}` : "No queda"}</span></h3>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {linea && <button type="button" aria-label={`Menos ${p.nombre}`} onClick={() => sumar(-1)} className="l-op w-11 !px-0 text-xl">−</button>}
-          <Numero etiqueta={`Cuántos ${p.nombre}`} valor={linea?.cantidad ?? 0} vacio="Otra cantidad" alCambiar={linea ? cantidad : sumar} className={`l-in !px-1 text-center ${linea ? "!w-[70px]" : "!w-[142px]"}`} />
-          {linea && <button type="button" aria-label={`Más ${p.nombre}`} onClick={() => sumar(1)} className="l-op w-11 !px-0 text-xl">+</button>}
-          {linea && <button type="button" aria-label={`Sacar ${p.nombre}`} onClick={() => cantidad(0)} className="-mr-2 grid h-11 w-9 place-items-center rounded-full text-red-700 active:bg-red-50 dark:text-red-300"><Equis /></button>}
-        </div>
+        {linea && (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button type="button" aria-label={`Menos ${p.nombre}`} onClick={() => sumar(-1)} className="l-op w-11 !px-0 text-xl">−</button>
+            <Numero etiqueta={`Cuántos ${p.nombre}`} valor={linea.cantidad} alCambiar={poner} className="l-in !w-[70px] !px-1 text-center" />
+            <button type="button" aria-label={`Más ${p.nombre}`} onClick={() => sumar(1)} className="l-op w-11 !px-0 text-xl">+</button>
+            <button type="button" aria-label={`Sacar ${p.nombre}`} onClick={() => poner(0)} className="-mr-2 grid h-11 w-9 place-items-center rounded-full text-red-700 active:bg-red-50 dark:text-red-300"><Equis /></button>
+          </div>
+        )}
       </div>
-      {/* Siempre ocupa lo mismo: al marcar, las cantidades no se corren bajo el dedo. */}
+      {/* Siempre ocupa lo mismo: al elegir, las cantidades no se corren bajo el dedo. */}
       <div className="mb-3 flex h-[50px] items-center justify-between gap-2">
         {linea ? (
           <>
-            <p role="status" className="min-w-0 leading-tight"><b className="l-num block text-2xl leading-none text-[#0f5e9c] dark:text-[#8ccbf5]">{fmtCLP(linea.precioUnit * linea.cantidad)}</b><span className="text-[15px] font-bold text-slate-500">{miles(linea.cantidad)} a {fmtCLP(linea.precioUnit)}{linea.suman > 0 && `, juntos ${miles(linea.suman)}`}</span></p>
-            <div role="group" aria-label="Sumar sueltos" className="flex shrink-0 gap-1.5">
-              {[5, 10, 20].map((n) => <button key={n} type="button" aria-label={`Sumar ${n} ${p.nombre}`} onClick={() => sumar(n)} className="l-op w-[52px] !px-0">+{n}</button>)}
-            </div>
+            <p role="status" className="min-w-0 leading-tight"><b className="l-num block text-2xl leading-none text-[#0f5e9c] dark:text-[#8ccbf5]">{fmtCLP(linea.precioUnit * linea.cantidad)}</b><span className="text-[15px] font-bold text-slate-500">{miles(linea.cantidad)} a {fmtCLP(linea.precioUnit)}</span></p>
+            <CuantosMas nombre={p.nombre} cantidad={linea.cantidad} poner={poner} />
           </>
-        ) : <p className="text-[15px] text-slate-500">Toca cuántos lleva o escribe otra cantidad.</p>}
+        ) : <p className="text-[15px] text-slate-500">Toca cuántos lleva. Después puedes agregar más.</p>}
       </div>
       <div className="grid grid-cols-3 gap-2">
         {saltos(p).map((n) => {
           const dibujo = imagenCantidad(p.nombre, n), foto = dibujo ? { ...dibujo, recorte: true } : fotoProducto(p.nombre, p.fotoUrl), cada = precioAuto(p, n);
           return (
-            <button key={n} type="button" onClick={(e) => tocar(n, e.timeStamp)} aria-pressed={linea?.cantidad === n} aria-label={`${miles(n)} ${p.nombre}, ${fmtCLP(cada * n)}`} className="l-cant">
+            <button key={n} type="button" onClick={() => (n === 1 ? sumar(1) : poner(n))} aria-pressed={linea?.cantidad === n} aria-label={`${miles(n)} ${p.nombre}, ${fmtCLP(cada * n)}`} className="l-cant">
               <span className="grid h-[84px] w-full place-items-center overflow-hidden" style={{ background: foto?.fondo ?? "#d6ecfb" }}>
                 {foto
                   // eslint-disable-next-line @next/next/no-img-element
@@ -515,12 +513,26 @@ function Cantidades({ p, linea, sumar, cantidad }: { p: Prod; linea?: { cantidad
   );
 }
 
-/** Sumar sueltos a lo que ya va: cada toque agrega, igual que en las cantidades con imagen. */
-function Sumar({ nombre, sumar }: { nombre: string; sumar: (n: number) => void }) {
+/** Dejar justo esa cantidad, de un toque. */
+function Saltos({ nombre, hay, va, poner }: { nombre: string; hay: number[]; va: number; poner: (n: number) => void }) {
   return (
-    <div role="group" aria-label={`Sumar a ${nombre}`} className="mt-2 grid grid-cols-5 gap-1.5">
-      {[5, 10, 20, 50, 100].map((n) => <button key={n} type="button" onClick={() => sumar(n)} className="l-op !min-h-[42px] min-w-0 !px-0 text-[15px]">+{n}</button>)}
+    <div role="group" aria-label={`Dejar en, ${nombre}`} className="mt-2 grid grid-cols-5 gap-1.5">
+      {hay.map((n) => <button key={n} type="button" aria-pressed={va === n} onClick={() => poner(n)} className="l-op !min-h-[42px] min-w-0 !px-0 text-[15px]">{miles(n)}</button>)}
     </div>
+  );
+}
+
+/** "¿Cuántos más?": lo que se escribe se suma a lo que ya iba. Al cambiar la cantidad por otro lado queda vacío. */
+function CuantosMas({ nombre, cantidad, poner }: { nombre: string; cantidad: number; poner: (n: number) => void }) {
+  const [mas, setMas] = useState({ base: 0, texto: "" });
+  const vale = mas.texto !== "" && cantidad === mas.base + Number(mas.texto);
+  return (
+    <label className="flex shrink-0 items-center gap-2 text-[15px] font-bold leading-tight">¿Cuántos más?
+      <input type="text" inputMode="numeric" maxLength={5} autoComplete="off" aria-label={`Cuántos más de ${nombre}`} placeholder="+" value={vale ? mas.texto : ""}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }}
+        onChange={(e) => { const texto = e.target.value.replace(/\D/g, ""), base = vale ? mas.base : cantidad; setMas({ base, texto }); poner(base + Number(texto)); }}
+        className="l-in !w-[70px] !px-1 text-center" />
+    </label>
   );
 }
 
@@ -553,12 +565,12 @@ function Ficha({ p, van, tocar, menos }: { p: Prod; van?: number; tocar: () => v
 }
 
 /** Un número que se puede borrar y volver a escribir: mientras está vacío no cambia nada, y al salir vuelve el que había. */
-function Numero({ etiqueta, valor, minimo = 1, vacio, autoFocus, alCambiar, alSalir, className }: {
-  etiqueta: string; valor: number; minimo?: number; /** lo que dice cuando todavía no hay ninguno */ vacio?: string; autoFocus?: boolean; alCambiar: (n: number) => void; alSalir?: () => void; className: string;
+function Numero({ etiqueta, valor, minimo = 1, autoFocus, alCambiar, alSalir, className }: {
+  etiqueta: string; valor: number; minimo?: number; autoFocus?: boolean; alCambiar: (n: number) => void; alSalir?: () => void; className: string;
 }) {
   const [texto, setTexto] = useState<string | null>(null);
   return (
-    <input type="number" min={minimo} step="1" inputMode="numeric" autoFocus={autoFocus} aria-label={etiqueta} placeholder={vacio} value={texto ?? (vacio && !valor ? "" : String(valor))} onFocus={(e) => e.target.select()}
+    <input type="number" min={minimo} step="1" inputMode="numeric" autoFocus={autoFocus} aria-label={etiqueta} value={texto ?? String(valor)} onFocus={(e) => e.target.select()}
       onChange={(e) => { setTexto(e.target.value); const n = Number(e.target.value); if (e.target.value !== "" && n >= minimo) alCambiar(n); }}
       onBlur={() => { setTexto(null); alSalir?.(); }} className={className} />
   );
@@ -603,7 +615,10 @@ function Encontrado({ p, linea, tocar, mover, cantidad, quitar, editando, editar
           </div>
           {linea.manual && linea.lista > 0 && linea.precioUnit !== linea.lista && <button type="button" onClick={aLista} className="block py-1 text-[15px] font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Volver a {fmtCLP(linea.lista)}</button>}
           {linea.saltos.length > 0 && (
-            <Sumar nombre={p.nombre} sumar={mover} />
+            <>
+              <Saltos nombre={p.nombre} hay={linea.saltos} va={linea.cantidad} poner={cantidad} />
+              <div className="mt-2 flex justify-end"><CuantosMas nombre={p.nombre} cantidad={linea.cantidad} poner={cantidad} /></div>
+            </>
           )}
         </>
       )}
