@@ -232,11 +232,16 @@ export async function togglePermiteMixto(formData: FormData) {
 export async function togglePublicarTienda(formData: FormData) {
   const id = val(formData, "id");
   if (!id) return;
-  const p = await prisma.producto.findUnique({ where: { id }, select: { publicarTienda: true } });
-  if (!p) return;
+  const p = await prisma.producto.findUnique({ where: { id }, select: { publicarTienda: true, soloLocal: true } });
+  if (!p || (!p.publicarTienda && p.soloLocal)) return; // lo del local no va en la página
   await prisma.producto.update({ where: { id }, data: { publicarTienda: !p.publicarTienda } });
   revalidatePath("/admin/productos/imagenes");
   revalidatePath("/tienda");
+}
+
+/** Distribución y reventa son solo del local, igual que lo marcado así a mano. */
+function esSoloLocal(formData: FormData) {
+  return formData.get("soloLocal") === "si" || val(formData, "tipo") === "reventa" || val(formData, "seccion") === "distribucion";
 }
 
 /** Alta de un producto del catálogo. */
@@ -257,8 +262,8 @@ export async function crearProducto(formData: FormData) {
       tipo: val(formData, "tipo") === "reventa" ? "reventa" : "propio",
       seccion: ["propio", "distribucion", "ruta", "promo"].includes(val(formData, "seccion")) ? val(formData, "seccion") : "propio",
       // Distribución/reventa = solo Local (se ocultan de vendedor, bodega y producción; quedan en el panel).
-      soloLocal: formData.get("soloLocal") === "si" || val(formData, "tipo") === "reventa" || val(formData, "seccion") === "distribucion",
-      publicarTienda: formData.get("publicarTienda") === "si",
+      soloLocal: esSoloLocal(formData),
+      publicarTienda: formData.get("publicarTienda") === "si" && !esSoloLocal(formData),
       stockMinimo: Math.max(0, Math.floor(Number(val(formData, "stockMinimo")) || 0)),
       descripcion: val(formData, "descripcion") || null,
       fotoUrl: String(formData.get("fotoUrl") ?? "").trim() || null,
@@ -302,6 +307,7 @@ export async function actualizarProducto(formData: FormData) {
   const nombre = val(formData, "nombre");
   const linea = val(formData, "linea");
   if (!id || !nombre || !linea) return;
+  const antes = await prisma.producto.findUnique({ where: { id }, select: { publicarTienda: true } });
 
   await prisma.producto.update({
     where: { id },
@@ -316,8 +322,9 @@ export async function actualizarProducto(formData: FormData) {
       tipo: val(formData, "tipo") === "reventa" ? "reventa" : "propio",
       seccion: ["propio", "distribucion", "ruta", "promo"].includes(val(formData, "seccion")) ? val(formData, "seccion") : "propio",
       // Distribución/reventa = solo Local (se ocultan de vendedor, bodega y producción; quedan en el panel).
-      soloLocal: formData.get("soloLocal") === "si" || val(formData, "tipo") === "reventa" || val(formData, "seccion") === "distribucion",
-      publicarTienda: formData.get("publicarTienda") === "si",
+      soloLocal: esSoloLocal(formData),
+      // Lo del local no va en la página; lo que ya estaba publicado no se saca solo.
+      publicarTienda: formData.get("publicarTienda") === "si" && (!esSoloLocal(formData) || Boolean(antes?.publicarTienda)),
       stockMinimo: Math.max(0, Math.floor(Number(val(formData, "stockMinimo")) || 0)),
       descripcion: val(formData, "descripcion") || null,
       fotoUrl: String(formData.get("fotoUrl") ?? "").trim() || null,

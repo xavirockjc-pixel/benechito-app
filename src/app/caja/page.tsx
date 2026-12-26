@@ -11,7 +11,7 @@ import { turnoCajaVecinaHoy } from "@/lib/dominio/caja-vecina-hoy";
 import AbrirCajaVecinaForm from "./vecina/AbrirCajaVecinaForm";
 import { pagoDelTurno } from "@/lib/dominio/caja-turno";
 import BotonEnviar from "@/app/_shared/BotonEnviar";
-import { ESCALONES_LOCAL } from "@/lib/dominio/precios";
+import { SE_VE_EN_CAJA, escalerasCaja } from "@/lib/dominio/catalogo-caja";
 import { promosQueAlcanzan } from "@/lib/dominio/venta-local";
 import { fotoDeCaja, fotoProducto } from "@/lib/dominio/fotos-producto";
 import CajaPOS from "./CajaPOS";
@@ -63,9 +63,8 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
   const salaUbic = (await prisma.ubicacion.findFirst({ where: { tipo: "sala" } })) ?? (await prisma.ubicacion.findFirst());
 
   const [prods, precios, stockSala, ventas, clientes, movsCaja, nOtrasAbiertas] = await Promise.all([
-    // Catálogo del LOCAL: todo lo activo salvo los productos de la sección ruta (del vendedor)
-    // y las promos que en la página siguen como "Pronto".
-    prisma.producto.findMany({ where: { activo: true, ocultoCaja: false, seccion: { not: "ruta" }, NOT: { seccion: "promo", tiendaPronto: true } }, orderBy: { nombre: "asc" } }),
+    // Todo lo que vende la página, siempre, y además lo propio del local.
+    prisma.producto.findMany({ where: SE_VE_EN_CAJA, orderBy: { nombre: "asc" } }),
     prisma.precioProducto.findMany({ include: { lista: { select: { canal: true } } } }),
     salaUbic ? prisma.stock.findMany({ where: { ubicacionId: salaUbic.id } }) : Promise.resolve([]),
     prisma.venta.findMany({
@@ -82,49 +81,19 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
     otrasCajasAbiertas(sesion.id),
   ]);
 
-  // Precio neto por producto → canal → { base (cantMin 1) y tramos por volumen }.
-  type Escalon = { desde: number; precio: number };
-  const porCanal: Record<string, Record<string, { base?: number; tramos: Escalon[] }>> = {};
-  for (const p of precios) {
-    const canal = p.lista.canal;
-    const m = (porCanal[p.productoId] ??= {});
-    const e = (m[canal] ??= { tramos: [] });
-    const neto = Number(p.precio) - Number(p.descuento ?? 0);
-    if (p.cantidadMinima <= 1) e.base = neto;
-    else e.tramos.push({ desde: p.cantidadMinima, precio: neto });
-  }
-
-  // Escalera del LOCAL por cantidad: unitario/minorista/mayorista + tramos por volumen (lista Sala).
-  const escaleraLocal = (pid: string): { desde: number; precio: number; label: string }[] => {
-    const canales = porCanal[pid] ?? {};
-    const escalones: { desde: number; precio: number; label: string }[] = [];
-    for (const esc of ESCALONES_LOCAL) {
-      const base = canales[esc.perfil]?.base;
-      if (base != null) escalones.push({ desde: esc.desde, precio: base, label: esc.label });
-    }
-    for (const t of canales.sala?.tramos ?? []) escalones.push({ desde: t.desde, precio: t.precio, label: `Por ${t.desde}` });
-    return escalones.sort((a, b) => a.desde - b.desde || b.precio - a.precio);
-  };
-
-  // Las promos tienen precio solo en la lista de la página (web): el local cobra el mismo.
-  const escaleraPromo = (pid: string) => {
-    const web = porCanal[pid]?.web;
-    return web?.base != null ? [{ desde: 1, precio: web.base, label: "Precio de la página" }] : [];
-  };
-
+  const escaleraDe = escalerasCaja(precios);
   const stockDe = new Map(stockSala.map((s) => [s.productoId, s.cantidad]));
   const stockPorSku = new Map(prods.flatMap((p) => (p.sku ? [[p.sku, stockDe.get(p.id) ?? 0] as const] : [])));
 
   const productos = prods.map((p) => {
     const promo = p.seccion === "promo";
-    const escalera = escaleraLocal(p.id);
     return {
       id: p.id,
       nombre: promo ? p.nombre : nombreCorto(p.nombre, p.formato),
       formato: p.formato,
       promo,
       seccion: seccionDe(p),
-      escalera: promo && escalera.length === 0 ? escaleraPromo(p.id) : escalera,
+      escalera: escaleraDe(p),
       // De una promo se muestra cuántas alcanzan con lo que trae.
       stock: promosQueAlcanzan(p.componentesPromo, stockPorSku) ?? stockDe.get(p.id) ?? 0,
       fotoUrl: fotoDeCaja(p),

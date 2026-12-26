@@ -106,7 +106,7 @@ export async function CamposProducto({ p }: { p?: Producto }) {
       <label className="flex items-start gap-3 self-end pb-2 text-sm font-semibold text-navy sm:col-span-2">
         <input type="checkbox" name="publicarTienda" value="si" defaultChecked={p ? p.publicarTienda : false} className="mt-0.5 h-5 w-5 accent-azul" />
         <span>
-          🛒 Publicar en la tienda online <span className="font-normal text-choco-2">— aparece en /tienda con su foto y su precio de la lista Web. Necesita precio cargado.</span>
+          🛒 Publicar en la tienda online <span className="font-normal text-choco-2">— aparece en /tienda con su foto y su precio de la lista Web. Necesita precio cargado. Lo que es solo del local no se publica.</span>
         </span>
       </label>
 

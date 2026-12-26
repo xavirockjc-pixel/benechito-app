@@ -3,6 +3,7 @@
 
 import { Prisma } from "@prisma/client";
 import { fotoDeCaja } from "@/lib/dominio/fotos-producto";
+import { PRODUCTOS_LOCAL, vendeLaPagina } from "@/lib/dominio/catalogo-caja";
 import { prisma } from "@/lib/prisma";
 import {
   MEDIOS_COMPRA, TIPOS_DOC, UNIDADES_INSUMO, categoriaInsumo, claveDocumento, factorAlTotal, lineaReventa,
@@ -34,7 +35,7 @@ export type LineaPropuesta = {
 
 export async function opcionesCompra(): Promise<{ productos: Opcion[]; insumos: OpcionInsumo[]; proveedores: string[] }> {
   const [productos, insumos, docs] = await Promise.all([
-    prisma.producto.findMany({ where: { activo: true, seccion: { notIn: ["ruta", "promo"] } }, orderBy: { nombre: "asc" }, select: { id: true, nombre: true, formato: true } }),
+    prisma.producto.findMany({ where: PRODUCTOS_LOCAL, orderBy: { nombre: "asc" }, select: { id: true, nombre: true, formato: true } }),
     prisma.materiaPrima.findMany({ where: { activo: true }, orderBy: { nombre: "asc" }, select: { id: true, nombre: true, unidad: true } }),
     prisma.documentoCompra.findMany({ distinct: ["proveedorClave"], orderBy: { createdAt: "desc" }, take: 40, select: { proveedor: true } }),
   ]);
@@ -313,7 +314,7 @@ export async function enCamino() {
   const [alias, sabores, productos] = await Promise.all([
     prisma.aliasCompra.findMany({ where: { proveedorClave: PROVEEDOR_FABRICA } }),
     prisma.sabor.findMany({ where: { id: { in: deSabor.map((e) => e.refId) } }, select: { id: true, linea: true } }),
-    prisma.producto.findMany({ where: { activo: true, seccion: { notIn: ["ruta", "promo"] } }, orderBy: { nombre: "asc" }, select: { id: true, linea: true } }),
+    prisma.producto.findMany({ where: PRODUCTOS_LOCAL, orderBy: { nombre: "asc" }, select: { id: true, linea: true } }),
   ]);
   const aliasDe = new Map(alias.map((a) => [a.textoClave, a.productoId]));
   const lineaDe = new Map(sabores.map((x) => [x.id, x.linea]));
@@ -376,7 +377,7 @@ export async function stockDelLocal(): Promise<FilaStock[]> {
   if (!sala) return [];
   const desde = new Date(); desde.setHours(0, 0, 0, 0);
   const [productos, stock, movs] = await Promise.all([
-    prisma.producto.findMany({ where: { activo: true, seccion: { notIn: ["ruta", "promo"] } }, orderBy: [{ linea: "asc" }, { nombre: "asc" }], select: { id: true, nombre: true, formato: true, fotoUrl: true, fotoCaja: true, ocultoCaja: true, tipo: true, stockMinimo: true, costo: true } }),
+    prisma.producto.findMany({ where: PRODUCTOS_LOCAL, orderBy: [{ linea: "asc" }, { nombre: "asc" }], select: { id: true, nombre: true, formato: true, fotoUrl: true, fotoCaja: true, ocultoCaja: true, publicarTienda: true, tiendaPronto: true, tipo: true, stockMinimo: true, costo: true } }),
     prisma.stock.findMany({ where: { ubicacionId: sala.id } }),
     prisma.movimientoStock.findMany({ where: { fecha: { gte: desde }, OR: [{ ubicacionDestinoId: sala.id }, { ubicacionOrigenId: sala.id }] }, orderBy: { fecha: "desc" } }),
   ]);
@@ -396,7 +397,7 @@ export async function stockDelLocal(): Promise<FilaStock[]> {
     porProducto.set(m.productoId, f);
   }
   // Lo que quitaron de la Caja y ya no queda no se lista; si aún queda algo, se sigue viendo.
-  return productos.filter((p) => !p.ocultoCaja || (stockDe.get(p.id)?.cantidad ?? 0) > 0 || porProducto.has(p.id)).map((p) => {
+  return productos.filter((p) => !p.ocultoCaja || vendeLaPagina(p) || (stockDe.get(p.id)?.cantidad ?? 0) > 0 || porProducto.has(p.id)).map((p) => {
     const s = stockDe.get(p.id), f = porProducto.get(p.id);
     return {
       id: p.id, fotoUrl: fotoDeCaja(p), nombre: nombreCorto(p.nombre, p.formato), propio: p.tipo === "propio", cantidad: s?.cantidad ?? 0, contado: Boolean(s?.contadoEn),
