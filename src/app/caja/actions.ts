@@ -107,10 +107,13 @@ export async function abrirCaja(formData: FormData) {
   revalidatePath("/caja");
 }
 
-/** Venta de mostrador: crea venta pagada, descuenta stock de la sala y la liga a la caja. */
+/**
+ * Venta de mostrador: crea venta pagada, descuenta stock de la sala y la liga a la caja.
+ * Solo entra si eligieron cómo paga y apretaron Confirmar: un Enter o un toque de más no vende.
+ */
 export async function venderCaja(formData: FormData) {
-  const medio = String(formData.get("medio") ?? "efectivo").trim();
-  if (!(MEDIOS_PAGO as readonly string[]).includes(medio)) return;
+  const medio = String(formData.get("medio") ?? "").trim();
+  if (!(MEDIOS_PAGO as readonly string[]).includes(medio) || formData.get("confirmado") !== "si") return;
 
   const sesion = await sesionAbierta();
   if (!sesion) return; // no se vende sin caja abierta

@@ -277,13 +277,15 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
             <input type="hidden" name="items" id="posxItems" defaultValue="[]" />
             <input type="hidden" name="descuento" id="posxDescuentoHidden" defaultValue="0" />
             <input type="hidden" name="volver" defaultValue="/caja/pos" />
-            {/* Cada botón cobra al tiro con su medio de pago (sin lista que venga marcada). */}
+            {/* Se elige cómo paga y recién ahí se puede confirmar: nada viene marcado. */}
+            <input type="hidden" name="medio" id="posxMedio" defaultValue="" />
             <p className="posx-paga" id="posxPaga">Toca productos para vender</p>
             <div className="posx-medios">
-              <button type="submit" name="medio" value="efectivo" className="posx-medio posx-medio-ef" disabled><i>💵</i>Efectivo</button>
-              <button type="submit" name="medio" value="debito" className="posx-medio posx-medio-tj" disabled><i>💳</i>Tarjeta</button>
-              <button type="submit" name="medio" value="transferencia" className="posx-medio posx-medio-tr" disabled><i>📲</i>Transferencia</button>
+              <button type="button" data-medio="efectivo" className="posx-medio posx-medio-ef" disabled><i>💵</i>Efectivo</button>
+              <button type="button" data-medio="debito" className="posx-medio posx-medio-tj" disabled><i>💳</i>Tarjeta</button>
+              <button type="button" data-medio="transferencia" className="posx-medio posx-medio-tr" disabled><i>📲</i>Transferencia</button>
             </div>
+            <button type="submit" name="confirmado" value="si" className="posx-btn-primary posx-confirmar" id="posxConfirmar" disabled>Elige cómo paga</button>
           </form>
           <button type="button" className="posx-btn-vaciar" id="posxVaciar">Vaciar venta</button>
         </div>
@@ -472,6 +474,7 @@ const POS_SCRIPT = `
     for (var mi=0; mi<medios.length; mi++){
       if (t.n === 0){ medios[mi].setAttribute('disabled','disabled'); } else { medios[mi].removeAttribute('disabled'); }
     }
+    if (t.n === 0){ elegirMedio(''); } else { pintarMedio(); }
     var paga = document.getElementById('posxPaga');
     if (paga){ paga.textContent = t.n === 0 ? 'Toca productos para vender' : '¿Cómo paga los ' + fmt(t.total) + '?'; }
     // Burbuja con cuántos van de cada producto.
@@ -483,6 +486,21 @@ const POS_SCRIPT = `
       btns[bi].className = l2 ? 'posx-pbtn posx-pbtn-on' : 'posx-pbtn';
     }
   }
+
+  // Cómo paga: se marca uno y Confirmar se prende. Sin eso no se vende.
+  function pintarMedio(){
+    var m = document.getElementById('posxMedio').value;
+    var bs = document.getElementsByClassName('posx-medio'); var nombre = '';
+    for (var i=0;i<bs.length;i++){
+      var es = m !== '' && bs[i].getAttribute('data-medio') === m;
+      bs[i].className = bs[i].className.replace(/ posx-medio-on| posx-medio-off/g, '') + (es ? ' posx-medio-on' : (m !== '' ? ' posx-medio-off' : ''));
+      if (es){ nombre = m === 'efectivo' ? 'efectivo' : (m === 'debito' ? 'tarjeta' : 'transferencia'); }
+    }
+    var c = document.getElementById('posxConfirmar');
+    c.textContent = nombre ? 'Confirmar ' + fmt(totales().total) + ' en ' + nombre : 'Elige cómo paga';
+    if (nombre){ c.removeAttribute('disabled'); } else { c.setAttribute('disabled','disabled'); }
+  }
+  function elegirMedio(m){ document.getElementById('posxMedio').value = m; pintarMedio(); }
 
   function itemsParaEnviar(){
     var keys = cartKeys(); var arr = [];
@@ -582,7 +600,7 @@ const POS_SCRIPT = `
   var barra = document.getElementById('posxBarra');
   if (barra){ barra.addEventListener('click', function(ev){ if (ev.target === barra || (ev.target && String(ev.target.className).indexOf('posx-barra-info')!==-1) || (ev.target && ev.target.parentNode===barra)) { abrir('posxCarrito'); } }); }
   var cerrarCarrito = document.getElementById('posxCerrarCarrito');
-  if (cerrarCarrito){ cerrarCarrito.addEventListener('click', function(){ cerrar('posxCarrito'); }); }
+  if (cerrarCarrito){ cerrarCarrito.addEventListener('click', function(){ cerrar('posxCarrito'); elegirMedio(''); }); }
   var vaciarBtn = document.getElementById('posxVaciar');
   if (vaciarBtn){ vaciarBtn.addEventListener('click', vaciar); }
 
@@ -619,6 +637,15 @@ const POS_SCRIPT = `
     });
   }
 
+  var mediosCont = document.getElementById('posxForm');
+  if (mediosCont){
+    mediosCont.addEventListener('click', function(ev){
+      var t = ev.target;
+      while (t && t !== mediosCont && !(t.getAttribute && t.getAttribute('data-medio'))){ t = t.parentNode; }
+      if (t && t !== mediosCont && !t.disabled){ elegirMedio(t.getAttribute('data-medio')); }
+    });
+  }
+
   // Al enviar la venta: asegurar datos actualizados en los hidden.
   var form = document.getElementById('posxForm');
   if (form){
@@ -626,7 +653,7 @@ const POS_SCRIPT = `
     form.addEventListener('submit', function(ev){
       var t = totales();
       // Sin productos, o ya se está guardando (doble toque): no se envía.
-      if (t.n === 0 || enviando){ ev.preventDefault(); return; }
+      if (t.n === 0 || enviando || document.getElementById('posxMedio').value === ''){ ev.preventDefault(); return; }
       enviando = true;
       document.getElementById('posxItems').value = JSON.stringify(itemsParaEnviar());
       document.getElementById('posxDescuentoHidden').value = String(t.desc);
