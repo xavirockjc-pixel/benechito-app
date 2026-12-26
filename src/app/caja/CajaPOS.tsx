@@ -455,7 +455,10 @@ function Elegir({ p, van, activo, tocar }: { p: Prod; van?: number; activo: bool
   );
 }
 
-/** Las cantidades de un producto en orden, cada una con su imagen y lo que cuesta. Cada toque suma esa cantidad. */
+/**
+ * Las cantidades de un producto en orden, cada una con su imagen y lo que cuesta. Cada toque suma esa cantidad.
+ * Para una cantidad intermedia (55, 60, 99, 250) se escribe o se suman sueltos: todo sale al precio del tramo que alcanza.
+ */
 function Cantidades({ p, linea, sumar, cantidad }: { p: Prod; linea?: { cantidad: number; precioUnit: number }; sumar: (n: number) => void; cantidad: (n: number) => void }) {
   const ultimo = useRef({ n: 0, t: 0 });
   // Un doble toque sin querer en una caja no suma dos.
@@ -464,14 +467,23 @@ function Cantidades({ p, linea, sumar, cantidad }: { p: Prod; linea?: { cantidad
     <section aria-label={`Cantidades de ${p.nombre}`}>
       <div className="mb-2 flex min-h-[48px] items-center justify-between gap-3">
         <h3 className="min-w-0 text-lg leading-tight">{p.nombre}<span className={`block text-sm font-bold ${p.stock > 0 ? "text-slate-500" : "text-[#8a4a00] dark:text-[#ffc27a]"}`}>{p.stock > 0 ? `Quedan ${miles(p.stock)}` : "No queda"}</span></h3>
-        {linea && (
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button type="button" aria-label={`Menos ${p.nombre}`} onClick={() => sumar(-1)} className="l-op w-11 !px-0 text-xl">−</button>
-            <Numero etiqueta={`Cuántos ${p.nombre}`} valor={linea.cantidad} alCambiar={cantidad} className="l-in !w-[70px] !px-1 text-center" />
-            <button type="button" aria-label={`Más ${p.nombre}`} onClick={() => sumar(1)} className="l-op w-11 !px-0 text-xl">+</button>
-            <button type="button" aria-label={`Sacar ${p.nombre}`} onClick={() => cantidad(0)} className="-mr-2 grid h-11 w-9 place-items-center rounded-full text-red-700 active:bg-red-50 dark:text-red-300"><Equis /></button>
-          </div>
-        )}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {linea && <button type="button" aria-label={`Menos ${p.nombre}`} onClick={() => sumar(-1)} className="l-op w-11 !px-0 text-xl">−</button>}
+          <Numero etiqueta={`Cuántos ${p.nombre}`} valor={linea?.cantidad ?? 0} vacio="Otra cantidad" alCambiar={linea ? cantidad : sumar} className={`l-in !px-1 text-center ${linea ? "!w-[70px]" : "!w-[142px]"}`} />
+          {linea && <button type="button" aria-label={`Más ${p.nombre}`} onClick={() => sumar(1)} className="l-op w-11 !px-0 text-xl">+</button>}
+          {linea && <button type="button" aria-label={`Sacar ${p.nombre}`} onClick={() => cantidad(0)} className="-mr-2 grid h-11 w-9 place-items-center rounded-full text-red-700 active:bg-red-50 dark:text-red-300"><Equis /></button>}
+        </div>
+      </div>
+      {/* Siempre ocupa lo mismo: al marcar, las cantidades no se corren bajo el dedo. */}
+      <div className="mb-3 flex h-[50px] items-center justify-between gap-2">
+        {linea ? (
+          <>
+            <p role="status" className="min-w-0 leading-tight"><b className="l-num block text-2xl leading-none text-[#0f5e9c] dark:text-[#8ccbf5]">{fmtCLP(linea.precioUnit * linea.cantidad)}</b><span className="text-[15px] font-bold text-slate-500">{miles(linea.cantidad)} a {fmtCLP(linea.precioUnit)}</span></p>
+            <div role="group" aria-label="Sumar sueltos" className="flex shrink-0 gap-1.5">
+              {[5, 10, 20].map((n) => <button key={n} type="button" aria-label={`Sumar ${n} ${p.nombre}`} onClick={() => sumar(n)} className="l-op w-[52px] !px-0">+{n}</button>)}
+            </div>
+          </>
+        ) : <p className="text-[15px] text-slate-500">Toca cuántos lleva o escribe otra cantidad.</p>}
       </div>
       <div className="grid grid-cols-3 gap-2">
         {saltos(p).map((n) => {
@@ -535,12 +547,12 @@ function Ficha({ p, van, tocar, menos }: { p: Prod; van?: number; tocar: () => v
 }
 
 /** Un número que se puede borrar y volver a escribir: mientras está vacío no cambia nada, y al salir vuelve el que había. */
-function Numero({ etiqueta, valor, minimo = 1, autoFocus, alCambiar, alSalir, className }: {
-  etiqueta: string; valor: number; minimo?: number; autoFocus?: boolean; alCambiar: (n: number) => void; alSalir?: () => void; className: string;
+function Numero({ etiqueta, valor, minimo = 1, vacio, autoFocus, alCambiar, alSalir, className }: {
+  etiqueta: string; valor: number; minimo?: number; /** lo que dice cuando todavía no hay ninguno */ vacio?: string; autoFocus?: boolean; alCambiar: (n: number) => void; alSalir?: () => void; className: string;
 }) {
   const [texto, setTexto] = useState<string | null>(null);
   return (
-    <input type="number" min={minimo} step="1" inputMode="numeric" autoFocus={autoFocus} aria-label={etiqueta} value={texto ?? String(valor)} onFocus={(e) => e.target.select()}
+    <input type="number" min={minimo} step="1" inputMode="numeric" autoFocus={autoFocus} aria-label={etiqueta} placeholder={vacio} value={texto ?? (vacio && !valor ? "" : String(valor))} onFocus={(e) => e.target.select()}
       onChange={(e) => { setTexto(e.target.value); const n = Number(e.target.value); if (e.target.value !== "" && n >= minimo) alCambiar(n); }}
       onBlur={() => { setTexto(null); alSalir?.(); }} className={className} />
   );
