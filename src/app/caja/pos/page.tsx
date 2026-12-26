@@ -1,4 +1,4 @@
-import { cantidadesDe, ordenCaja } from "@/lib/dominio/cantidades-caja";
+import { cantidadesDe, familiaDe, ordenCaja } from "@/lib/dominio/cantidades-caja";
 import { SE_VE_EN_CAJA, escalerasCaja, CANAL_CAJA } from "@/lib/dominio/catalogo-caja";
 import { SECCIONES, seccionDe, seccionPorId } from "@/lib/dominio/secciones-local";
 import { prisma } from "@/lib/prisma";
@@ -172,6 +172,7 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
       linea: p.linea,
       precios: p.precios,
       cant: p.cantidades,
+      fam: familiaDe(p.nombre),
       stock: p.stock,
     })),
     listaInicial: listaSalaId,
@@ -404,6 +405,14 @@ const POS_SCRIPT = `
     for (var i=0;i<t.length;i++){ if ((cant || 1) >= t[i][0]){ v = t[i][1]; } }
     return Number(v) || 0;
   }
+  // Los de una familia con la misma escala se suman para el precio: 50 surtidos y 10 tradicionales son 60.
+  function escala(l){ return JSON.stringify((byId[l.id].precios || {})[l.lista] || []); }
+  function juntos(l){
+    var f = byId[l.id].fam; var keys = cartKeys(); var n = 0;
+    for (var i=0;i<keys.length;i++){ var o = cart[keys[i]]; if (o === l || (f && byId[o.id].fam === f && escala(o) === escala(l))){ n += o.cantidad; } }
+    return n;
+  }
+  function precios(){ var keys = cartKeys(); for (var i=0;i<keys.length;i++){ var l = cart[keys[i]]; l.precioUnit = precioDe(byId[l.id], juntos(l), l.lista); } }
   function cartKeys(){ return Object.keys(cart); }
 
   // --- Refrescar precios visibles al cambiar de lista ---
@@ -426,10 +435,10 @@ const POS_SCRIPT = `
     var cur = cart[id];
     var cant = (cur ? cur.cantidad : 0) + n;
     if (cant <= 0){ delete cart[id]; }
-    else { var li = cur ? cur.lista : listaId; cart[id] = { id: id, cantidad: cant, lista: li, precioUnit: precioDe(p, cant, li) }; }
-    renderCart();
+    else { var li = cur ? cur.lista : listaId; cart[id] = { id: id, cantidad: cant, lista: li, precioUnit: 0 }; }
+    precios(); renderCart();
   }
-  function quitar(id){ delete cart[id]; renderCart(); }
+  function quitar(id){ delete cart[id]; precios(); renderCart(); }
   // Dejar justo 1, 10, 25, 50... de un toque.
   function saltos(p, l){
     var c = (p && p.cant) || []; if (c.length < 2){ return ''; }
