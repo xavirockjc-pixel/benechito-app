@@ -13,7 +13,7 @@ import { pagoDelTurno } from "@/lib/dominio/caja-turno";
 import BotonEnviar from "@/app/_shared/BotonEnviar";
 import { ESCALONES_LOCAL } from "@/lib/dominio/precios";
 import { promosQueAlcanzan } from "@/lib/dominio/venta-local";
-import { fotoCorta, fotoProducto } from "@/lib/dominio/fotos-producto";
+import { fotoDeCaja, fotoProducto } from "@/lib/dominio/fotos-producto";
 import CajaPOS from "./CajaPOS";
 import AbrirCajaEfectivo from "./AbrirCajaEfectivo";
 import MovCajaLocalForm from "./MovCajaLocalForm";
@@ -21,7 +21,7 @@ import RetirosDepto from "@/app/_shared/RetirosDepto";
 
 export const dynamic = "force-dynamic";
 
-export default async function CajaPage({ searchParams }: { searchParams?: Promise<{ error?: string; seccion?: string; nuevo?: string; ya?: string }> }) {
+export default async function CajaPage({ searchParams }: { searchParams?: Promise<{ error?: string; seccion?: string; nuevo?: string; ya?: string; vendido?: string }> }) {
   const sp = (await searchParams) ?? {};
   const sesion = await sesionAbierta();
 
@@ -65,12 +65,12 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
   const [prods, precios, stockSala, ventas, clientes, movsCaja, nOtrasAbiertas] = await Promise.all([
     // Catálogo del LOCAL: todo lo activo salvo los productos de la sección ruta (del vendedor)
     // y las promos que en la página siguen como "Pronto".
-    prisma.producto.findMany({ where: { activo: true, seccion: { not: "ruta" }, NOT: { seccion: "promo", tiendaPronto: true } }, orderBy: { nombre: "asc" } }),
+    prisma.producto.findMany({ where: { activo: true, ocultoCaja: false, seccion: { not: "ruta" }, NOT: { seccion: "promo", tiendaPronto: true } }, orderBy: { nombre: "asc" } }),
     prisma.precioProducto.findMany({ include: { lista: { select: { canal: true } } } }),
     salaUbic ? prisma.stock.findMany({ where: { ubicacionId: salaUbic.id } }) : Promise.resolve([]),
     prisma.venta.findMany({
       where: { sesionCajaId: sesion.id },
-      include: { pagos: true, negocio: { select: { nombreNegocio: true } }, items: { include: { producto: { select: { fotoUrl: true, nombre: true } } } } },
+      include: { pagos: true, negocio: { select: { nombreNegocio: true } }, items: { include: { producto: { select: { id: true, fotoUrl: true, fotoCaja: true, nombre: true } } } } },
       orderBy: { fecha: "desc" },
     }),
     prisma.negocio.findMany({
@@ -127,7 +127,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
       escalera: promo && escalera.length === 0 ? escaleraPromo(p.id) : escalera,
       // De una promo se muestra cuántas alcanzan con lo que trae.
       stock: promosQueAlcanzan(p.componentesPromo, stockPorSku) ?? stockDe.get(p.id) ?? 0,
-      fotoUrl: fotoCorta(p.id, p.fotoUrl),
+      fotoUrl: fotoDeCaja(p),
     };
   });
   // Primero lo que más se ha vendido hoy, después lo que hay en stock.
@@ -135,11 +135,12 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
   for (const v of ventas) for (const it of v.items) if (it.productoId) vendidoHoy.set(it.productoId, (vendidoHoy.get(it.productoId) ?? 0) + it.cantidad);
   productos.sort((a, b) => (vendidoHoy.get(b.id) ?? 0) - (vendidoHoy.get(a.id) ?? 0) || Number(b.stock > 0) - Number(a.stock > 0) || a.nombre.localeCompare(b.nombre, "es"));
 
+  // Venta recién cobrada: se confirma aquí mismo, sin pasar por otra pantalla.
+  const recien = sp.vendido ? ventas.find((v) => v.id === sp.vendido) : undefined;
   const nuevo = productos.find((p) => p.id === (sp.nuevo ?? sp.ya));
 
   const totalVendido = ventas.reduce((s, v) => s + Number(v.total), 0);
   const nVentas = ventas.length;
-  const conFoto = prods.filter((p) => p.fotoUrl).length;
 
   // Totales por medio de pago (lo que se va sumando solo): efectivo / transferencia / débito / otros.
   // Solo la plata que entró en ESTE turno (un fiado pagado otro día no es de este cajón).
@@ -162,7 +163,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
     for (const it of v.items) {
       const key = it.productoId ?? it.nombre;
       const nombreLimpio = it.producto?.nombre ?? it.nombre;
-      const row = porProducto.get(key) ?? { nombre: nombreLimpio, fotoUrl: it.productoId ? fotoCorta(it.productoId, it.producto?.fotoUrl ?? null) : null, cantidad: 0, total: 0, precios: new Set<number>() };
+      const row = porProducto.get(key) ?? { nombre: nombreLimpio, fotoUrl: it.producto ? fotoDeCaja(it.producto) : null, cantidad: 0, total: 0, precios: new Set<number>() };
       row.cantidad += it.cantidad;
       row.total += it.cantidad * Number(it.precioUnit);
       row.precios.add(Number(it.precioUnit));
@@ -185,14 +186,12 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
         </Link>
       )}
 
-      <div className="flex items-center justify-between gap-3">
-        <h1>Nueva venta</h1>
-        <Link href="/caja/cierre" className="rounded-xl border-2 border-slate-300 px-4 py-2 font-extrabold">Cerrar caja</Link>
-      </div>
+      <h1 className="sr-only">Nueva venta</h1>
 
       {nuevo && <p role="status" className="rounded-2xl bg-[#dff4e6] px-4 py-3 font-bold text-[#125c30]">{nuevo.nombre} {sp.nuevo ? "quedó en" : "ya estaba en"} {seccionPorId(nuevo.seccion)?.nombre}.</p>}
 
-      <CajaPOS productos={productos} clientes={clientes} errorFactura={sp.error === "factura"} seccionInicial={sp.seccion ?? ""} />
+      <CajaPOS productos={productos} clientes={clientes} errorFactura={sp.error === "factura"} seccionInicial={sp.seccion ?? ""}
+        vendido={recien?.id} aviso={recien ? `✓ Venta guardada: ${fmtCLP(Number(recien.total))} ${recien.pagos[0]?.medio === "otro" ? "con otro medio" : `en ${(medioPagoLabel[recien.pagos[0]?.medio ?? ""] ?? "efectivo").toLowerCase()}`}` : ""} />
 
       <RetirosDepto destino="local" acento="#1479c4" />
 
@@ -229,7 +228,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
 
         {ventas.length > 0 && (
           <details className="l-mas mt-3 border-t border-slate-200 pt-3">
-            <summary>Ventas, y corregir una</summary>
+            <summary>Ventas y comprobantes</summary>
             <ul className="mt-2 divide-y divide-slate-200">
               {ventas.slice(0, 40).map((v) => {
                 const medio = v.pagos[0]?.medio ?? "";
@@ -246,12 +245,13 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
                         <ul className="space-y-1.5">
                           {v.items.map((it) => (
                             <li key={it.id} className="flex items-center gap-2">
-                              <ProdFoto fotoUrl={it.productoId ? fotoCorta(it.productoId, it.producto?.fotoUrl ?? null) : null} nombre={it.producto?.nombre ?? it.nombre} small />
+                              <ProdFoto fotoUrl={it.producto ? fotoDeCaja(it.producto) : null} nombre={it.producto?.nombre ?? it.nombre} small />
                               <span className="min-w-0 flex-1 truncate">{it.producto?.nombre ?? it.nombre}</span>
                               <span className="shrink-0 text-sm text-slate-500">{it.cantidad} × {fmtCLP(Number(it.precioUnit))}</span>
                             </li>
                           ))}
                         </ul>
+                        <Link href={`/caja/comprobante/${v.id}`} className="mt-2 inline-block py-2 font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Mandar el comprobante</Link>
                         <CorregirVenta ventaId={v.id} medioActual={medio} />
                       </div>
                     </details>
@@ -275,10 +275,10 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
             ))}
           </ul>
         </details>
+        <Link href="/caja/cierre" className="l-g mt-4">Cerrar caja</Link>
       </section>
 
       <MovCajaLocalForm />
-      <Link href="/caja/fotos" className="block text-center font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Poner fotos a los productos ({conFoto} de {prods.length})</Link>
     </div>
   );
 }

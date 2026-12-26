@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 
 export default async function NuevoProductoPage({ searchParams }: { searchParams: Promise<{ nombre?: string; seccion?: string }> }) {
   const sp = await searchParams;
-  const prods = await prisma.producto.findMany({ where: { activo: true, seccion: { not: "ruta" } }, select: { nombre: true, formato: true } });
+  const prods = await prisma.producto.findMany({ where: { activo: true, seccion: { not: "ruta" } }, select: { nombre: true, formato: true, ocultoCaja: true } });
+  const nombres = (oculto: boolean) => prods.filter((p) => p.ocultoCaja === oculto).map((p) => normal(nombreCorto(p.nombre, p.formato)));
   const nombre = (sp.nombre ?? "").trim().slice(0, 80);
 
   return (
@@ -19,7 +20,7 @@ export default async function NuevoProductoPage({ searchParams }: { searchParams
       </div>
       <NuevoProductoCaja
         inicial={{ nombre: nombre.charAt(0).toUpperCase() + nombre.slice(1), seccion: SECCIONES_PRODUCTO.some((s) => s.id === sp.seccion) ? sp.seccion! : "" }}
-        existentes={prods.map((p) => normal(nombreCorto(p.nombre, p.formato)))}
+        existentes={nombres(false)} quitados={nombres(true)}
       />
     </div>
   );

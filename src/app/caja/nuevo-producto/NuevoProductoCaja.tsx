@@ -7,9 +7,10 @@ import { SECCIONES_PRODUCTO, normal, seccionPorNombre } from "@/lib/dominio/secc
 import { agregarProductoCaja } from "../actions";
 import { useDictado } from "../useDictado";
 import { Microfono } from "../DictarVenta";
+import { comprimir } from "../comprimir";
 
 /** Crear un producto del local. Se dicta de una vez y se llenan solos el nombre, el precio, cuántos hay y la sección. */
-export default function NuevoProductoCaja({ inicial, existentes }: { inicial: { nombre: string; seccion: string }; existentes: string[] }) {
+export default function NuevoProductoCaja({ inicial, existentes, quitados }: { inicial: { nombre: string; seccion: string }; existentes: string[]; quitados: string[] }) {
   const [nombre, setNombre] = useState(inicial.nombre);
   const [precio, setPrecio] = useState("");
   const [stock, setStock] = useState("");
@@ -19,7 +20,8 @@ export default function NuevoProductoCaja({ inicial, existentes }: { inicial: { 
   const camRef = useRef<HTMLInputElement>(null), galRef = useRef<HTMLInputElement>(null);
   const seccion = elegida || seccionPorNombre(nombre) || "";
   const repetido = existentes.includes(normal(nombre));
-  const falta = !nombre.trim() ? "Falta el nombre" : repetido ? "Ese producto ya está" : !Number(precio) ? "Falta el precio" : !seccion ? "Falta la sección" : "";
+  const vuelve = quitados.includes(normal(nombre)); // ya existía y lo habían quitado: se devuelve tal como estaba
+  const falta = vuelve ? "" : !nombre.trim() ? "Falta el nombre" : repetido ? "Ese producto ya está" : !Number(precio) ? "Falta el precio" : !seccion ? "Falta la sección" : "";
 
   const { disponible, oyendo, oido, error, dictar } = useDictado((texto) => {
     const p = leerProducto(texto);
@@ -54,7 +56,7 @@ export default function NuevoProductoCaja({ inicial, existentes }: { inicial: { 
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className="font-bold">Precio
-            <input name="precio" required inputMode="numeric" autoComplete="off" placeholder="Pesos" value={precio && Number(precio).toLocaleString("es-CL")} onChange={(e) => setPrecio(e.target.value.replace(/\D/g, ""))} className="l-in mt-1" />
+            <input name="precio" required={!vuelve} inputMode="numeric" autoComplete="off" placeholder="Pesos" value={precio && Number(precio).toLocaleString("es-CL")} onChange={(e) => setPrecio(e.target.value.replace(/\D/g, ""))} className="l-in mt-1" />
           </label>
           <label className="font-bold">Cuántos hay
             <input name="stock" inputMode="numeric" autoComplete="off" value={stock} onChange={(e) => setStock(e.target.value.replace(/\D/g, ""))} className="l-in mt-1" />
@@ -88,30 +90,7 @@ export default function NuevoProductoCaja({ inicial, existentes }: { inicial: { 
         </details>
       </div>
 
-      <BotonEnviar disabled={Boolean(falta)} className="l-b text-xl">{falta || "Agregar"}</BotonEnviar>
+      <BotonEnviar disabled={Boolean(falta)} className="l-b text-xl">{falta || (vuelve ? "Volver a ponerlo" : "Agregar")}</BotonEnviar>
     </form>
   );
-}
-
-/** Redimensiona (lado máx `max`) y comprime a JPEG data URL. */
-function comprimir(file: File, max: number, calidad: number): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        let { width, height } = img;
-        if (width > height && width > max) { height = Math.round((height * max) / width); width = max; }
-        else if (height > max) { width = Math.round((width * max) / height); height = max; }
-        const canvas = document.createElement("canvas");
-        canvas.width = width; canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return reject(new Error("no canvas"));
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL("image/jpeg", calidad));
-      };
-      img.onerror = reject; img.src = String(reader.result);
-    };
-    reader.onerror = reject; reader.readAsDataURL(file);
-  });
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { estadoPedidoLabel, fmtCLP } from "@/lib/dominio/pedidos";
-import { fotoCorta, fotoProducto } from "@/lib/dominio/fotos-producto";
+import { fotoDeCaja, fotoProducto } from "@/lib/dominio/fotos-producto";
 import BotonEnviar from "@/app/_shared/BotonEnviar";
 import { sesionAbierta } from "../actions";
 import { avanzarPedido, cobrarYEntregar, devolverALista, quitarAtrasados, quitarDelLocal, yaEntregado } from "./actions";
@@ -116,7 +116,7 @@ function Ficha({ p, sesion, cuenta }: { p: PedidoLocal; sesion: Sesion; cuenta: 
 
                 <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
                   {p.items.map((it) => {
-                    const foto = fotoProducto(it.producto.nombre, fotoCorta(it.productoId, it.producto.fotoUrl));
+                    const foto = fotoProducto(it.producto.nombre, fotoDeCaja(it.producto));
                     return (
                       <li key={it.id} className="flex items-center gap-3 py-2.5">
                         <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl" style={{ background: foto?.fondo ?? "#d6ecfb" }}>

@@ -6,6 +6,7 @@ import { TIPOS_DOCUMENTO, tipoDocumentoLabel } from "@/lib/dominio/ventas";
 import { afichePromo, fotoProducto } from "@/lib/dominio/fotos-producto";
 import { SECCIONES } from "@/lib/dominio/secciones-local";
 import DictarVenta from "./DictarVenta";
+import BotonEnviar from "@/app/_shared/BotonEnviar";
 import Link from "next/link";
 import { venderCaja } from "./actions";
 
@@ -26,8 +27,9 @@ function escalonActivo(esc: Escalon[], cantidad: number): Escalon | null {
 }
 const precioAuto = (p: Prod, cantidad: number) => escalonActivo(p.escalera, cantidad)?.precio ?? 0;
 
-export default function CajaPOS({ productos, clientes = [], errorFactura = false, seccionInicial = "" }: {
+export default function CajaPOS({ productos, clientes = [], errorFactura = false, seccionInicial = "", vendido = "", aviso = "" }: {
   productos: Prod[]; clientes?: Cliente[]; errorFactura?: boolean; seccionInicial?: string;
+  /** La venta recién guardada y lo que se dice de ella. */ vendido?: string; aviso?: string;
 }) {
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<Record<string, Item>>({});
@@ -38,12 +40,20 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   const [nuevoCliente, setNuevoCliente] = useState(false);
   const [tipoDoc, setTipoDoc] = useState("boleta");
   const [medio, setMedio] = useState("efectivo");
-  const [seccion, setSeccion] = useState(seccionInicial); // vacía = todas, una debajo de la otra
+  const [seccion, setSeccion] = useState(seccionInicial); // vacía = se ven solo las secciones, sin productos
   const [editando, setEditando] = useState(""); // producto cuyo precio se está cambiando
   const [abrirExtras, setAbrirExtras] = useState(errorFactura);
   const ventaRef = useRef<HTMLElement>(null);
   const [ventaALaVista, setVentaALaVista] = useState(false);
   const hayVenta = Object.keys(cart).length > 0;
+  // Tras cobrar se vuelve a esta misma pantalla: la venta anterior se limpia y queda lista para otra.
+  const [ultima, setUltima] = useState(vendido);
+  if (vendido && vendido !== ultima) {
+    setUltima(vendido); setCart({}); setDescuento(""); setCliente(null); setQCliente(""); setNuevoCliente(false);
+    setTipoDoc("boleta"); setMedio("efectivo"); setSeccion(""); setQuery(""); setEditando(""); setAbrirExtras(false);
+  }
+  useEffect(() => { if (ultima) window.scrollTo({ top: 0 }); }, [ultima]);
+  const abrirSeccion = (id: string) => { setSeccion((s) => (s === id ? "" : id)); window.scrollTo({ top: 0 }); };
   useEffect(() => {
     const el = ventaRef.current;
     if (!el) return;
@@ -110,7 +120,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   const abierta = secciones.find((x) => x.id === seccion);
 
   // Líneas: precio unitario automático por cantidad (o el forzado a mano).
-  const lineas = Object.entries(cart).map(([id, it]) => {
+  const lineas = Object.entries(cart).filter(([id]) => porId.has(id)).map(([id, it]) => {
     const p = porId.get(id)!;
     const auto = escalonActivo(p.escalera, it.cantidad);
     const precioUnit = it.precioManual ?? auto?.precio ?? 0;
@@ -141,45 +151,38 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar" aria-label="Buscar producto" className="l-in min-w-0 flex-1" />
         </DictarVenta>
 
-        {!query.trim() && secciones.length > 1 && (
-          <div role="group" aria-label="Secciones" className="l-secciones sticky top-[60px] z-[5] -mx-4 flex gap-2 overflow-x-auto px-4 py-2 lg:mx-0 lg:px-1">
-            {[{ id: "", nombre: "Todo" }, ...secciones].map((x) => (
-              <button key={x.id} type="button" aria-pressed={(abierta?.id ?? "") === x.id} onClick={() => setSeccion(x.id)} className="l-sec">{x.nombre}</button>
+        {/* Se parte por las secciones, sin fotos. Al abrir una pasan a una fila y abajo van solo sus productos. */}
+        {!query.trim() && (
+          <div role="group" aria-label="Secciones" className={abierta ? "l-secciones sticky top-[60px] z-[5] -mx-4 flex gap-2 overflow-x-auto px-4 py-2 lg:mx-0 lg:px-1" : "grid grid-cols-2 gap-3 sm:grid-cols-3"}>
+            {secciones.map((x) => (
+              <button key={x.id} type="button" aria-pressed={abierta?.id === x.id} onClick={() => abrirSeccion(x.id)} className={abierta ? "l-sec" : `l-puerta l-puerta-${x.id}`}>{x.nombre}</button>
             ))}
+            {!abierta && <Link href="/caja/inventario" onClick={guardarVenta} className="l-puerta l-puerta-mas">Productos y fotos</Link>}
           </div>
         )}
 
         {query.trim() ? (
-          resultados.length > 0 ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{resultados.map((p) => <Ficha key={p.id} p={p} van={cart[p.id]?.cantidad} tocar={() => add(p.id)} />)}</div> : (
+          resultados.length > 0 ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{resultados.map((p) => <Ficha key={p.id} p={p} van={cart[p.id]?.cantidad} tocar={() => add(p.id)} menos={() => add(p.id, -1)} />)}</div> : (
             <p className="flex items-center justify-between gap-3">
               <span>No está <b>{query.trim()}</b></span>
               <Link href={`/caja/nuevo-producto?nombre=${encodeURIComponent(query.trim())}`} onClick={guardarVenta} className="shrink-0 font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Agregarlo</Link>
             </p>
           )
-        ) : (abierta ? [abierta] : secciones).map((x) => {
-          const enFila = x.id === "promos" && !abierta;
-          const resto = !enFila && !abierta && x.productos.length > 4;
-          return (
-            <section key={x.id} aria-label={x.nombre}>
-              <div className="flex items-baseline justify-between gap-3">
-                <h2 className="text-xl">{x.nombre}</h2>
-                {resto && <button type="button" onClick={() => { setSeccion(x.id); window.scrollTo({ top: 0 }); }} className="py-1 font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Ver los {x.productos.length}</button>}
-              </div>
-              <div className={enFila ? "mt-2 flex snap-x gap-3 overflow-x-auto p-1" : "mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3"}>
-                {(resto ? x.productos.slice(0, 4) : x.productos).map((p) => p.promo
-                  ? <Afiche key={p.id} p={p} van={cart[p.id]?.cantidad} tocar={() => add(p.id)} clase={enFila ? "w-[44%] max-w-[190px] flex-none snap-start" : ""} />
-                  : <Ficha key={p.id} p={p} van={cart[p.id]?.cantidad} tocar={() => add(p.id)} />)}
-                {abierta && x.id !== "promos" && <Link href={`/caja/nuevo-producto?seccion=${x.id}`} onClick={guardarVenta} className="grid min-h-[150px] place-items-center rounded-[18px] border-2 border-dashed border-slate-300 p-3 text-center font-extrabold text-[#0f5f9c] dark:text-[#8ccbf5]">+ Agregar</Link>}
-              </div>
-            </section>
-          );
-        })}
-        {!query.trim() && !abierta && <Link href="/caja/nuevo-producto" onClick={guardarVenta} className="l-g">+ Agregar un producto</Link>}
+        ) : abierta && (
+          <section aria-label={abierta.nombre} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <h2 className="sr-only">{abierta.nombre}</h2>
+            {abierta.productos.map((p) => p.promo
+              ? <Afiche key={p.id} p={p} van={cart[p.id]?.cantidad} tocar={() => add(p.id)} menos={() => add(p.id, -1)} />
+              : <Ficha key={p.id} p={p} van={cart[p.id]?.cantidad} tocar={() => add(p.id)} menos={() => add(p.id, -1)} />)}
+            {abierta.id !== "promos" && <Link href={`/caja/nuevo-producto?seccion=${abierta.id}`} onClick={guardarVenta} className="grid min-h-[150px] place-items-center rounded-[18px] border-2 border-dashed border-slate-300 p-3 text-center font-extrabold text-[#0f5f9c] dark:text-[#8ccbf5]">+ Agregar</Link>}
+          </section>
+        )}
+        {!query.trim() && abierta && <Link href={`/caja/inventario?seccion=${abierta.id}`} onClick={guardarVenta} className="block py-2 text-center font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">{abierta.id === "promos" ? "Quitar promos" : "Quitar productos o poner fotos"}</Link>}
       </div>
 
       {/* La venta: aparece recién cuando hay algo que cobrar. */}
       {lineas.length > 0 && (
-        <section ref={ventaRef} className="scroll-mt-20 lg:sticky lg:top-20 lg:self-start">
+        <section ref={ventaRef} className="scroll-mb-4 lg:sticky lg:top-20 lg:self-start">
           <div className="flex items-baseline justify-between">
             <h2 className="text-xl">Venta</h2>
             <button type="button" onClick={vaciar} className="py-1 font-bold text-slate-500 underline">Vaciar</button>
@@ -188,8 +191,9 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
             {lineas.map((l) => (
               <li key={l.productoId} className="py-3">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="min-w-0 font-bold leading-tight">{l.nombre}</span>
+                  <span className="min-w-0 flex-1 font-bold leading-tight">{l.nombre}</span>
                   <b className="l-num shrink-0 text-lg">{fmtCLP(l.precioUnit * l.cantidad)}</b>
+                  <button type="button" aria-label={`Quitar ${l.nombre}`} onClick={() => setCantidad(l.productoId, 0)} className="-mr-1 -mt-1.5 grid h-10 w-10 shrink-0 place-items-center rounded-full text-red-700 active:bg-red-50 dark:text-red-300"><Equis /></button>
                 </div>
                 <div className="mt-2 flex items-center gap-2">
                   <button type="button" aria-label={`Uno menos de ${l.nombre}`} onClick={() => add(l.productoId, -1)} className="l-op w-12 px-0 text-xl">−</button>
@@ -277,7 +281,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
               ))}
             </div>
 
-            <button disabled={tipoDoc === "factura" && !cliente && !nuevoCliente} className="l-b text-xl">Cobrar {fmtCLP(total)}</button>
+            <BotonEnviar disabled={tipoDoc === "factura" && !cliente && !nuevoCliente} className="l-b text-xl" enviando="Guardando…">Cobrar {fmtCLP(total)}</BotonEnviar>
           </form>
         </section>
       )}
@@ -288,21 +292,30 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
 
       {/* En el teléfono, la venta queda siempre a un toque. */}
       {lineas.length > 0 && !ventaALaVista && (
-        <button type="button" onClick={() => ventaRef.current?.scrollIntoView({ behavior: "smooth" })}
+        <button type="button" onClick={() => ventaRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })}
           className="fixed inset-x-3 bottom-3 z-40 mx-auto flex max-w-[calc(48rem-1.5rem)] items-center justify-between rounded-2xl bg-[#13293d] px-5 py-3.5 text-white shadow-xl lg:hidden">
           <span className="font-bold">{unidades} {unidades === 1 ? "producto" : "productos"}</span>
-          <span className="l-num text-xl">Ver {fmtCLP(total)}</span>
+          <span className="l-num text-xl">Cobrar {fmtCLP(total)}</span>
         </button>
       )}
+      {aviso && <Guardada key={vendido} texto={aviso} />}
     </div>
   );
 }
 
+/** Confirma la venta recién cobrada y se va sola: no tapa ni mueve nada. */
+function Guardada({ texto }: { texto: string }) {
+  const [ver, setVer] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setVer(false), 6000); return () => clearTimeout(t); }, []);
+  return <div role="status" className="pointer-events-none fixed inset-x-3 bottom-3 z-30 mx-auto max-w-[calc(48rem-1.5rem)]">{ver && <p className="rounded-2xl bg-[#125c30] px-5 py-3.5 text-center text-lg font-bold text-white shadow-xl">{texto}</p>}</div>;
+}
+
 /** Una promo, con el mismo afiche de la página. */
-function Afiche({ p, van, tocar, clase }: { p: Prod; van?: number; tocar: () => void; clase: string }) {
+function Afiche({ p, van, tocar, menos }: { p: Prod; van?: number; tocar: () => void; menos: () => void }) {
   const afiche = afichePromo(p.nombre), precio = precioAuto(p, 1);
   return (
-    <button type="button" onClick={tocar} aria-pressed={Boolean(van)} aria-label={`${p.nombre}, ${fmtCLP(precio)}`} className={`l-promo ${clase}`}>
+    <div className="relative grid">
+    <button type="button" onClick={tocar} aria-pressed={Boolean(van)} aria-label={`${p.nombre}, ${fmtCLP(precio)}`} className="l-promo">
       {afiche
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={afiche.src} alt="" className="block aspect-[4/5] w-full object-cover" />
@@ -316,13 +329,16 @@ function Afiche({ p, van, tocar, clase }: { p: Prod; van?: number; tocar: () => 
       )}
       {van && <span className="l-van">{van}</span>}
     </button>
+    {van && <Menos nombre={p.nombre} quitar={menos} />}
+    </div>
   );
 }
 
 /** Un producto, con su foto y su precio. */
-function Ficha({ p, van, tocar }: { p: Prod; van?: number; tocar: () => void }) {
+function Ficha({ p, van, tocar, menos }: { p: Prod; van?: number; tocar: () => void; menos: () => void }) {
   const foto = fotoProducto(p.nombre, p.fotoUrl), precio = precioAuto(p, 1);
   return (
+    <div className="relative grid">
     <button type="button" onClick={tocar} aria-pressed={Boolean(van)} className="l-tile">
       <span className="grid h-24 w-full place-items-center overflow-hidden" style={{ background: foto?.fondo ?? "#d6ecfb" }}>
         {foto
@@ -339,5 +355,15 @@ function Ficha({ p, van, tocar }: { p: Prod; van?: number; tocar: () => void }) 
       </span>
       {van && <span className="l-van">{van}</span>}
     </button>
+    {van && <Menos nombre={p.nombre} quitar={menos} />}
+    </div>
   );
+}
+
+/** Tocado por error: sale de la venta ahí mismo, sin bajar a la lista. */
+function Menos({ nombre, quitar }: { nombre: string; quitar: () => void }) {
+  return <button type="button" aria-label={`Quitar uno de ${nombre}`} onClick={quitar} className="l-menos">−</button>;
+}
+function Equis() {
+  return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>;
 }

@@ -26,6 +26,11 @@ export function fotoCorta(id: string, fotoUrl: string | null): string | null {
   return fotoUrl?.startsWith("data:") ? `/api/producto-foto/${id}?v=${fotoUrl.length}` : fotoUrl;
 }
 
+/** La foto que se ve en la Caja: la que puso quien atiende y, si no hay, la del producto. */
+export function fotoDeCaja(p: { id: string; fotoUrl: string | null; fotoCaja: string | null }): string | null {
+  return p.fotoCaja ? `/api/producto-foto/${p.id}?caja=1&v=${p.fotoCaja.length}` : fotoCorta(p.id, p.fotoUrl);
+}
+
 export function fotoProducto(nombre: string, subida?: string | null): FotoProducto | null {
   if (subida) return { src: subida, recorte: false, fondo: "#fff" };
   const n = norm(nombre);

@@ -44,7 +44,7 @@ export async function pedidosDelLocal() {
     include: {
       negocio: { select: { nombreNegocio: true, nombreContacto: true, tipoCliente: true, whatsapp: true, latitud: true, longitud: true, direccion: true } },
       venta: { select: { estadoPago: true } },
-      items: { include: { producto: { select: { nombre: true, fotoUrl: true } } } },
+      items: { include: { producto: { select: { id: true, nombre: true, fotoUrl: true, fotoCaja: true } } } },
     },
   });
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0);

@@ -53,6 +53,8 @@ export const POS_CSS = `
   background:#fff;border-bottom:1px solid #e2e8f0;padding:6px 8px;}
 .posx-cat{display:inline-block;background:#eef2f7;color:#334155;font-weight:700;font-size:14px;border-radius:999px;padding:9px 14px;margin-right:6px;min-height:40px;}
 .posx-cat-on{background:#1479c4;color:#fff;}
+.posx-cats-ini{white-space:normal;overflow-y:auto;-webkit-flex:0 1 auto;flex:0 1 auto;padding:8px;}
+.posx-cats-ini .posx-cat{width:48%;margin:1%;min-height:70px;border-radius:16px;font-size:18px;font-weight:800;color:#13293d;background:#d3e9fa;vertical-align:top;}
 
 /* Productos */
 .posx-prods{-webkit-flex:1;flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px;
@@ -160,7 +162,8 @@ export const POS_CSS = `
 .posx-pbtn{position:relative;}
 .posx-pcant{position:absolute;top:6px;right:6px;background:#f28a1e;color:#fff;font-weight:800;font-size:14px;border-radius:999px;min-width:28px;height:28px;line-height:28px;text-align:center;padding:0 6px;display:none;}
 .posx-pbtn-on{border-color:#f28a1e;background:#fff7ed;}
-.posx-pbtn-on .posx-pcant{display:block;}
+.posx-pbtn-on .posx-pcant,.posx-pbtn-on .posx-pmenos{display:block;}
+.posx-pmenos{position:absolute;bottom:6px;right:6px;width:46px;height:40px;line-height:38px;border-radius:12px;background:#13293d;color:#fff;font-size:24px;font-weight:800;text-align:center;display:none;}
 
 /* ===== Cobrar: tres botones grandes, uno por medio de pago ===== */
 .posx-paga{font-weight:800;color:#123a5c;font-size:16px;margin:12px 0 6px;text-align:center;}
