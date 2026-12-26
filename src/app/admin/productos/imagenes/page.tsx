@@ -45,12 +45,12 @@ export default async function ImagenesPage() {
               {seccionCatalogoIcono[p.seccion ?? "propio"]} {seccionCatalogoLabel[p.seccion ?? "propio"] ?? p.seccion}
               {p.formato ? ` · ${p.formato}` : ""}
             </p>
-            <form action={togglePublicarTienda} className="mt-2">
+            {p.soloLocal && !p.publicarTienda ? <p className="mt-2 rounded-lg bg-slate-50 py-2 text-center text-xs font-bold text-slate-500">Solo del local</p> : <form action={togglePublicarTienda} className="mt-2">
               <input type="hidden" name="id" value={p.id} />
               <button className={`w-full rounded-lg py-2 text-xs font-bold transition active:scale-95 ${p.publicarTienda ? "bg-green-600 text-white" : "bg-slate-100 text-slate-600"}`}>
                 {p.publicarTienda ? "✓ En la tienda" : "Publicar en tienda"}
               </button>
-            </form>
+            </form>}
             {/* Cantidad configurable: mínimo / máximo por pedido */}
             <form action={guardarReglasTienda} className="mt-2 flex items-end gap-1">
               <input type="hidden" name="id" value={p.id} />

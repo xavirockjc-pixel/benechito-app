@@ -1,3 +1,4 @@
+import { SE_VE_EN_CAJA, escalerasCaja } from "@/lib/dominio/catalogo-caja";
 import { SECCIONES, seccionDe, seccionPorId } from "@/lib/dominio/secciones-local";
 import { prisma } from "@/lib/prisma";
 import { fmtCLP } from "@/lib/dominio/pedidos";
@@ -43,7 +44,8 @@ type ProdPOS = {
   nombre: string;
   formato: string | null;
   linea: string;
-  precios: Record<string, number>;
+  /** Por lista: [desde cuántas unidades, precio], de menor a mayor cantidad. */
+  precios: Record<string, [number, number][]>;
   stock: number;
 };
 
@@ -106,10 +108,9 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
 
   const [listas, prods, precios, stockSala, ventas, movsCaja] = await Promise.all([
     prisma.listaPrecio.findMany({ where: { activo: true }, orderBy: { nombre: "asc" } }),
-    // Catálogo del LOCAL: sin productos de la sección ruta (del vendedor) ni las promos
-    // que en la página siguen como "Pronto".
-    prisma.producto.findMany({ where: { activo: true, ocultoCaja: false, seccion: { not: "ruta" }, NOT: { seccion: "promo", tiendaPronto: true } }, orderBy: { nombre: "asc" } }),
-    prisma.precioProducto.findMany({ where: { cantidadMinima: 1 } }),
+    // Todo lo que vende la página, siempre, y además lo propio del local.
+    prisma.producto.findMany({ where: SE_VE_EN_CAJA, orderBy: { nombre: "asc" } }),
+    prisma.precioProducto.findMany({ include: { lista: { select: { canal: true } } }, orderBy: { cantidadMinima: "asc" } }),
     salaUbic ? prisma.stock.findMany({ where: { ubicacionId: salaUbic.id } }) : Promise.resolve([]),
     prisma.venta.findMany({ where: { sesionCajaId: sesion.id }, include: { pagos: true } }),
     prisma.movimientoCaja.findMany({ where: { sesionCajaId: sesion.id } }),
@@ -120,20 +121,21 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
   const turnoCV = CUADRE_ACTIVO ? await turnoCajaVecinaHoy() : null;
   const cvAbierta = Boolean(turnoCV && turnoCV.abiertaAhora);
 
-  const preciosDe: Record<string, Record<string, number>> = {};
-  for (const p of precios) {
-    (preciosDe[p.productoId] ??= {})[p.listaId] = Number(p.precio);
-  }
   const stockDe = new Map(stockSala.map((s) => [s.productoId, s.cantidad]));
   const stockPorSku = new Map(prods.flatMap((p) => (p.sku ? [[p.sku, stockDe.get(p.id) ?? 0] as const] : [])));
 
-  // Las promos tienen precio solo en la lista de la página (web): vale igual con cualquier
-  // lista que esté elegida. Quedan primero, en su propia pestaña.
-  const listaWebId = listas.find((l) => l.canal === "web" && !l.zona)?.id ?? "";
-  const preciosPromo = (id: string) => {
-    const web = preciosDe[id]?.[listaWebId];
-    const base = web == null ? {} : Object.fromEntries(listas.map((l) => [l.id, web]));
-    return { ...base, ...preciosDe[id] };
+  const listaSalaId = listas.find((l) => l.canal === "sala")?.id ?? listas[0]?.id ?? "";
+  // Los mismos precios por cantidad que la Caja. En otra lista manda lo que tenga esa lista;
+  // si ahí no tiene precio, vale el del local (así se cobran las promos con cualquiera).
+  const escaleraDe = escalerasCaja(precios);
+  const deLista = new Map<string, [number, number][]>();
+  for (const x of precios) {
+    const k = `${x.productoId} ${x.listaId}`;
+    deLista.set(k, [...(deLista.get(k) ?? []), [Math.max(1, x.cantidadMinima), Number(x.precio) - Number(x.descuento ?? 0)]]);
+  }
+  const preciosDe = (p: (typeof prods)[number]) => {
+    const local = escaleraDe(p).map((e): [number, number] => [e.desde, e.precio]);
+    return Object.fromEntries(listas.map((l) => [l.id, l.id === listaSalaId ? local : deLista.get(`${p.id} ${l.id}`) ?? local]));
   };
   const productos: ProdPOS[] = prods.map((p) => {
     const promo = p.seccion === "promo";
@@ -142,13 +144,11 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
       nombre: p.nombre,
       formato: p.formato,
       linea: promo ? PROMOS : seccionPorId(seccionDe(p))?.nombre ?? "Otros",
-      precios: promo ? preciosPromo(p.id) : preciosDe[p.id] ?? {},
+      precios: preciosDe(p),
       // De una promo se muestra cuántas alcanzan con lo que trae.
       stock: promosQueAlcanzan(p.componentesPromo, stockPorSku) ?? stockDe.get(p.id) ?? 0,
     };
   }).sort((a, b) => Number(b.linea === PROMOS) - Number(a.linea === PROMOS));
-
-  const listaSalaId = listas.find((l) => l.canal === "sala")?.id ?? listas[0]?.id ?? "";
 
   // Las mismas secciones de la Caja, para las pestañas.
   const categorias = [PROMOS, ...SECCIONES.map((s) => s.nombre)].filter((c) => productos.some((p) => p.linea === c));
@@ -173,7 +173,7 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
   };
   const payloadJSON = JSON.stringify(payload).replace(/</g, "\\u003c");
 
-  const precioInicial = (p: ProdPOS) => p.precios[listaSalaId] ?? 0;
+  const precioInicial = (p: ProdPOS) => p.precios[listaSalaId]?.[0]?.[1] ?? 0;
 
   return (
     <div className="posx-root">
@@ -390,10 +390,12 @@ const POS_SCRIPT = `
     if (s.normalize){ try { s = s.normalize('NFD').replace(/[\\u0300-\\u036f]/g, ''); } catch(e){} }
     return s;
   }
-  function precioDe(p){
-    var m = p.precios || {};
-    var v = m[listaId];
-    return (v === undefined || v === null) ? 0 : Number(v);
+  // Precio de la lista según cuántos van: el del tramo que alcanza o, si no llega, el primero.
+  function precioDe(p, cant, lista){
+    var t = (p.precios || {})[lista || listaId] || [];
+    var v = t.length ? t[0][1] : 0;
+    for (var i=0;i<t.length;i++){ if ((cant || 1) >= t[i][0]){ v = t[i][1]; } }
+    return Number(v) || 0;
   }
   function cartKeys(){ return Object.keys(cart); }
 
@@ -417,7 +419,7 @@ const POS_SCRIPT = `
     var cur = cart[id];
     var cant = (cur ? cur.cantidad : 0) + n;
     if (cant <= 0){ delete cart[id]; }
-    else { cart[id] = { id: id, cantidad: cant, precioUnit: cur ? cur.precioUnit : precioDe(p) }; }
+    else { var li = cur ? cur.lista : listaId; cart[id] = { id: id, cantidad: cant, lista: li, precioUnit: precioDe(p, cant, li) }; }
     renderCart();
   }
   function quitar(id){ delete cart[id]; renderCart(); }

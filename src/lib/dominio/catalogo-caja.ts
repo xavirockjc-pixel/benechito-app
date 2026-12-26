@@ -1,0 +1,50 @@
+import type { Prisma } from "@prisma/client";
+import { ESCALONES_LOCAL } from "./precios";
+
+/**
+ * Qué se vende en la Caja del local. La página lleva solo lo de la fábrica y las promos; el
+ * local tiene SIEMPRE eso mismo y además lo suyo (bebidas, abarrotes…), que no va en la página.
+ */
+
+/** Todo lo del local: sin lo que es solo de la ruta ni las promos que en la página siguen como "Pronto". */
+export const CATALOGO_LOCAL = {
+  activo: true,
+  OR: [{ seccion: { not: "ruta" } }, { publicarTienda: true }],
+  NOT: { seccion: "promo", tiendaPronto: true },
+} satisfies Prisma.ProductoWhereInput;
+
+/** Lo mismo sin promos: lo que se cuenta y se recibe por unidad. */
+export const PRODUCTOS_LOCAL = { AND: [CATALOGO_LOCAL, { seccion: { not: "promo" } }] } satisfies Prisma.ProductoWhereInput;
+
+/** Lo que la página vende hoy: en la Caja está siempre, aunque antes lo hayan quitado. */
+export const vendeLaPagina = (p: { publicarTienda: boolean; tiendaPronto: boolean }) => p.publicarTienda && !p.tiendaPronto;
+export const SE_VE_EN_CAJA = {
+  AND: [CATALOGO_LOCAL, { OR: [{ ocultoCaja: false }, { publicarTienda: true, tiendaPronto: false }] }],
+} satisfies Prisma.ProductoWhereInput;
+
+export type Escalon = { desde: number; precio: number; label: string };
+type PrecioCanal = { productoId: string; cantidadMinima: number; precio: unknown; descuento?: unknown; lista: { canal: string } };
+
+/**
+ * Precio por cantidad de cada producto en la Caja. Manda la lista del local; lo que la página
+ * vende y todavía no tiene precio del local (las promos, o algo recién publicado) se cobra a lo de la página.
+ */
+export function escalerasCaja(precios: PrecioCanal[]) {
+  const de = new Map<string, Escalon[]>();
+  for (const p of precios) {
+    const k = `${p.productoId} ${p.lista.canal}`, desde = Math.max(1, p.cantidadMinima);
+    de.set(k, [...(de.get(k) ?? []), { desde, precio: Number(p.precio) - Number(p.descuento ?? 0), label: `Por ${desde}` }]);
+  }
+  const orden = (e: Escalon[]) => e.sort((a, b) => a.desde - b.desde || b.precio - a.precio);
+  return (p: { id: string; seccion: string; publicarTienda: boolean }): Escalon[] => {
+    const canal = (c: string) => de.get(`${p.id} ${c}`) ?? [];
+    const local = [
+      ...ESCALONES_LOCAL.flatMap((esc) => { const base = canal(esc.perfil).find((e) => e.desde === 1); return base ? [{ desde: esc.desde, precio: base.precio, label: esc.label }] : []; }),
+      ...canal("sala").filter((e) => e.desde > 1),
+    ];
+    if (local.length > 0) return orden(local);
+    if (p.seccion !== "promo" && !p.publicarTienda) return [];
+    const pagina = canal("web").length > 0 ? canal("web") : canal("negocio");
+    return orden(pagina.map((e) => ({ ...e, label: e.desde === 1 ? "Precio de la página" : e.label })));
+  };
+}

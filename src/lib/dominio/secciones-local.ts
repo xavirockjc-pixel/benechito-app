@@ -1,7 +1,7 @@
 /**
  * Secciones con que se separan los productos en la Caja: Promos, Helados, Bebidas…
  * Se deducen solas (por la categoría, la línea o el nombre) y se pueden corregir:
- * lo elegido a mano queda guardado en la categoría del producto y manda sobre lo demás.
+ * lo elegido a mano en la Caja manda sobre lo demás y no cambia la categoría que usa Producción.
  */
 export type Seccion = { id: string; nombre: string; linea: string };
 
@@ -44,7 +44,8 @@ const POR_NOMBRE: [string, RegExp][] = [
 ];
 export const seccionPorNombre = (nombre: string) => { const n = normal(nombre); return POR_NOMBRE.find(([, re]) => re.test(n))?.[0]; };
 
-export function seccionDe(p: { nombre: string; linea: string; categoria?: string | null; seccion?: string }): string {
+export function seccionDe(p: { nombre: string; linea: string; categoria?: string | null; seccion?: string; seccionCaja?: string | null }): string {
   if (p.seccion === "promo") return "promos";
+  if (p.seccionCaja && seccionPorId(p.seccionCaja)) return p.seccionCaja;
   return DE_CATEGORIA[normal(p.categoria ?? "")] ?? DE_LINEA_PROPIA[p.linea] ?? seccionPorNombre(p.nombre) ?? DE_LINEA_COMPRADA[p.linea] ?? "otros";
 }

@@ -3,6 +3,7 @@
 import { ESTADOS_CERRADOS } from "@/lib/dominio/pedidos";
 import { normal, seccionDe, seccionPorId } from "@/lib/dominio/secciones-local";
 import { nombreCorto } from "@/lib/dominio/compras-local-datos";
+import { CATALOGO_LOCAL, vendeLaPagina } from "@/lib/dominio/catalogo-caja";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -276,9 +277,9 @@ export async function agregarProductoCaja(formData: FormData) {
   const tipo = texto("tipo") === "propio" ? "propio" : "reventa";
 
   // Si ya está, no se repite: se avisa y se abre su sección.
-  const iguales = await prisma.producto.findMany({ where: { activo: true, seccion: { not: "ruta" } }, select: { id: true, nombre: true, formato: true, linea: true, categoria: true, seccion: true, ocultoCaja: true } });
+  const iguales = await prisma.producto.findMany({ where: CATALOGO_LOCAL, select: { id: true, nombre: true, formato: true, linea: true, categoria: true, seccion: true, seccionCaja: true, ocultoCaja: true, publicarTienda: true, tiendaPronto: true } });
   const ya = iguales.find((p) => normal(nombreCorto(p.nombre, p.formato)) === normal(nombreCorto(nombre, texto("formato"))));
-  if (ya?.ocultoCaja) {
+  if (ya?.ocultoCaja && !vendeLaPagina(ya)) {
     await prisma.producto.update({ where: { id: ya.id }, data: { ocultoCaja: false } });
     refrescarProductos();
     redirect(`/caja?seccion=${seccionDe(ya)}&nuevo=${ya.id}`);
@@ -314,13 +315,12 @@ export async function agregarProductoCaja(formData: FormData) {
   redirect(`/caja?seccion=${seccion.id}&nuevo=${id}`);
 }
 
-/** Cambia un producto de sección (Helados, Bebidas, Abarrotes…). Solo ordena las pantallas. */
+/** Cambia un producto de sección (Helados, Bebidas, Abarrotes…). Solo ordena la Caja: Producción sigue igual. */
 export async function cambiarSeccionCaja(id: string, seccionId: string) {
   const s = seccionPorId(seccionId);
   if (!s || s.id === "promos" || !(await atiendeLocal())) return;
-  await prisma.producto.updateMany({ where: { id, seccion: { not: "promo" } }, data: { categoria: s.nombre } });
-  revalidatePath("/caja");
-  revalidatePath("/caja/inventario");
+  await prisma.producto.updateMany({ where: { id, seccion: { not: "promo" } }, data: { seccionCaja: s.id } });
+  refrescarProductos();
 }
 
 /** Quien atiende el local y la administración. */
@@ -334,7 +334,8 @@ function refrescarProductos() {
 
 /**
  * Quita un producto de Vender porque ya no hay. Vale solo en la Caja: sigue en la tienda,
- * en la fábrica y en la ruta, y no se tocan su stock ni sus ventas.
+ * en la fábrica y en la ruta, y no se tocan su stock ni sus ventas. Lo que vende la página no
+ * se quita de aquí: si no queda, se marca en Sabores.
  */
 export async function quitarProductoCaja(formData: FormData) {
   await ocultarEnCaja(formData, true);
@@ -346,7 +347,7 @@ export async function volverProductoCaja(formData: FormData) {
 async function ocultarEnCaja(formData: FormData, ocultoCaja: boolean) {
   const id = String(formData.get("id") ?? "").trim();
   if (!id || !(await atiendeLocal())) return;
-  await prisma.producto.updateMany({ where: { id }, data: { ocultoCaja } });
+  await prisma.producto.updateMany({ where: { id, ...(ocultoCaja ? { NOT: { publicarTienda: true, tiendaPronto: false } } : {}) }, data: { ocultoCaja } });
   refrescarProductos();
 }
 

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { CATALOGO_LOCAL, vendeLaPagina } from "@/lib/dominio/catalogo-caja";
 import { nombreCorto } from "@/lib/dominio/compras-local-datos";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { afichePromo, fotoDeCaja, fotoProducto } from "@/lib/dominio/fotos-producto";
@@ -19,14 +20,14 @@ export default async function ProductosLocal({ searchParams }: { searchParams: P
   const salaLista = (await prisma.listaPrecio.findFirst({ where: { canal: "sala" } })) ?? (await prisma.listaPrecio.findFirst({ where: { activo: true } }));
 
   const [productos, stockSala, precios] = await Promise.all([
-    prisma.producto.findMany({ where: { activo: true, seccion: { not: "ruta" }, NOT: { seccion: "promo", tiendaPronto: true } }, orderBy: { nombre: "asc" } }),
+    prisma.producto.findMany({ where: CATALOGO_LOCAL, orderBy: { nombre: "asc" } }),
     salaUbic ? prisma.stock.findMany({ where: { ubicacionId: salaUbic.id } }) : Promise.resolve([]),
     salaLista ? prisma.precioProducto.findMany({ where: { listaId: salaLista.id, cantidadMinima: 1 } }) : Promise.resolve([]),
   ]);
 
   const stockDe = new Map(stockSala.map((s) => [s.productoId, s.cantidad]));
   const precioDe = new Map(precios.map((p) => [p.productoId, Number(p.precio)]));
-  const visibles = productos.filter((p) => !p.ocultoCaja), quitados = productos.filter((p) => p.ocultoCaja);
+  const quitados = productos.filter((p) => p.ocultoCaja && !vendeLaPagina(p)), visibles = productos.filter((p) => !quitados.includes(p));
 
   // En las mismas secciones que se ven al vender.
   const secciones = SECCIONES.map((s) => ({ ...s, items: visibles.filter((p) => seccionDe(p) === s.id) })).filter((s) => s.items.length > 0);
@@ -61,20 +62,23 @@ export default async function ProductosLocal({ searchParams }: { searchParams: P
                         // eslint-disable-next-line @next/next/no-img-element
                         ? <img src={afiche.src} alt="" loading="lazy" className="h-full w-full object-cover" /> : "%"}</span>
                       : <FotoProducto id={p.id} nombre={corto} foto={fotoProducto(p.nombre, fotoDeCaja(p))} />}
-                    {promo ? <span className="min-w-0 flex-1 font-bold leading-tight">{corto}</span> : (
+                    {promo ? <span className="min-w-0 flex-1 font-bold leading-tight">{corto}{vendeLaPagina(p) && <span className="block text-sm font-normal text-slate-500">En la página</span>}</span> : (
                       // Al tocar el nombre se abre lo que casi nunca se cambia: la sección.
                       <details className="min-w-0 flex-1">
                         <summary className="cursor-pointer list-none">
                           <span className="block font-bold leading-tight">{corto}</span>
-                          <span className="text-sm text-slate-500">{stock > 0 ? `Quedan ${stock.toLocaleString("es-CL")}` : "No queda"}{precio != null && `, a ${fmtCLP(precio)}`}</span>
+                          <span className="text-sm text-slate-500">{stock > 0 ? `Quedan ${stock.toLocaleString("es-CL")}` : "No queda"}{precio != null && `, a ${fmtCLP(precio)}`}{vendeLaPagina(p) && <span className="block">En la página</span>}</span>
                         </summary>
                         <div className="mt-2"><ElegirSeccion id={p.id} actual={id} /></div>
                       </details>
                     )}
-                    <form action={quitarProductoCaja}>
-                      <input type="hidden" name="id" value={p.id} />
-                      <BotonEnviar className="l-op" enviando="…">Quitar</BotonEnviar>
-                    </form>
+                    {/* Lo que vende la página no se quita de la Caja: si no queda, se marca en Sabores. */}
+                    {vendeLaPagina(p) ? <Link href="/caja/sabores" aria-label={`Marcar en Sabores si no queda ${corto}`} className="l-op inline-flex items-center justify-center">Sabores</Link> : (
+                      <form action={quitarProductoCaja}>
+                        <input type="hidden" name="id" value={p.id} />
+                        <BotonEnviar className="l-op" enviando="…">Quitar</BotonEnviar>
+                      </form>
+                    )}
                 </li>
               );
             })}

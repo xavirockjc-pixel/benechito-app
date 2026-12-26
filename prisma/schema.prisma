@@ -138,6 +138,8 @@ model Producto {
   // lo quitaron de Vender porque ya no hay. La tienda, la fábrica y la ruta no miran esto.
   fotoCaja     String?
   ocultoCaja   Boolean @default(false)
+  // En qué sección de la Caja lo pusieron a mano. Producción sigue con su `categoria`.
+  seccionCaja  String?
   // "Pronto" en la tienda: se muestra pero no se puede pedir (promos y box sin producto).
   // Se prende y apaga desde Bodega > Sabores tienda.
   tiendaPronto Boolean @default(false)
