@@ -7,10 +7,15 @@ import { prisma } from "@/lib/prisma";
 const ZONA = "America/Santiago";
 const diaChile = (d: Date) => d.toLocaleDateString("es-CL", { timeZone: ZONA });
 
-export default async function AvisoSabores({ href }: { href: string }) {
+export default async function AvisoSabores({ href, corto = false }: { href: string; corto?: boolean }) {
   const empresa = await prisma.empresa.findFirst({ select: { saboresRevisadosEn: true } });
   const revisadoHoy = !!empresa?.saboresRevisadosEn && diaChile(empresa.saboresRevisadosEn) === diaChile(new Date());
   if (revisadoHoy) return null;
+  if (corto) return (
+    <Link href={href} className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-[#ffe2bd] px-4 py-3 text-[15px] font-bold text-[#5a3000]">
+      Falta marcar los sabores de hoy<span className="shrink-0 font-extrabold underline">Marcar</span>
+    </Link>
+  );
   return (
     <Link
       href={href}

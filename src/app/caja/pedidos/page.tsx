@@ -1,41 +1,38 @@
 import Link from "next/link";
-import { estadoPedidoLabel, estadoPedidoColor, fmtCLP } from "@/lib/dominio/pedidos";
-import AvisoNuevosPedidos from "@/app/_shared/AvisoNuevosPedidos";
+import { estadoPedidoLabel, fmtCLP } from "@/lib/dominio/pedidos";
+import { fotoCorta, fotoProducto } from "@/lib/dominio/fotos-producto";
 import BotonEnviar from "@/app/_shared/BotonEnviar";
 import { sesionAbierta } from "../actions";
 import { avanzarPedido, cobrarYEntregar } from "./actions";
+import AutoRefrescar from "./AutoRefrescar";
 import BotonesCobro from "./BotonesCobro";
 import { ERROR_COBRO, pedidosDelLocal } from "./datos";
 
 export const dynamic = "force-dynamic";
 
-const fmtHora = (d: Date) => new Date(d).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
-const canalIcono: Record<string, string> = { online: "🌐", whatsapp: "💬", instagram: "📷", llamada: "📞", agenda: "📅", sala: "🏪", preventa: "📲" };
-const entregaLabel: Record<string, string> = { retiro: "🏪 Retiro", despacho: "🛵 Despacho", reparto: "🚚 Reparto" };
+const fmtHora = (d: Date) => new Date(d).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false });
+const entregaLabel: Record<string, string> = { retiro: "Retira", local: "Retira", despacho: "Despacho", delivery: "Despacho", reparto: "Reparto" };
 
 export default async function PedidosLocal({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const [sp, pedidos, sesion] = await Promise.all([searchParams, pedidosDelLocal(), sesionAbierta()]);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-3">
-      <AvisoNuevosPedidos count={pedidos.length} etiqueta="pedido" />
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-extrabold text-slate-900">📋 Pedidos por preparar</h1>
-          <p className="text-sm text-slate-500">Se actualiza solo. Prepara y avanza el estado.</p>
-        </div>
-        <span className="rounded-full bg-red-600 px-3 py-1 text-sm font-extrabold text-white">{pedidos.length}</span>
-      </div>
+    <div className="mx-auto max-w-2xl space-y-4">
+      <AutoRefrescar />
+      <h1>Pedidos</h1>
 
-      {sp.ok && <p className="rounded-xl bg-green-100 p-3 text-sm font-bold text-green-800">✓ Pedido cobrado y entregado: {fmtCLP(Number(sp.ok) || 0)}. Ya quedó en las ventas de hoy.</p>}
-      {sp.error && <p className="rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700">{ERROR_COBRO[sp.error] ?? "No se pudo cobrar. Inténtalo de nuevo."}</p>}
+      {sp.ok && <p role="status" className="rounded-2xl bg-[#dff4e6] px-4 py-3 font-bold text-[#125c30]">Pedido cobrado y entregado: {fmtCLP(Number(sp.ok) || 0)}</p>}
+      {sp.error && <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 font-bold text-red-800">{ERROR_COBRO[sp.error] ?? "No se pudo cobrar. Inténtalo de nuevo."}</p>}
 
       {pedidos.length === 0 ? (
-        <p className="mt-6 rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">✅ No hay pedidos pendientes. ¡Todo al día!</p>
+        <div className="py-12 text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/flotantes/tuyyo-grande.webp" alt="" className="mx-auto h-36 w-auto" />
+          <p className="l-num mt-4 text-xl">No hay pedidos por preparar</p>
+        </div>
       ) : (
-        <ul className="mt-4 space-y-3">
+        <ul className="space-y-4">
           {pedidos.map((p) => {
-            const c = estadoPedidoColor[p.estado] ?? { color: "#334155", bg: "#e2e8f0" };
             const pagado = p.pagado || p.venta?.estadoPago === "pagado";
             const esNuevo = p.estado === "solicitud";
             // Reparto: mensaje con todos los datos para el repartidor (propio o moto arrendada).
@@ -49,54 +46,56 @@ export default async function PedidosLocal({ searchParams }: { searchParams: Pro
               (p.fechaAgenda ? `📅 ${new Date(p.fechaAgenda).toLocaleDateString("es-CL", { day: "2-digit", month: "short" })} ${fmtHora(p.fechaAgenda)}\n` : "") +
               `📦 Pedido:\n${p.items.map((it) => `• ${it.cantidad}x ${it.producto.nombre}${it.sabor ? ` (${it.sabor})` : ""}`).join("\n")}\n` +
               `${pagado ? "💰 Pagado" : `⏳ Cobrar ${fmtCLP(p.total)}`}`;
-            const waReparto = `https://wa.me/?text=${encodeURIComponent(msgReparto)}`;
+            const enlace = "py-2 font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]";
             return (
-              <li key={p.id} className={`rounded-2xl border bg-white p-4 shadow-sm ${esNuevo ? "border-amber-400 ring-2 ring-amber-200" : "border-slate-200"}`}>
+              <li key={p.id} className={`l-carta ${esNuevo ? "!border-2 !border-[#f28a1e]" : ""}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-bold text-slate-900">{canalIcono[p.canal] ?? "🛒"} {p.negocio?.nombreNegocio ?? "Cliente"}</p>
-                    <p className="text-xs text-slate-500">{(p.tipoEntrega ? (entregaLabel[p.tipoEntrega] ?? p.tipoEntrega) : "—")} · pedido 🕐 {fmtHora(p.createdAt)}{p.notas ? ` · ${p.notas}` : ""}</p>
-                    {p.fechaAgenda && (
-                      <p className="mt-0.5 inline-block rounded-md bg-sky-100 px-2 py-0.5 text-xs font-bold text-sky-800">
-                        📅 Para: {new Date(p.fechaAgenda).toLocaleDateString("es-CL", { weekday: "short", day: "2-digit", month: "short" })} · {fmtHora(p.fechaAgenda)}
-                      </p>
-                    )}
+                    <h2 className="text-xl leading-tight">{p.negocio?.nombreNegocio ?? "Cliente"}</h2>
+                    <p className="text-slate-500">
+                      {p.tipoEntrega ? entregaLabel[p.tipoEntrega] ?? p.tipoEntrega : "Pedido"}, {p.fechaAgenda
+                        ? <b className="text-[#8a4a00] dark:text-[#ffc27a]">{new Date(p.fechaAgenda).toLocaleDateString("es-CL", { weekday: "long", day: "numeric" })} a las {fmtHora(p.fechaAgenda)}</b>
+                        : `entró a las ${fmtHora(p.createdAt)}`}
+                    </p>
                   </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <span className="rounded-full px-2.5 py-1 text-xs font-bold" style={{ color: c.color, backgroundColor: c.bg }}>{estadoPedidoLabel[p.estado] ?? p.estado}</span>
-                    {pagado ? (
-                      <span className="rounded-full bg-green-100 px-2.5 py-1 text-xs font-extrabold text-green-700">💰 Pagado</span>
-                    ) : (
-                      <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-extrabold text-amber-800">⏳ Por cobrar</span>
-                    )}
-                  </div>
+                  <span className={esNuevo ? "l-tag" : "rounded-full bg-[#e2f1fc] px-3 py-1 text-sm font-extrabold text-[#0d4f84]"}>{esNuevo ? "Nuevo" : estadoPedidoLabel[p.estado] ?? p.estado}</span>
                 </div>
 
-                <ul className="mt-2 rounded-lg bg-slate-50 p-2 text-sm">
-                  {p.items.map((it) => (
-                    <li key={it.id} className="flex justify-between py-0.5">
-                      <span className="text-slate-700">{it.cantidad}x {it.producto.nombre}{it.sabor && <span className="block text-xs font-semibold text-[#b45309]">🍧 {it.sabor}</span>}</span>
-                      <span className="ml-2 shrink-0 text-slate-500">{fmtCLP(Number(it.precioUnit) * it.cantidad)}</span>
-                    </li>
-                  ))}
-                  <li className="mt-1 flex justify-between border-t border-slate-200 pt-1.5 text-base font-extrabold text-slate-900">
-                    <span>{pagado ? "Total (ya pagado)" : "Total por cobrar"}</span><span>{fmtCLP(p.total)}</span>
-                  </li>
+                <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
+                  {p.items.map((it) => {
+                    const foto = fotoProducto(it.producto.nombre, fotoCorta(it.productoId, it.producto.fotoUrl));
+                    return (
+                      <li key={it.id} className="flex items-center gap-3 py-2.5">
+                        <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl" style={{ background: foto?.fondo ?? "#d6ecfb" }}>
+                          {foto
+                            // eslint-disable-next-line @next/next/no-img-element
+                            ? <img src={foto.src} alt="" className={foto.recorte ? "h-[90%] w-[90%] object-contain" : "h-full w-full object-cover"} />
+                            : <span className="l-num text-lg text-[#0f5e9c]">{it.producto.nombre.slice(0, 1)}</span>}
+                        </span>
+                        <span className="min-w-0 flex-1 leading-tight"><span className="block font-bold">{it.producto.nombre}</span>{it.sabor && <span className="text-[#8a4a00] dark:text-[#ffc27a]">{it.sabor}</span>}</span>
+                        <b className="l-num shrink-0 text-2xl">{it.cantidad}</b>
+                      </li>
+                    );
+                  })}
                 </ul>
+                {p.nota && <p className="mt-2 font-bold">{p.nota}</p>}
+                {p.aviso && !p.aviso.ok && <p className="mt-2 text-sm font-bold text-[#8a4a00] dark:text-[#ffc27a]">{p.aviso.texto}</p>}
+
+                <div className="mt-3 flex items-baseline justify-between">
+                  <span className="text-slate-500">{pagado ? "Ya está pagado" : "Por cobrar"}</span>
+                  <b className="l-num text-2xl">{fmtCLP(p.total)}</b>
+                </div>
 
                 {p.listo && (sesion ? (
-                  <form action={cobrarYEntregar} className="mt-3 rounded-xl border-2 border-[#1479c4]/30 bg-[#1479c4]/5 p-3">
+                  <form action={cobrarYEntregar} className="mt-3">
                     <input type="hidden" name="pedidoId" value={p.id} />
-                    {pagado ? (
-                      <BotonEnviar className="w-full rounded-lg bg-[#0f766e] py-3 text-sm font-extrabold text-white active:scale-95 disabled:opacity-60">🛵 Entregar (ya está pagado)</BotonEnviar>
-                    ) : (
+                    {pagado ? <BotonEnviar className="l-b">Entregar</BotonEnviar> : (
                       <>
-                        <p className="text-center text-sm font-extrabold text-slate-900">Cobrar {fmtCLP(p.total)} y entregar. ¿Cómo paga?</p>
+                        <p className="font-bold">¿Cómo paga? Se cobra y se entrega</p>
                         <BotonesCobro />
                         {p.factura && (
-                          <label className="mt-2 flex items-center justify-between gap-2 text-xs font-bold text-slate-600">
-                            Pidió factura
-                            <select name="tipoDocumento" defaultValue="factura" className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-800">
+                          <label className="mt-2 flex items-center justify-between gap-3 font-bold">Pidió factura
+                            <select name="tipoDocumento" defaultValue="factura" className="l-in !w-36">
                               <option value="factura">Factura</option>
                               <option value="boleta">Boleta</option>
                             </select>
@@ -106,37 +105,30 @@ export default async function PedidosLocal({ searchParams }: { searchParams: Pro
                     )}
                   </form>
                 ) : (
-                  <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-800">Para cobrarlo y entregarlo, <Link href="/caja" className="underline">abre la caja</Link>.</p>
+                  <Link href="/caja" className="l-g mt-3">Abre la caja para cobrarlo</Link>
                 ))}
 
-                <div className="mt-3 flex items-center gap-2">
-                  {p.siguiente && !p.listo && (
-                    <form action={avanzarPedido} className="flex-1">
-                      <input type="hidden" name="pedidoId" value={p.id} />
-                      <input type="hidden" name="estado" value={p.siguiente} />
-                      <BotonEnviar className="w-full rounded-lg bg-[#0f766e] py-2.5 text-sm font-extrabold text-white active:scale-95 disabled:opacity-60">
-                        {p.estado === "preparacion" ? "✅ Marcar Listo" : "▶️ Empezar a preparar"}
-                      </BotonEnviar>
-                    </form>
-                  )}
-                  {esDelivery && (
-                    <a href={waReparto} target="_blank" rel="noopener" className="shrink-0 rounded-lg bg-[#0f766e] px-3 py-2.5 text-xs font-extrabold text-white" title="Enviar los datos al repartidor (propio o moto)">🛵 A reparto</a>
-                  )}
-                  {p.negocio?.latitud != null && p.negocio?.longitud != null && (
-                    <a href={`https://www.google.com/maps?q=${p.negocio.latitud},${p.negocio.longitud}`} target="_blank" rel="noopener" className="shrink-0 rounded-lg bg-[#1479c4] px-3 py-2.5 text-sm font-bold text-white" title="Ubicación del cliente">📍</a>
-                  )}
-                  {p.negocio?.whatsapp && (
-                    <a href={`https://wa.me/${p.negocio.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noopener" className="shrink-0 rounded-lg bg-[#25D366] px-3 py-2.5 text-sm font-bold text-white">💬</a>
-                  )}
+                {p.siguiente && !p.listo && (
+                  <form action={avanzarPedido} className="mt-3">
+                    <input type="hidden" name="pedidoId" value={p.id} />
+                    <input type="hidden" name="estado" value={p.siguiente} />
+                    <BotonEnviar className="l-b">{p.estado === "preparacion" ? "Marcar listo" : "Empezar a preparar"}</BotonEnviar>
+                  </form>
+                )}
+
+                <div className="mt-1 flex flex-wrap gap-x-5">
+                  {p.negocio?.whatsapp && <a href={`https://wa.me/${p.negocio.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noopener" className={enlace}>Escribirle</a>}
+                  {esDelivery && <a href={`https://wa.me/?text=${encodeURIComponent(msgReparto)}`} target="_blank" rel="noopener" className={enlace}>Mandar a reparto</a>}
+                  {mapa && <a href={mapa} target="_blank" rel="noopener" className={enlace}>Ver mapa</a>}
                 </div>
 
                 {p.listo && !pagado && (
-                  <details className="mt-2">
-                    <summary className="cursor-pointer text-xs font-semibold text-slate-500">¿Ya lo cobraste en la caja como venta?</summary>
-                    <form action={avanzarPedido} className="mt-1.5">
+                  <details className="l-mas mt-1">
+                    <summary className="text-slate-500">Ya lo cobré en la caja</summary>
+                    <form action={avanzarPedido} className="mt-2">
                       <input type="hidden" name="pedidoId" value={p.id} />
                       <input type="hidden" name="estado" value="entregado" />
-                      <BotonEnviar className="w-full rounded-lg bg-slate-100 py-2.5 text-sm font-bold text-slate-700 disabled:opacity-60">Entregar sin cobrar de nuevo</BotonEnviar>
+                      <BotonEnviar className="l-g">Entregar sin cobrar de nuevo</BotonEnviar>
                     </form>
                   </details>
                 )}

@@ -1,21 +1,26 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { SECCIONES_PRODUCTO, normal } from "@/lib/dominio/secciones-local";
+import { nombreCorto } from "@/lib/dominio/compras-local-datos";
 import NuevoProductoCaja from "./NuevoProductoCaja";
 
 export const dynamic = "force-dynamic";
 
-export default async function NuevoProductoPage() {
-  const prods = await prisma.producto.findMany({ select: { linea: true } });
-  const lineas = [...new Set([...prods.map((p) => p.linea), "trufa", "cuchufli", "helado", "paleta", "cocada", "postre", "bebida", "snack", "otro"])];
+export default async function NuevoProductoPage({ searchParams }: { searchParams: Promise<{ nombre?: string; seccion?: string }> }) {
+  const sp = await searchParams;
+  const prods = await prisma.producto.findMany({ where: { activo: true, seccion: { not: "ruta" } }, select: { nombre: true, formato: true } });
+  const nombre = (sp.nombre ?? "").trim().slice(0, 80);
 
   return (
-    <div className="mx-auto max-w-md">
-      <Link href="/caja" className="text-sm font-semibold text-[#1479c4]">← Volver a la caja</Link>
-      <h1 className="mt-1 text-xl font-extrabold text-slate-900">➕ Nuevo producto</h1>
-      <p className="text-sm text-slate-500">Dícta el nombre, tómale una foto, ponle precio y stock del local.</p>
-      <div className="mt-4">
-        <NuevoProductoCaja lineas={lineas} />
+    <div className="mx-auto max-w-md space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <h1>Producto nuevo</h1>
+        <Link href="/caja" className="py-2 font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Volver</Link>
       </div>
+      <NuevoProductoCaja
+        inicial={{ nombre: nombre.charAt(0).toUpperCase() + nombre.slice(1), seccion: SECCIONES_PRODUCTO.some((s) => s.id === sp.seccion) ? sp.seccion! : "" }}
+        existentes={prods.map((p) => normal(nombreCorto(p.nombre, p.formato)))}
+      />
     </div>
   );
 }

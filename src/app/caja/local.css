@@ -1,0 +1,72 @@
+/* Estilo de la app del local: cabecera azul, hoja crema redondeada, tarjetas blancas
+   con borde arena y fotos. Solo vale dentro de .local-app (la Caja). */
+
+/* Los grises de las pantallas pasan a los tonos crema y azul tinta de la marca. */
+:root:not([data-theme="dark"]) .local-app {
+  --color-slate-50: #fbf5ea;
+  --color-slate-100: #f1e8d8;
+  --color-slate-200: #e6dcc9;
+  --color-slate-300: #d9cfbd;
+  --color-slate-400: #6b7c8b;
+  --color-slate-500: #55697b;
+  --color-slate-600: #42566a;
+  --color-slate-700: #2b4157;
+  --color-slate-800: #1c3247;
+  --color-slate-900: #13293d;
+  --l-hoja: #fdf8ef; --l-carta: #fff; --l-borde: #e6dcc9; --l-control: #d9cfbd; --l-tinta: #13293d; --l-suave: #55697b; --l-elegido: #e2f1fc; --l-elegido-t: #0d4f84;
+}
+:root[data-theme="dark"] .local-app {
+  --l-hoja: var(--bg); --l-carta: var(--surface); --l-borde: var(--border); --l-control: #43342a; --l-tinta: var(--text); --l-suave: #b5a393; --l-elegido: #12324a; --l-elegido-t: #a9d8f8;
+}
+
+.local-app { background: #1479c4; color: var(--l-tinta); }
+.local-app h1 { font-size: 27px; line-height: 1.1; font-weight: 800; }
+.local-app h2 { font-weight: 800; }
+.local-app .shadow-sm { box-shadow: none; }
+.local-app .rounded-2xl { border-radius: 18px; }
+
+.l-cab { background: #1479c4; color: #fff; }
+.l-pil { flex: none; border-radius: 13px; padding: 9px 14px; font-weight: 800; color: #fff; background: #ffffff26; }
+.l-pil[aria-current="page"] { background: #fff; color: #0d4f84; }
+.l-hoja { background: var(--l-hoja); border-radius: 26px 26px 0 0; }
+
+.l-carta { background: var(--l-carta); border: 1px solid var(--l-borde); border-radius: 18px; padding: 15px; }
+.l-b { display: block; width: 100%; min-height: 52px; border-radius: 14px; background: #1479c4; color: #fff; font-weight: 800; font-size: 17px; text-align: center; padding: 11px 14px; }
+.l-b:active { filter: brightness(1.08); }
+.l-b:disabled { background: #cfd8df; color: #4d5c68; }
+.l-g { display: block; width: 100%; min-height: 48px; border-radius: 14px; border: 2px solid #1479c4; background: var(--l-carta); color: #0f5f9c; font-weight: 800; text-align: center; padding: 10px 12px; }
+:root[data-theme="dark"] .local-app .l-g { color: #8ccbf5; }
+.l-op { min-height: 48px; border-radius: 13px; border: 2px solid var(--l-control); background: var(--l-carta); color: var(--l-tinta); font-weight: 700; padding: 6px 12px; }
+.l-op[aria-pressed="true"] { border-color: #1479c4; background: var(--l-elegido); color: var(--l-elegido-t); }
+/* Las secciones de Vender: quedan pegadas arriba al bajar. */
+.l-secciones { background: var(--l-hoja); scrollbar-width: none; }
+.l-secciones::-webkit-scrollbar { display: none; }
+.l-sec { flex: none; min-height: 44px; border-radius: 99px; border: 2px solid var(--l-control); background: var(--l-carta); color: var(--l-tinta); font-weight: 800; padding: 6px 16px; }
+.l-sec[aria-pressed="true"] { border-color: #13293d; background: #13293d; color: #fff; }
+:root[data-theme="dark"] .local-app .l-sec[aria-pressed="true"] { border-color: #8ccbf5; background: #12324a; }
+.l-in { width: 100%; min-height: 48px; border-radius: 13px; border: 2px solid var(--l-control); background: var(--l-carta); color: var(--l-tinta); padding: 8px 14px; font-size: 16px; font-weight: 700; outline: none; }
+.l-in:focus { border-color: #1479c4; }
+.l-tag { border-radius: 99px; padding: 3px 11px; font-size: 13px; font-weight: 800; background: #ffe2bd; color: #6b3a00; }
+.l-num { font-family: var(--font-display); font-weight: 800; font-variant-numeric: tabular-nums; }
+.l-tile { position: relative; display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: var(--l-carta); border: 1px solid var(--l-borde); text-align: left; outline: 4px solid transparent; }
+.l-tile[aria-pressed="true"], .l-promo[aria-pressed="true"] { outline-color: #1479c4; }
+.l-tile:active, .l-promo:active { transform: scale(.98); }
+.l-promo { position: relative; border-radius: 18px; overflow: hidden; outline: 4px solid transparent; }
+.l-van { position: absolute; right: 8px; top: 8px; min-width: 32px; height: 32px; border-radius: 99px; background: #1479c4; color: #fff; display: grid; place-items: center; padding: 0 9px; font-weight: 800; box-shadow: 0 0 0 3px #fff; }
+.l-mas > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; font-weight: 800; }
+.l-mas > summary::-webkit-details-marker { display: none; }
+.l-mas > summary::after { content: ""; flex: none; width: 9px; height: 9px; border: solid var(--l-suave); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-2px, -2px); transition: transform .15s; }
+.l-mas[open] > summary::after { transform: rotate(225deg) translate(-2px, -2px); }
+
+.local-app :focus-visible { outline: 3px solid #f28a1e; outline-offset: 2px; }
+
+/* La nota rápida sube a la cabecera en el teléfono, para que no tape cantidades ni botones. */
+@media (max-width: 640px) {
+  .local-app > button[aria-label="Nota rápida"] { top: 12px; bottom: auto; right: 126px; padding: 8px; background: transparent; box-shadow: none; opacity: 1; }
+}
+
+/* El botón claro/oscuro queda al final de la página, para que no tape los productos. */
+body:has(.local-app) .theme-fab { position: static; display: flex; margin: 0 auto; width: 40px; height: 40px; padding: 0; justify-content: center; box-shadow: none; opacity: 1; }
+body:has(.local-app) .theme-fab__tx { display: none; }
+body:has(.local-app) { background: var(--l-pie, #fdf8ef); }
+:root[data-theme="dark"] body:has(.local-app) { background: var(--bg); }

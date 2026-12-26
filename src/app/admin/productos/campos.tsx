@@ -1,6 +1,7 @@
 // Campos compartidos por el alta y la edición de productos.
 import type { Producto } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { SECCIONES_PRODUCTO } from "@/lib/dominio/secciones-local";
 
 const LINEAS = [
   { value: "trufa", label: "Trufas" },
@@ -62,8 +63,9 @@ export async function CamposProducto({ p }: { p?: Producto }) {
       </label>
 
       <label className="text-sm font-bold text-navy">
-        Categoría <span className="font-normal text-choco-2">(para agrupar)</span>
-        <input name="categoria" placeholder="Bebidas, Snacks…" defaultValue={p?.categoria ?? ""} className={inputCls} />
+        Categoría <span className="font-normal text-choco-2">(sección en la Caja)</span>
+        <input name="categoria" list="categorias-lista" placeholder="Bebidas, Abarrotes…" defaultValue={p?.categoria ?? ""} className={inputCls} />
+        <datalist id="categorias-lista">{SECCIONES_PRODUCTO.map((s) => <option key={s.id} value={s.nombre} />)}</datalist>
       </label>
 
       <label className="text-sm font-bold text-navy">

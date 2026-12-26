@@ -1,3 +1,4 @@
+import { SECCIONES, seccionDe, seccionPorId } from "@/lib/dominio/secciones-local";
 import { prisma } from "@/lib/prisma";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { MEDIO_SIMPLE, medioSimple } from "@/lib/dominio/ventas-local-dia";
@@ -140,7 +141,7 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
       id: p.id,
       nombre: p.nombre,
       formato: p.formato,
-      linea: promo ? PROMOS : p.linea || "Otros",
+      linea: promo ? PROMOS : seccionPorId(seccionDe(p))?.nombre ?? "Otros",
       precios: promo ? preciosPromo(p.id) : preciosDe[p.id] ?? {},
       // De una promo se muestra cuántas alcanzan con lo que trae.
       stock: promosQueAlcanzan(p.componentesPromo, stockPorSku) ?? stockDe.get(p.id) ?? 0,
@@ -149,10 +150,8 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
 
   const listaSalaId = listas.find((l) => l.canal === "sala")?.id ?? listas[0]?.id ?? "";
 
-  // Categorías (por línea de producto) para las pestañas.
-  const categorias = Array.from(new Set(productos.map((p) => p.linea))).sort((a, b) =>
-    Number(b === PROMOS) - Number(a === PROMOS) || a.localeCompare(b, "es"),
-  );
+  // Las mismas secciones de la Caja, para las pestañas.
+  const categorias = [PROMOS, ...SECCIONES.map((s) => s.nombre)].filter((c) => productos.some((p) => p.linea === c));
 
   const totalVendido = ventas.reduce((s, v) => s + Number(v.total), 0);
   const nVentas = ventas.length;

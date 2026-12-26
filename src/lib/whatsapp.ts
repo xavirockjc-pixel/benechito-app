@@ -62,9 +62,38 @@ async function enviarPorEvolution(e: EnvioWhatsApp, telefono: string): Promise<{
         signal: AbortSignal.timeout(20000),
       }).catch(() => {});
     }
-    return { ok: rt.ok, motivo: rt.ok ? "ok" : `http_${rt.status}` };
+    if (rt.ok) return { ok: true, motivo: "ok" };
+    const cuerpo = await rt.text().catch(() => "");
+    if (/"exists"\s*:\s*false/.test(cuerpo)) return { ok: false, motivo: "sin_whatsapp" };
+    if (/connection closed|not connected/i.test(cuerpo)) return { ok: false, motivo: "desconectado" };
+    return { ok: false, motivo: `http_${rt.status}` };
   } catch {
     return { ok: false, motivo: "error_red" };
+  }
+}
+
+/**
+ * Qué número está conectado al servidor (el que MANDA) y si está en línea.
+ * null = no se pudo saber (sin configurar, por webhook, o el servidor no respondió).
+ */
+export async function numeroConectado(): Promise<{ numero: string; enLinea: boolean } | null> {
+  const { url, key, instancia } = evoCfg();
+  if (!url || !key) return null;
+  try {
+    const r = await fetch(`${url}/instance/fetchInstances?instanceName=${encodeURIComponent(instancia)}`, {
+      headers: { apikey: key }, cache: "no-store", signal: AbortSignal.timeout(5000),
+    });
+    if (!r.ok) return null;
+    const json: unknown = await r.json();
+    // Según la versión, los datos vienen sueltos o dentro de "instance".
+    type Fila = { name?: string; instanceName?: string; ownerJid?: string; owner?: string; connectionStatus?: string | { state?: string }; status?: string };
+    const filas = (Array.isArray(json) ? json : [json]).map((x) => ((x as { instance?: Fila })?.instance ?? x) as Fila);
+    const f = filas.find((x) => (x?.name ?? x?.instanceName) === instancia);
+    if (!f) return null;
+    const estado = typeof f.connectionStatus === "string" ? f.connectionStatus : f.connectionStatus?.state ?? f.status;
+    return { numero: String(f.ownerJid ?? f.owner ?? "").split(/[@:]/)[0].replace(/\D/g, ""), enLinea: estado === "open" };
+  } catch {
+    return null;
   }
 }
 

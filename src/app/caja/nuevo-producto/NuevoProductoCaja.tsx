@@ -1,123 +1,94 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import BotonEnviar from "@/app/_shared/BotonEnviar";
+import { leerProducto } from "@/lib/dominio/voz-local";
+import { SECCIONES_PRODUCTO, normal, seccionPorNombre } from "@/lib/dominio/secciones-local";
 import { agregarProductoCaja } from "../actions";
+import { useDictado } from "../useDictado";
+import { Microfono } from "../DictarVenta";
 
-type SpeechRec = {
-  lang: string; interimResults: boolean; continuous: boolean; maxAlternatives: number;
-  start: () => void; stop: () => void;
-  onresult: ((e: { results: { 0: { 0: { transcript: string } } } }) => void) | null;
-  onerror: (() => void) | null; onend: (() => void) | null;
-};
-
-const lineaLabel: Record<string, string> = {
-  trufa: "Trufas", cuchufli: "Cuchuflís", helado: "Helados", proteico: "Proteicos",
-  paleta: "Paletas", cocada: "Cocadas", postre: "Postres", bebida: "Bebidas", snack: "Snacks", otro: "Otro",
-};
-const inp = "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-[#1479c4]";
-
-export default function NuevoProductoCaja({ lineas }: { lineas: string[] }) {
-  const [nombre, setNombre] = useState("");
-  const [linea, setLinea] = useState("");
-  const [formato, setFormato] = useState("");
-  const [tipo, setTipo] = useState("reventa");
+/** Crear un producto del local. Se dicta de una vez y se llenan solos el nombre, el precio, cuántos hay y la sección. */
+export default function NuevoProductoCaja({ inicial, existentes }: { inicial: { nombre: string; seccion: string }; existentes: string[] }) {
+  const [nombre, setNombre] = useState(inicial.nombre);
   const [precio, setPrecio] = useState("");
   const [stock, setStock] = useState("");
-  const [stockMin, setStockMin] = useState("");
+  const [elegida, setElegida] = useState(inicial.seccion); // a mano o dictada; si no, se deduce del nombre
   const [fotoUrl, setFotoUrl] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
-  const [escuchando, setEscuchando] = useState(false);
-  const [vozOk, setVozOk] = useState(false);
-  const recRef = useRef<SpeechRec | null>(null);
-  const camRef = useRef<HTMLInputElement>(null);
-  const galRef = useRef<HTMLInputElement>(null);
+  const camRef = useRef<HTMLInputElement>(null), galRef = useRef<HTMLInputElement>(null);
+  const seccion = elegida || seccionPorNombre(nombre) || "";
+  const repetido = existentes.includes(normal(nombre));
+  const falta = !nombre.trim() ? "Falta el nombre" : repetido ? "Ese producto ya está" : !Number(precio) ? "Falta el precio" : !seccion ? "Falta la sección" : "";
 
-  useEffect(() => {
-    const w = window as unknown as { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec };
-    const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
-    if (!Ctor) return;
-    const rec = new Ctor();
-    rec.lang = "es-CL"; rec.interimResults = false; rec.continuous = false; rec.maxAlternatives = 1;
-    recRef.current = rec; setVozOk(true);
-  }, []);
-
-  const dictar = () => {
-    const rec = recRef.current; if (!rec || escuchando) return;
-    rec.onresult = (e) => { const t = e.results[0][0].transcript.trim(); setNombre(t.charAt(0).toUpperCase() + t.slice(1)); };
-    rec.onerror = () => setEscuchando(false);
-    rec.onend = () => setEscuchando(false);
-    try { rec.start(); setEscuchando(true); } catch { setEscuchando(false); }
-  };
-
-  const procesarFoto = async (file: File) => {
+  const { disponible, oyendo, oido, error, dictar } = useDictado((texto) => {
+    const p = leerProducto(texto);
+    if (p.nombre) setNombre(p.nombre);
+    if (p.precio != null) setPrecio(String(p.precio));
+    if (p.stock != null) setStock(String(p.stock));
+    // Una sección dicha manda; la que se dedujo del nombre no pisa la que ya eligieron.
+    if (p.seccion && (!p.nombre || p.seccion !== seccionPorNombre(p.nombre))) setElegida(p.seccion);
+  });
+  const conFoto = async (input: HTMLInputElement) => {
+    const f = input.files?.[0]; input.value = "";
+    if (!f) return;
     setCargando(true);
-    try { setFotoUrl(await comprimir(file, 600, 0.8)); } finally { setCargando(false); }
+    try { setFotoUrl(await comprimir(f, 600, 0.8)); } catch { /* foto ilegible: sigue sin foto */ } finally { setCargando(false); }
   };
 
   return (
-    <form action={agregarProductoCaja} className="mx-auto max-w-md space-y-3">
+    <form action={agregarProductoCaja} className="space-y-4">
       <input type="hidden" name="fotoUrl" value={fotoUrl ?? ""} />
+      <input type="hidden" name="seccion" value={seccion} />
 
-      {/* Foto: tomar o galería */}
-      <div className="flex flex-col items-center gap-2">
-        <button type="button" onClick={() => camRef.current?.click()}
-          className="relative aspect-square w-40 overflow-hidden rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50">
-          {fotoUrl ? (
+      {disponible && (
+        <div role="status">
+          <button type="button" onClick={dictar} className={`l-b !flex items-center justify-center gap-2 text-xl ${oyendo ? "!bg-red-700" : ""}`}><Microfono />{oyendo ? "Listo" : "Dictar"}</button>
+          <p className={`mt-2 ${oyendo && oido ? "text-lg font-bold" : "text-slate-500"}`}>{oyendo && oido ? oido : error || "Di, por ejemplo: bebida cola 350 a mil doscientos, hay 24"}</p>
+        </div>
+      )}
+
+      <div className="l-carta space-y-4">
+        <label className="block font-bold">Nombre
+          <input name="nombre" required maxLength={80} autoComplete="off" value={nombre} onChange={(e) => setNombre(e.target.value)} className="l-in mt-1" />
+        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="font-bold">Precio
+            <input name="precio" required inputMode="numeric" autoComplete="off" placeholder="Pesos" value={precio && Number(precio).toLocaleString("es-CL")} onChange={(e) => setPrecio(e.target.value.replace(/\D/g, ""))} className="l-in mt-1" />
+          </label>
+          <label className="font-bold">Cuántos hay
+            <input name="stock" inputMode="numeric" autoComplete="off" value={stock} onChange={(e) => setStock(e.target.value.replace(/\D/g, ""))} className="l-in mt-1" />
+          </label>
+        </div>
+        <fieldset>
+          <legend className="font-bold">Sección</legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {SECCIONES_PRODUCTO.map((s) => <button key={s.id} type="button" aria-pressed={seccion === s.id} onClick={() => setElegida(s.id)} className="l-op">{s.nombre}</button>)}
+          </div>
+        </fieldset>
+        <div className="flex items-center gap-4">
+          {fotoUrl && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={fotoUrl} alt="producto" className="h-full w-full object-cover" />
-          ) : (
-            <span className="flex h-full flex-col items-center justify-center gap-1 text-slate-400"><span className="text-3xl">📷</span><span className="text-xs font-semibold">Foto del producto</span></span>
+            <img src={fotoUrl} alt="Foto del producto" className="h-20 w-20 rounded-2xl object-cover" />
           )}
-          {cargando && <span className="absolute inset-0 grid place-items-center bg-white/70 text-xs font-bold">Procesando…</span>}
-        </button>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => camRef.current?.click()} className="rounded-lg bg-[#1479c4] px-3 py-1.5 text-xs font-bold text-white active:scale-95">📷 Tomar foto</button>
-          <button type="button" onClick={() => galRef.current?.click()} className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 active:scale-95">🖼️ Galería</button>
+          <button type="button" onClick={() => camRef.current?.click()} className="l-op">{cargando ? "Cargando…" : fotoUrl ? "Otra foto" : "Sacar foto"}</button>
+          <button type="button" onClick={() => galRef.current?.click()} className="py-2 font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Galería</button>
+          <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => conFoto(e.target)} />
+          <input ref={galRef} type="file" accept="image/*" className="hidden" onChange={(e) => conFoto(e.target)} />
         </div>
-        <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) procesarFoto(f); e.target.value = ""; }} />
-        <input ref={galRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) procesarFoto(f); e.target.value = ""; }} />
+        <details className="l-mas">
+          <summary>Más datos</summary>
+          <div className="mt-2 grid grid-cols-2 gap-3">
+            <label className="font-bold">Formato<input name="formato" maxLength={40} placeholder="350 ml" className="l-in mt-1" /></label>
+            <label className="font-bold">Avisar si quedan<input name="stockMinimo" inputMode="numeric" className="l-in mt-1" /></label>
+            <label className="col-span-2 font-bold">Origen
+              <select name="tipo" defaultValue="reventa" className="l-in mt-1"><option value="reventa">Comprado para vender</option><option value="propio">Hecho por nosotros</option></select>
+            </label>
+          </div>
+        </details>
       </div>
 
-      {/* Nombre + voz */}
-      <label className="block text-xs font-bold text-slate-600">Nombre del producto
-        <div className="flex gap-2">
-          <input name="nombre" required value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej: Bebida 350ml" className={inp} />
-          {vozOk && (
-            <button type="button" onClick={dictar} title="Dictar"
-              className={`mt-1 shrink-0 rounded-lg px-3 text-white ${escuchando ? "animate-pulse bg-red-500" : "bg-[#0f766e]"}`}>🎙️</button>
-          )}
-        </div>
-      </label>
-
-      <div className="grid grid-cols-2 gap-2">
-        <label className="text-xs font-bold text-slate-600">Línea
-          <select name="linea" required value={linea} onChange={(e) => setLinea(e.target.value)} className={inp}>
-            <option value="">Elige…</option>
-            {lineas.map((l) => <option key={l} value={l}>{lineaLabel[l] ?? l}</option>)}
-          </select>
-        </label>
-        <label className="text-xs font-bold text-slate-600">Formato
-          <input name="formato" value={formato} onChange={(e) => setFormato(e.target.value)} placeholder="Ej: unidad" className={inp} />
-        </label>
-        <label className="text-xs font-bold text-slate-600">Tipo
-          <select name="tipo" value={tipo} onChange={(e) => setTipo(e.target.value)} className={inp}>
-            <option value="reventa">Reventa (comprado)</option>
-            <option value="propio">Propio (fabricado)</option>
-          </select>
-        </label>
-        <label className="text-xs font-bold text-slate-600">Precio de venta $
-          <input name="precio" inputMode="numeric" value={precio} onChange={(e) => setPrecio(e.target.value)} placeholder="Ej: 1200" className={inp} />
-        </label>
-        <label className="text-xs font-bold text-slate-600">Stock inicial (local)
-          <input name="stock" inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value)} placeholder="Ej: 24" className={inp} />
-        </label>
-        <label className="text-xs font-bold text-slate-600">⚠️ Avisar bajo
-          <input name="stockMinimo" inputMode="numeric" value={stockMin} onChange={(e) => setStockMin(e.target.value)} placeholder="Ej: 6" className={inp} />
-        </label>
-      </div>
-
-      <button className="w-full rounded-xl bg-[#1479c4] py-3 text-base font-extrabold text-white active:scale-95">✅ Agregar al local</button>
-      <p className="text-center text-[11px] text-slate-400">Queda con su foto, aparece en Vender y se descuenta del stock del local.</p>
+      <BotonEnviar disabled={Boolean(falta)} className="l-b text-xl">{falta || "Agregar"}</BotonEnviar>
     </form>
   );
 }

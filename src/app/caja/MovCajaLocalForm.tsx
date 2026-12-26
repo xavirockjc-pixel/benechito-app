@@ -76,8 +76,8 @@ export default function MovCajaLocalForm() {
   const montoNum = Number(monto.replace(/[^\d]/g, "")) || 0;
 
   return (
-    <details className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <summary className="cursor-pointer text-sm font-extrabold text-slate-800">💵 Movimiento de dinero (agregar o sacar)</summary>
+    <details className="l-carta l-mas">
+      <summary>Agregar o sacar dinero</summary>
 
       <form action={movimientoCaja} className="mt-3">
         <input type="hidden" name="tipo" value={tipo} />
