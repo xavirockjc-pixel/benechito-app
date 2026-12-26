@@ -5,6 +5,7 @@ import { fmtCLP } from "@/lib/dominio/pedidos";
 import { TIPOS_DOCUMENTO, tipoDocumentoLabel } from "@/lib/dominio/ventas";
 import { afichePromo, fotoProducto } from "@/lib/dominio/fotos-producto";
 import { SECCIONES } from "@/lib/dominio/secciones-local";
+import { buscarProductos, type Dictado } from "@/lib/dominio/voz-local";
 import DictarVenta from "./DictarVenta";
 import BotonEnviar from "@/app/_shared/BotonEnviar";
 import Link from "next/link";
@@ -17,7 +18,6 @@ type Item = { cantidad: number; precioManual?: number };
 type Cliente = { id: string; nombreNegocio: string; comuna: string; rut: string | null };
 
 const EN_CURSO = "ventaEnCurso";
-const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 /** Escalón que aplica según la cantidad (el de mayor "desde" alcanzado). */
 function escalonActivo(esc: Escalon[], cantidad: number): Escalon | null {
@@ -32,6 +32,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   /** La venta recién guardada y lo que se dice de ella. */ vendido?: string; aviso?: string;
 }) {
   const [query, setQuery] = useState("");
+  const [dictado, setDictado] = useState<Dictado | null>(null); // lo último que se dictó: se ven solo esos productos
   const [cart, setCart] = useState<Record<string, Item>>({});
   const [descuento, setDescuento] = useState("");
   // Cliente y documento tributario de la venta.
@@ -50,7 +51,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   const [ultima, setUltima] = useState(vendido);
   if (vendido && vendido !== ultima) {
     setUltima(vendido); setCart({}); setDescuento(""); setCliente(null); setQCliente(""); setNuevoCliente(false);
-    setTipoDoc("boleta"); setMedio("efectivo"); setSeccion(""); setQuery(""); setEditando(""); setAbrirExtras(false);
+    setTipoDoc("boleta"); setMedio("efectivo"); setSeccion(""); setQuery(""); setDictado(null); setEditando(""); setAbrirExtras(false);
   }
   useEffect(() => { if (ultima) window.scrollTo({ top: 0 }); }, [ultima]);
   const abrirSeccion = (id: string) => { setSeccion((s) => (s === id ? "" : id)); window.scrollTo({ top: 0 }); };
@@ -112,9 +113,28 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
     return () => clearTimeout(t);
   }, [porId]);
 
-  const resultados = query.trim()
-    ? productos.filter((p) => norm(p.nombre).includes(norm(query.trim()))).slice(0, 12)
-    : [];
+  const resultados = query.trim() ? buscarProductos(query, productos).slice(0, 12) : [];
+  const buscando = Boolean(query.trim() || dictado);
+  const [elegidos, setElegidos] = useState<string[]>([]); // lo que se tocó desde el último dictado: ahí ya no se pregunta cuál
+  // Lo que se entendió sin dudas entra solo; lo demás espera que lo toquen.
+  const entender = (d: Dictado) => {
+    d.lineas.forEach((l) => add(l.id, l.n));
+    setDictado(d);
+    setElegidos([]);
+    window.scrollTo({ top: 0 });
+  };
+  // Primero lo que ya entró, después lo que falta elegir, y al final los demás que también calzan. Cada producto una vez.
+  const vistos = new Set<string>();
+  const sinRepetir = <T extends { id: string }>(xs: T[]) => xs.filter((x) => !vistos.has(x.id) && vistos.add(x.id));
+  const grupos = dictado?.grupos ?? [];
+  const bloques = (dictado
+    ? [
+        ...grupos.filter((g) => g.id).map((g) => ({ texto: g.texto, titulo: "", n: g.n, opciones: sinRepetir(g.opciones.slice(0, 1)) })),
+        ...grupos.filter((g) => !g.id).map((g) => ({ texto: g.texto, titulo: `${Math.abs(g.n) === 1 ? "" : `${Math.abs(g.n)} `}${g.texto}: ¿cuál?`, n: g.n, opciones: sinRepetir(g.opciones) })),
+        ...grupos.filter((g) => g.id).map((g) => ({ texto: `Más ${g.texto}`, titulo: "", n: 1, opciones: sinRepetir(g.opciones.slice(1)) })),
+      ]
+    : [{ texto: query.trim(), titulo: "", n: 1, opciones: resultados }]
+  ).filter((g) => g.opciones.length > 0);
   // Una sección por tipo de producto. Dentro vienen ordenados: primero lo que más se vende hoy.
   const secciones = useMemo(() => SECCIONES.map((x) => ({ ...x, productos: productos.filter((p) => p.seccion === x.id && precioAuto(p, 1) > 0) })).filter((x) => x.productos.length > 0), [productos]);
   const abierta = secciones.find((x) => x.id === seccion);
@@ -147,12 +167,12 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-5">
-        <DictarVenta productos={productos} agregar={add} alSalir={guardarVenta}>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar" aria-label="Buscar producto" className="l-in min-w-0 flex-1" />
+        <DictarVenta productos={productos} alPartir={() => { setQuery(""); setDictado(null); }} alEntender={entender}>
+          <input value={query} onChange={(e) => { setQuery(e.target.value); setDictado(null); }} placeholder="Buscar" aria-label="Buscar producto" className="l-in min-w-0 flex-1" />
         </DictarVenta>
 
         {/* Se parte por las secciones, sin fotos. Al abrir una pasan a una fila y abajo van solo sus productos. */}
-        {!query.trim() && (
+        {!buscando && (
           <div role="group" aria-label="Secciones" className={abierta ? "l-secciones sticky top-[60px] z-[5] -mx-4 flex gap-2 overflow-x-auto px-4 py-2 lg:mx-0 lg:px-1" : "grid grid-cols-2 gap-3 sm:grid-cols-3"}>
             {secciones.map((x) => (
               <button key={x.id} type="button" aria-pressed={abierta?.id === x.id} onClick={() => abrirSeccion(x.id)} className={abierta ? "l-sec" : `l-puerta l-puerta-${x.id}`}>{x.nombre}</button>
@@ -161,13 +181,27 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
           </div>
         )}
 
-        {query.trim() ? (
-          resultados.length > 0 ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{resultados.map((p) => <Ficha key={p.id} p={p} van={cart[p.id]?.cantidad} tocar={() => add(p.id)} menos={() => add(p.id, -1)} />)}</div> : (
-            <p className="flex items-center justify-between gap-3">
-              <span>No está <b>{query.trim()}</b></span>
-              <Link href={`/caja/nuevo-producto?nombre=${encodeURIComponent(query.trim())}`} onClick={guardarVenta} className="shrink-0 font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Agregarlo</Link>
-            </p>
-          )
+        {buscando ? (
+          <div role="group" aria-label="Encontrados" className="space-y-3">
+            {bloques.map((g, i) => (
+              <section key={`${g.texto}${i}`} aria-label={g.texto} className="space-y-3">
+                {g.titulo && !g.opciones.some((o) => elegidos.includes(o.id)) && <h2 className="text-lg first-letter:uppercase">{g.titulo}</h2>}
+                {g.opciones.map((o) => porId.get(o.id)).filter((p) => p != null).map((p) => (
+                  <Encontrado key={p.id} p={p} linea={lineas.find((l) => l.productoId === p.id)} tocar={() => { setElegidos((xs) => [...xs, p.id]); add(p.id, cart[p.id] && g.n > 0 ? 1 : g.n); if (g.n > 0 && precioAuto(p, 1) <= 0) setEditando(`arriba ${p.id}`); }}
+                    mover={(n) => add(p.id, n)} cantidad={(n) => setCantidad(p.id, n)} quitar={() => setCantidad(p.id, 0)}
+                    editando={editando === `arriba ${p.id}`} editar={(si) => setEditando(si ? `arriba ${p.id}` : "")} precio={(n) => setPrecioManual(p.id, n)} />
+                ))}
+              </section>
+            ))}
+            {(dictado?.faltan ?? (resultados.length === 0 ? [query.trim()] : [])).map((t, i) => (
+              <p key={`${t}${i}`} className="flex items-center justify-between gap-3">
+                <span>No está <b>{t}</b></span>
+                <Link href={`/caja/nuevo-producto?nombre=${encodeURIComponent(t)}`} onClick={guardarVenta} className="shrink-0 font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Agregarlo</Link>
+              </p>
+            ))}
+            {dictado && dictado.grupos.length + dictado.faltan.length === 0 && <p>No entendí. Prueba de nuevo.</p>}
+            <button type="button" onClick={() => { setDictado(null); setQuery(""); setEditando(""); }} className="block w-full py-2 text-center font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Ver las secciones</button>
+          </div>
         ) : abierta && (
           <section aria-label={abierta.nombre} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <h2 className="sr-only">{abierta.nombre}</h2>
@@ -177,7 +211,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
             {abierta.id !== "promos" && <Link href={`/caja/nuevo-producto?seccion=${abierta.id}`} onClick={guardarVenta} className="grid min-h-[150px] place-items-center rounded-[18px] border-2 border-dashed border-slate-300 p-3 text-center font-extrabold text-[#0f5f9c] dark:text-[#8ccbf5]">+ Agregar</Link>}
           </section>
         )}
-        {!query.trim() && abierta && <Link href={`/caja/inventario?seccion=${abierta.id}`} onClick={guardarVenta} className="block py-2 text-center font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">{abierta.id === "promos" ? "Quitar promos" : "Quitar productos o poner fotos"}</Link>}
+        {!buscando && abierta && <Link href={`/caja/inventario?seccion=${abierta.id}`} onClick={guardarVenta} className="block py-2 text-center font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">{abierta.id === "promos" ? "Quitar promos" : "Quitar productos o poner fotos"}</Link>}
       </div>
 
       {/* La venta: aparece recién cuando hay algo que cobrar. */}
@@ -197,12 +231,10 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
                 </div>
                 <div className="mt-2 flex items-center gap-2">
                   <button type="button" aria-label={`Uno menos de ${l.nombre}`} onClick={() => add(l.productoId, -1)} className="l-op w-12 px-0 text-xl">−</button>
-                  <input type="number" min="1" step="1" inputMode="numeric" aria-label={`Cantidad de ${l.nombre}`} value={l.cantidad}
-                    onChange={(e) => setCantidad(l.productoId, Number(e.target.value))} className="l-in !w-20 !px-1 text-center" />
+                  <Numero etiqueta={`Cantidad de ${l.nombre}`} valor={l.cantidad} alCambiar={(n) => setCantidad(l.productoId, n)} className="l-in !w-20 !px-1 text-center" />
                   <button type="button" aria-label={`Uno más de ${l.nombre}`} onClick={() => add(l.productoId, 1)} className="l-op w-12 px-0 text-xl">+</button>
                   {editando === l.productoId ? (
-                    <input type="number" min="0" step="1" inputMode="numeric" autoFocus aria-label={`Precio de ${l.nombre}`} value={l.precioUnit}
-                      onChange={(e) => setPrecioManual(l.productoId, Number(e.target.value))} onBlur={() => setEditando("")} className="l-in ml-auto !w-28 !px-2 text-right" />
+                    <Numero etiqueta={`Precio de ${l.nombre}`} valor={l.precioUnit} minimo={0} autoFocus alCambiar={(n) => setPrecioManual(l.productoId, n)} alSalir={() => setEditando("")} className="l-in ml-auto !w-28 !px-2 text-right" />
                   ) : (
                     <button type="button" onClick={() => setEditando(l.productoId)} className="ml-auto whitespace-nowrap py-2 text-right text-[15px] font-bold text-slate-500 underline decoration-dotted underline-offset-4" title={l.manual ? "Precio puesto a mano" : l.tramoLabel}>a {fmtCLP(l.precioUnit)}</button>
                   )}
@@ -336,7 +368,7 @@ function Afiche({ p, van, tocar, menos }: { p: Prod; van?: number; tocar: () => 
 
 /** Un producto, con su foto y su precio. */
 function Ficha({ p, van, tocar, menos }: { p: Prod; van?: number; tocar: () => void; menos: () => void }) {
-  const foto = fotoProducto(p.nombre, p.fotoUrl), precio = precioAuto(p, 1);
+  const foto = fotoProducto(p.nombre, p.fotoUrl), precio = precioAuto(p, van ?? 1);
   return (
     <div className="relative grid">
     <button type="button" onClick={tocar} aria-pressed={Boolean(van)} className="l-tile">
@@ -349,13 +381,72 @@ function Ficha({ p, van, tocar, menos }: { p: Prod; van?: number; tocar: () => v
       <span className="flex flex-1 flex-col justify-between gap-1 px-3 py-2.5">
         <span className="text-[15px] font-bold leading-tight">{p.nombre}</span>
         <span className="flex items-baseline justify-between gap-1">
-          <b className="l-num text-lg text-[#0f5e9c] dark:text-[#8ccbf5]">{precio > 0 ? fmtCLP(precio) : "Sin precio"}</b>
+          <b className="l-num text-lg text-[#0f5e9c] dark:text-[#8ccbf5]">{precio > 0 ? fmtCLP(van ? precio * van : precio) : "Sin precio"}</b>
           {p.stock <= 0 && <span className="text-xs font-bold text-[#8a4a00] dark:text-[#ffc27a]">No queda</span>}
         </span>
       </span>
       {van && <span className="l-van">{van}</span>}
     </button>
     {van && <Menos nombre={p.nombre} quitar={menos} />}
+    </div>
+  );
+}
+
+/** Un número que se puede borrar y volver a escribir: mientras está vacío no cambia nada, y al salir vuelve el que había. */
+function Numero({ etiqueta, valor, minimo = 1, autoFocus, alCambiar, alSalir, className }: {
+  etiqueta: string; valor: number; minimo?: number; autoFocus?: boolean; alCambiar: (n: number) => void; alSalir?: () => void; className: string;
+}) {
+  const [texto, setTexto] = useState<string | null>(null);
+  return (
+    <input type="number" min={minimo} step="1" inputMode="numeric" autoFocus={autoFocus} aria-label={etiqueta} value={texto ?? String(valor)} onFocus={(e) => e.target.select()}
+      onChange={(e) => { setTexto(e.target.value); const n = Number(e.target.value); if (e.target.value !== "" && n >= minimo) alCambiar(n); }}
+      onBlur={() => { setTexto(null); alSalir?.(); }} className={className} />
+  );
+}
+
+/**
+ * Un producto dictado o buscado: ancho, con su foto y su precio a la vista. Al tocarlo entra a la
+ * venta y ahí mismo se cambia cuántos van, el precio, o se quita, sin bajar a la lista.
+ */
+function Encontrado({ p, linea, tocar, mover, cantidad, quitar, editando, editar, precio }: {
+  p: Prod; linea?: { cantidad: number; precioUnit: number; porMayor: boolean }; tocar: () => void; mover: (n: number) => void; cantidad: (n: number) => void; quitar: () => void;
+  editando: boolean; editar: (si: boolean) => void; precio: (n: number) => void;
+}) {
+  const afiche = p.promo ? afichePromo(p.nombre) : null, foto = afiche ? null : fotoProducto(p.nombre, p.fotoUrl);
+  const src = afiche?.src ?? foto?.src, unit = linea?.precioUnit ?? precioAuto(p, 1);
+  return (
+    <div className="l-hallado" data-va={linea ? "" : undefined}>
+      <button type="button" onClick={tocar} aria-pressed={Boolean(linea)} className="flex w-full items-center gap-4 text-left">
+        <span className={`grid w-24 shrink-0 place-items-center overflow-hidden rounded-2xl ${afiche ? "aspect-[4/5]" : "h-24"}`} style={{ background: foto?.fondo ?? "#d6ecfb" }}>
+          {src
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src={src} alt="" className={foto?.recorte ? "h-[88px] w-auto object-contain" : "h-full w-full object-cover"} />
+            : <span className="l-num text-4xl text-[#0f5e9c]">{p.nombre.slice(0, 1)}</span>}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg font-bold leading-tight">{p.nombre}</span>
+          <b className="l-num mt-1 block text-2xl text-[#0f5e9c] dark:text-[#8ccbf5]">{linea ? fmtCLP(unit * linea.cantidad) : unit > 0 ? fmtCLP(unit) : "Sin precio"}</b>
+          <span className={`text-sm font-bold ${p.stock > 0 ? "text-slate-500" : "text-[#8a4a00] dark:text-[#ffc27a]"}`}>{p.stock > 0 ? `Quedan ${p.stock.toLocaleString("es-CL")}` : p.promo ? "No alcanza" : "No queda"}</span>
+        </span>
+      </button>
+      {linea && (
+        <>
+          <div className="mt-3 flex items-center gap-2">
+            <button type="button" aria-label={`Menos ${p.nombre}`} onClick={() => mover(-1)} className="l-op w-12 px-0 text-xl">−</button>
+            <Numero etiqueta={`Cuántos ${p.nombre}`} valor={linea.cantidad} alCambiar={cantidad} className="l-in !w-20 !px-1 text-center" />
+            <button type="button" aria-label={`Más ${p.nombre}`} onClick={() => mover(1)} className="l-op w-12 px-0 text-xl">+</button>
+            {editando
+              ? <Numero etiqueta={`Precio de cada ${p.nombre}`} valor={unit} minimo={0} autoFocus alCambiar={precio} alSalir={() => editar(false)} className="l-in ml-auto !w-24 !px-2 text-right" />
+              : <button type="button" onClick={() => editar(true)} className="ml-auto whitespace-nowrap py-2 text-[15px] font-bold text-slate-500 underline decoration-dotted underline-offset-4">a {fmtCLP(unit)}</button>}
+            <button type="button" aria-label={`Sacar ${p.nombre}`} onClick={quitar} className="-mr-1 grid h-11 w-9 shrink-0 place-items-center rounded-full text-red-700 active:bg-red-50 dark:text-red-300"><Equis /></button>
+          </div>
+          {linea.porMayor && (
+            <div className="mt-2 flex gap-2">
+              {[50, 100, 200].map((n) => <button key={n} type="button" aria-pressed={linea.cantidad === n} onClick={() => cantidad(n)} className="l-op min-h-[42px] flex-1">{n}</button>)}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }
