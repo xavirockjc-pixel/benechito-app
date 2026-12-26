@@ -1,3 +1,4 @@
+import { cantidadesDe, ordenCaja } from "@/lib/dominio/cantidades-caja";
 import { SE_VE_EN_CAJA, escalerasCaja, CANAL_CAJA } from "@/lib/dominio/catalogo-caja";
 import { SECCIONES, seccionDe, seccionPorId } from "@/lib/dominio/secciones-local";
 import { prisma } from "@/lib/prisma";
@@ -46,6 +47,8 @@ type ProdPOS = {
   linea: string;
   /** Por lista: [desde cuántas unidades, precio], de menor a mayor cantidad. */
   precios: Record<string, [number, number][]>;
+  /** 1, 10, 25, 50…: para dejar la cantidad de un toque. */
+  cantidades: number[];
   stock: number;
 };
 
@@ -145,10 +148,11 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
       formato: p.formato,
       linea: promo ? PROMOS : seccionPorId(seccionDe(p))?.nombre ?? "Otros",
       precios: preciosDe(p),
+      cantidades: promo ? [] : cantidadesDe(escaleraDe(p)),
       // De una promo se muestra cuántas alcanzan con lo que trae.
       stock: promosQueAlcanzan(p.componentesPromo, stockPorSku) ?? stockDe.get(p.id) ?? 0,
     };
-  }).sort((a, b) => Number(b.linea === PROMOS) - Number(a.linea === PROMOS));
+  }).sort((a, b) => Number(b.linea === PROMOS) - Number(a.linea === PROMOS) || ordenCaja(a, b));
 
   // Las mismas secciones de la Caja, para las pestañas.
   const categorias = [PROMOS, ...SECCIONES.map((s) => s.nombre)].filter((c) => productos.some((p) => p.linea === c));
@@ -167,6 +171,7 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
       formato: p.formato || "",
       linea: p.linea,
       precios: p.precios,
+      cant: p.cantidades,
       stock: p.stock,
     })),
     listaInicial: listaSalaId,
@@ -425,6 +430,13 @@ const POS_SCRIPT = `
     renderCart();
   }
   function quitar(id){ delete cart[id]; renderCart(); }
+  // Dejar justo 1, 10, 25, 50... de un toque.
+  function saltos(p, l){
+    var c = (p && p.cant) || []; if (c.length < 2){ return ''; }
+    var h = '<div class="posx-saltos">';
+    for (var i=0;i<c.length;i++){ h += '<button type="button" class="posx-salto' + (l.cantidad === c[i] ? ' posx-salto-on' : '') + '" data-act="poner" data-n="' + c[i] + '" data-id="' + l.id + '">' + c[i] + '</button>'; }
+    return h + '</div>';
+  }
   function vaciar(){ cart = {}; renderCart(); }
 
   function totales(){
@@ -455,7 +467,7 @@ const POS_SCRIPT = `
           + '<span class="posx-qnum">'+l.cantidad+'</span>'
           + '<button type="button" class="posx-qbtn" data-act="mas" data-id="'+l.id+'">+</button>'
           + '<button type="button" class="posx-linea-quitar" data-act="quitar" data-id="'+l.id+'">Quitar</button>'
-          + '</div></div>';
+          + '</div>' + saltos(p, l) + '</div>';
       }
       cont.innerHTML = html;
       // Poner nombres como texto (evita inyección desde el nombre del producto).
@@ -587,6 +599,7 @@ const POS_SCRIPT = `
       if (act === 'mas'){ addItem(id, 1); }
       else if (act === 'menos'){ addItem(id, -1); }
       else if (act === 'quitar'){ quitar(id); }
+      else if (act === 'poner' && cart[id]){ addItem(id, Number(t.getAttribute('data-n')) - cart[id].cantidad); }
     });
   }
 
