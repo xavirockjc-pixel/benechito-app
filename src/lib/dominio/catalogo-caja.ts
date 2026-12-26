@@ -48,3 +48,15 @@ export function escalerasCaja(precios: PrecioCanal[]) {
     return orden(pagina.map((e) => ({ ...e, label: e.desde === 1 ? "Precio de la página" : e.label })));
   };
 }
+
+/** Lo propio del local: su nombre y sus precios se cambian desde la Caja. Lo de la fábrica y lo de la página, solo en el panel. */
+export const esPropioDelLocal = (p: { soloLocal: boolean; publicarTienda: boolean; seccion: string }) => p.soloLocal && !p.publicarTienda && p.seccion !== "promo";
+
+/** Los precios con que la Caja cobra un producto, uno por cantidad, listos para cambiarlos. */
+export function preciosEditables(filas: { id: string; cantidadMinima: number; precio: unknown; descuento?: unknown; lista: { canal: string } }[]) {
+  return filas.flatMap((f) => {
+    const esc = ESCALONES_LOCAL.find((e) => e.perfil === f.lista.canal);
+    if (!esc || (f.lista.canal !== "sala" && f.cantidadMinima > 1)) return [];
+    return [{ id: f.id, desde: f.lista.canal === "sala" ? Math.max(1, f.cantidadMinima) : esc.desde, precio: Number(f.precio) - Number(f.descuento ?? 0) }];
+  }).sort((a, b) => a.desde - b.desde);
+}

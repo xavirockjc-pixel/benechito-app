@@ -8,14 +8,13 @@ import { SECCIONES, seccionDe } from "@/lib/dominio/secciones-local";
 import CorregirStock from "@/app/bodega/CorregirStock";
 import BotonEnviar from "@/app/_shared/BotonEnviar";
 import { quitarProductoCaja, volverProductoCaja } from "../actions";
-import ElegirSeccion from "./ElegirSeccion";
 import FotoProducto from "./FotoProducto";
 
 export const dynamic = "force-dynamic";
 
 /** Los productos que se ven en Vender: ponerles foto, agregar y quitar. Nada de esto cambia la tienda ni la fábrica. */
-export default async function ProductosLocal({ searchParams }: { searchParams: Promise<{ ok?: string; seccion?: string }> }) {
-  const { ok, seccion } = await searchParams;
+export default async function ProductosLocal({ searchParams }: { searchParams: Promise<{ ok?: string; seccion?: string; listo?: string }> }) {
+  const { ok, seccion, listo } = await searchParams;
   const salaUbic = (await prisma.ubicacion.findFirst({ where: { tipo: "sala" } })) ?? (await prisma.ubicacion.findFirst());
   const salaLista = (await prisma.listaPrecio.findFirst({ where: { canal: "sala" } })) ?? (await prisma.listaPrecio.findFirst({ where: { activo: true } }));
 
@@ -45,7 +44,7 @@ export default async function ProductosLocal({ searchParams }: { searchParams: P
       </div>
       <Link href="/caja/nuevo-producto" className="l-b">+ Agregar un producto</Link>
 
-      {ok && <p role="status" className="rounded-2xl bg-[#dff4e6] px-4 py-3 font-bold text-[#125c30]">Stock actualizado</p>}
+      {(ok || listo) && <p role="status" className="rounded-2xl bg-[#dff4e6] px-4 py-3 font-bold text-[#125c30]">{listo ? "Producto guardado" : "Stock actualizado"}</p>}
 
       {secciones.map(({ id, nombre, items }) => (
         <details key={id} id={id} className="l-carta l-mas" open={seccion === id}>
@@ -63,14 +62,11 @@ export default async function ProductosLocal({ searchParams }: { searchParams: P
                         ? <img src={afiche.src} alt="" loading="lazy" className="h-full w-full object-cover" /> : "%"}</span>
                       : <FotoProducto id={p.id} nombre={corto} foto={fotoProducto(p.nombre, fotoDeCaja(p))} />}
                     {promo ? <span className="min-w-0 flex-1 font-bold leading-tight">{corto}{vendeLaPagina(p) && <span className="block text-sm font-normal text-slate-500">En la página</span>}</span> : (
-                      // Al tocar el nombre se abre lo que casi nunca se cambia: la sección.
-                      <details className="min-w-0 flex-1">
-                        <summary className="cursor-pointer list-none">
-                          <span className="block font-bold leading-tight">{corto}</span>
-                          <span className="text-sm text-slate-500">{stock > 0 ? `Quedan ${stock.toLocaleString("es-CL")}` : "No queda"}{precio != null && `, a ${fmtCLP(precio)}`}{vendeLaPagina(p) && <span className="block">En la página</span>}</span>
-                        </summary>
-                        <div className="mt-2"><ElegirSeccion id={p.id} actual={id} /></div>
-                      </details>
+                      <div className="min-w-0 flex-1">
+                        <span className="block font-bold leading-tight">{corto}</span>
+                        <span className="text-sm text-slate-500">{stock > 0 ? `Quedan ${stock.toLocaleString("es-CL")}` : "No queda"}{precio != null && `, a ${fmtCLP(precio)}`}{vendeLaPagina(p) && <span className="block">En la página</span>}</span>
+                        <Link href={`/caja/inventario/${p.id}`} aria-label={`Cambiar ${corto}`} className="block w-fit py-1.5 font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Cambiar</Link>
+                      </div>
                     )}
                     {/* Lo que vende la página no se quita de la Caja: si no queda, se marca en Sabores. */}
                     {vendeLaPagina(p) ? <Link href="/caja/sabores" aria-label={`Marcar en Sabores si no queda ${corto}`} className="l-op inline-flex items-center justify-center">Sabores</Link> : (
