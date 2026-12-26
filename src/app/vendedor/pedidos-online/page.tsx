@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { inicioDelDia } from "@/lib/dominio/empresa";
-import { estadoPedidoLabel } from "@/lib/dominio/pedidos";
+import { ESTADOS_CERRADOS, estadoPedidoLabel } from "@/lib/dominio/pedidos";
 import { entregarPedidoReparto, borrarPedidoReparto, resolverPedidoWeb, pagoPedidoReparto, editarPedidoReparto } from "../actions";
 import CapturaPedido from "../pedidos/CapturaPedido";
 import VentaDictada from "../pedidos/VentaDictada";
@@ -42,7 +42,7 @@ export default async function PedidosOnline({ searchParams }: { searchParams: Pr
     prisma.pedido.findMany({
       // El vendedor SOLO gestiona el reparto de ruta (destino reparto). El retiro y
       // el despacho con moto los ve el local.
-      where: { destino: "reparto", estado: { notIn: ["entregado", "finalizado"] } },
+      where: { destino: "reparto", estado: { notIn: ESTADOS_CERRADOS } },
       orderBy: [{ fechaAgenda: "asc" }, { createdAt: "asc" }], take: 200,
       include: { negocio: { select: { nombreNegocio: true, whatsapp: true, latitud: true, longitud: true } }, items: { include: { producto: { select: { nombre: true } } } } },
     }),

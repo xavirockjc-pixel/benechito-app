@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { usuarioActual } from "@/lib/auth";
-import { fmtCLP } from "@/lib/dominio/pedidos";
+import { ESTADOS_CERRADOS, fmtCLP } from "@/lib/dominio/pedidos";
 import { rutaDeComuna } from "@/lib/dominio/sectores";
 import { normalizarTelefono } from "@/lib/whatsapp";
 import { CHECKLIST_VEHICULO, estadoRevisionColor, estadoRevisionLabel } from "@/lib/dominio/vehiculo";
@@ -229,7 +229,7 @@ export default async function VendedorHome({
           take: 80,
         }),
         prisma.pedido.findMany({
-          where: { estado: { notIn: ["entregado", "finalizado"] } },
+          where: { estado: { notIn: ESTADOS_CERRADOS } },
           include: { negocio: { select: { id: true, nombreNegocio: true, comuna: true } } },
           orderBy: { createdAt: "asc" }, take: 60,
         }),

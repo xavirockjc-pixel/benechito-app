@@ -31,8 +31,10 @@ export async function POST(req: Request) {
     if (pago.status === "approved") {
       await prisma.pedido.update({
         where: { id: pago.externalReference },
-        data: { pagado: true, estado: "confirmado", pagoRef: String(dataId) },
+        data: { pagado: true, pagoRef: String(dataId) },
       }).catch(() => {});
+      // Uno cancelado o ya entregado no vuelve a la lista por el pago.
+      await prisma.pedido.updateMany({ where: { id: pago.externalReference, estado: "solicitud" }, data: { estado: "confirmado" } });
       ["/admin/retiros", "/admin/pedidos", "/caja", "/caja/pedidos"].forEach((r) => revalidatePath(r));
     }
 

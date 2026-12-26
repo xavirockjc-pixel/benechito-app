@@ -5,11 +5,11 @@ import { porque } from "@/lib/dominio/avisos-pedido";
 import { MINUTOS_DEMORA, vaAtrasado } from "@/lib/dominio/demora-pedido";
 
 /**
- * WhatsApp al dueño cuando un pedido de la página lleva 5 minutos y nadie tocó
- * "Empezar a preparar". Lo revisa el servidor cada minuto: no depende de que la Caja
+ * WhatsApp al dueño cuando un pedido de la página lleva 5 minutos y nadie lo
+ * aceptó ni lo empezó. Lo revisa el servidor cada minuto: no depende de que la Caja
  * esté abierta. Queda anotado en el pedido, así que sale una sola vez aunque se reinicie.
  */
-const SIN_TOMAR = ["solicitud", "confirmado"];
+const SIN_TOMAR = ["solicitud"];
 const INTENTOS = 3;
 
 export async function avisarDemoras(ahora = new Date()): Promise<number> {
@@ -45,7 +45,7 @@ export async function avisarDemoras(ahora = new Date()): Promise<number> {
     const dia = p.createdAt.toDateString() === ahora.toDateString() ? "" : ` el ${p.createdAt.toLocaleDateString("es-CL", { weekday: "long" })}`;
     return `*${p.negocio.nombreNegocio}*, entró${dia} a las ${hora}\n${items}\nTotal $${totalPedido(p.items).toLocaleString("es-CL")}${p.pagado ? ", pagado" : ""}`;
   });
-  const mensaje = `⏰ ${pedidos.length === 1 ? "Nadie ha tomado este pedido" : `Nadie ha tomado estos ${pedidos.length} pedidos`} de la página:\n\n${detalle.join("\n\n")}\n\nFalta que toquen *Empezar a preparar* en la Caja.`;
+  const mensaje = `⏰ ${pedidos.length === 1 ? "Nadie ha tomado este pedido" : `Nadie ha tomado estos ${pedidos.length} pedidos`} de la página:\n\n${detalle.join("\n\n")}\n\nFalta que lo acepten en Pedidos de la Caja.`;
   const r = await enviarWhatsApp({ telefono: a.dueno, mensaje });
   await prisma.pedido.updateMany({
     where: { id: { in: pedidos.map((p) => p.id) } },

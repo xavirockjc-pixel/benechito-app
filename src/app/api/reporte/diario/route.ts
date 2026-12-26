@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { fmtCLP } from "@/lib/dominio/pedidos";
+import { ESTADOS_CERRADOS, fmtCLP } from "@/lib/dominio/pedidos";
 import { lineaLabel } from "@/lib/dominio/produccion";
 import { ubicacionProduccionId } from "@/lib/dominio/ubicaciones";
 
@@ -56,7 +56,7 @@ export async function GET(req: NextRequest) {
 
   // Pedidos pendientes (no entregados/finalizados).
   const pedidosPend = await safe(
-    () => prisma.pedido.count({ where: { estado: { notIn: ["entregado", "finalizado"] } } }),
+    () => prisma.pedido.count({ where: { estado: { notIn: ESTADOS_CERRADOS } } }),
     0,
   );
 

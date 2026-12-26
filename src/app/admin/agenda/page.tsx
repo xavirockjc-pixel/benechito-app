@@ -1,3 +1,4 @@
+import { SIN_ENTREGAR } from "@/lib/dominio/pedidos";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { crearAgenda, cambiarEstadoAgenda, eliminarAgenda, mandarAFabricar } from "./actions";
@@ -52,7 +53,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
     // Movimientos de la planta que se suman al calendario como recordatorios.
     prisma.movimientoBodega.findMany({ where: { zona: "produccion", fecha: { gte: inicio, lt: fin } }, select: { fecha: true, cantidad: true } }),
     prisma.pedidoReparto.findMany({ where: { fecha: { gte: inicio, lt: fin } }, select: { fecha: true } }),
-    prisma.pedido.findMany({ where: { fechaAgenda: { gte: inicio, lt: fin } }, select: { fechaAgenda: true } }),
+    prisma.pedido.findMany({ where: { estado: { notIn: SIN_ENTREGAR }, fechaAgenda: { gte: inicio, lt: fin } }, select: { fechaAgenda: true } }),
     prisma.nota.findMany({ where: { OR: [{ fechaObjetivo: { gte: inicio, lt: fin } }, { createdAt: { gte: inicio, lt: fin } }] }, select: { texto: true, estado: true, fechaObjetivo: true, createdAt: true } }),
     prisma.mejora.findMany({ where: { OR: [{ fechaObjetivo: { gte: inicio, lt: fin } }, { createdAt: { gte: inicio, lt: fin } }] }, select: { titulo: true, estado: true, fechaObjetivo: true, createdAt: true } }),
   ]);

@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { crearDocumentoVenta } from "@/lib/facturacion";
 import { documentoLegacy, faltaParaFactura, MEDIO_PAGADO_ANTES } from "./ventas";
 import { getCanales } from "./canales";
+import { ESTADOS_CERRADOS } from "./pedidos";
 import { aportarAlFondo, descontarVenta } from "./venta-local";
 
 /** Medios con que se cobra un pedido en el local. */
@@ -43,7 +44,7 @@ export async function cobrarPedido(o: { pedidoId: string; medio: string; tipoDoc
   // Los de reparto los entrega y cobra el vendedor en su ruta.
   if (!pedido || pedido.destino === "reparto") return { ok: false, error: "pedido" };
   const total = totalPedido(pedido.items);
-  const cerrado = pedido.estado === "entregado" || pedido.estado === "finalizado";
+  const cerrado = ESTADOS_CERRADOS.includes(pedido.estado);
   // Doble toque: ya quedó cobrado y entregado.
   if (cerrado && pedido.venta?.estadoPago === "pagado") return { ok: true, ventaId: pedido.venta.id, total: Number(pedido.venta.total) };
   if (cerrado) return { ok: false, error: "entregado" };
