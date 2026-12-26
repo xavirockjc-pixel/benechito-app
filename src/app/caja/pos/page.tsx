@@ -1,4 +1,4 @@
-import { cantidadesDe, ordenCaja } from "@/lib/dominio/cantidades-caja";
+import { cantidadesDe, familiaDe, ordenCaja } from "@/lib/dominio/cantidades-caja";
 import { SE_VE_EN_CAJA, escalerasCaja, CANAL_CAJA } from "@/lib/dominio/catalogo-caja";
 import { SECCIONES, seccionDe, seccionPorId } from "@/lib/dominio/secciones-local";
 import { prisma } from "@/lib/prisma";
@@ -172,6 +172,7 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
       linea: p.linea,
       precios: p.precios,
       cant: p.cantidades,
+      fam: familiaDe(p.nombre),
       stock: p.stock,
     })),
     listaInicial: listaSalaId,
@@ -404,6 +405,14 @@ const POS_SCRIPT = `
     for (var i=0;i<t.length;i++){ if ((cant || 1) >= t[i][0]){ v = t[i][1]; } }
     return Number(v) || 0;
   }
+  // Los de una familia con la misma escala se suman para el precio: 50 surtidos y 10 tradicionales son 60.
+  function escala(l){ return JSON.stringify((byId[l.id].precios || {})[l.lista] || []); }
+  function juntos(l){
+    var f = byId[l.id].fam; var keys = cartKeys(); var n = 0;
+    for (var i=0;i<keys.length;i++){ var o = cart[keys[i]]; if (o === l || (f && byId[o.id].fam === f && escala(o) === escala(l))){ n += o.cantidad; } }
+    return n;
+  }
+  function precios(){ var keys = cartKeys(); for (var i=0;i<keys.length;i++){ var l = cart[keys[i]]; l.precioUnit = precioDe(byId[l.id], juntos(l), l.lista); } }
   function cartKeys(){ return Object.keys(cart); }
 
   // --- Refrescar precios visibles al cambiar de lista ---
@@ -426,16 +435,16 @@ const POS_SCRIPT = `
     var cur = cart[id];
     var cant = (cur ? cur.cantidad : 0) + n;
     if (cant <= 0){ delete cart[id]; }
-    else { var li = cur ? cur.lista : listaId; cart[id] = { id: id, cantidad: cant, lista: li, precioUnit: precioDe(p, cant, li) }; }
-    renderCart();
+    else { var li = cur ? cur.lista : listaId; cart[id] = { id: id, cantidad: cant, lista: li, precioUnit: 0 }; }
+    precios(); renderCart();
   }
-  function quitar(id){ delete cart[id]; renderCart(); }
+  function quitar(id){ delete cart[id]; precios(); renderCart(); }
   // Dejar justo 1, 10, 25, 50... de un toque.
   function saltos(p, l){
     var c = (p && p.cant) || []; if (c.length < 2){ return ''; }
     var h = '<div class="posx-saltos">';
     for (var i=0;i<c.length;i++){ h += '<button type="button" class="posx-salto' + (l.cantidad === c[i] ? ' posx-salto-on' : '') + '" data-act="poner" data-n="' + c[i] + '" data-id="' + l.id + '">' + c[i] + '</button>'; }
-    return h + '</div>';
+    return h + '</div><label class="posx-mas">¿Cuántos más? <input type="number" min="1" step="1" class="posx-qnum" data-mas="1" data-id="' + l.id + '"></label>';
   }
   function vaciar(){ cart = {}; renderCart(); }
 
@@ -464,7 +473,7 @@ const POS_SCRIPT = `
           + '<span class="posx-linea-sub">'+fmt(l.precioUnit*l.cantidad)+'</span></div>'
           + '<div class="posx-linea-ctrl">'
           + '<button type="button" class="posx-qbtn" data-act="menos" data-id="'+l.id+'">\\u2212</button>'
-          + '<span class="posx-qnum">'+l.cantidad+'</span>'
+          + '<input type="number" min="1" step="1" class="posx-qnum" aria-label="Cantidad" data-id="'+l.id+'" value="'+l.cantidad+'">'
           + '<button type="button" class="posx-qbtn" data-act="mas" data-id="'+l.id+'">+</button>'
           + '<button type="button" class="posx-linea-quitar" data-act="quitar" data-id="'+l.id+'">Quitar</button>'
           + '</div>' + saltos(p, l) + '</div>';
@@ -600,6 +609,15 @@ const POS_SCRIPT = `
       else if (act === 'menos'){ addItem(id, -1); }
       else if (act === 'quitar'){ quitar(id); }
       else if (act === 'poner' && cart[id]){ addItem(id, Number(t.getAttribute('data-n')) - cart[id].cantidad); }
+    });
+    // Escribir la cantidad, o cuántos más: el precio es el del tramo que alcanzan todos. Vacío o 0 deja la que había.
+    lineasCont.addEventListener('change', function(ev){
+      var t = ev.target; if (!t || String(t.className) !== 'posx-qnum'){ return; }
+      var id = t.getAttribute('data-id'); var n = Math.floor(Number(t.value));
+      if (cart[id] && n > 0){ addItem(id, t.getAttribute('data-mas') ? n : n - cart[id].cantidad); } else { renderCart(); }
+    });
+    lineasCont.addEventListener('keydown', function(ev){
+      if (ev.keyCode === 13 && ev.target && String(ev.target.className) === 'posx-qnum'){ ev.preventDefault(); ev.target.blur(); }
     });
   }
 

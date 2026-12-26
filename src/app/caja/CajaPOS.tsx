@@ -5,7 +5,7 @@ import { fmtCLP } from "@/lib/dominio/pedidos";
 import { TIPOS_DOCUMENTO, tipoDocumentoLabel } from "@/lib/dominio/ventas";
 import DatosFactura from "@/app/_shared/facturas/DatosFactura";
 import { afichePromo, fotoProducto } from "@/lib/dominio/fotos-producto";
-import { cantidadesDe, imagenCantidad, unidadesDelNombre } from "@/lib/dominio/cantidades-caja";
+import { cantidadesDe, imagenCantidad, juntos, unidadesDelNombre } from "@/lib/dominio/cantidades-caja";
 import { SECCIONES } from "@/lib/dominio/secciones-local";
 import { buscarProductos, type Dictado } from "@/lib/dominio/voz-local";
 import DictarVenta from "./DictarVenta";
@@ -34,15 +34,20 @@ const saltos = (p: Prod) => cantidadesDe(p.escalera);
 /** La foto que identifica al producto: la que subieron o, si no, varios juntos (el surtido, de colores). */
 const fotoGrupo = (p: Prod) => { const varios = p.fotoUrl ? null : imagenCantidad(p.nombre, 10); return varios ? { ...varios, recorte: true } : fotoProducto(p.nombre, p.fotoUrl); };
 const miles = (n: number) => n.toLocaleString("es-CL");
+/** Cuántos van de cada uno para el precio: 50 surtidos y 10 tradicionales son 60 Tú y Yo. */
+const paraElPrecio = (p: Prod, cart: Record<string, Item>, porId: Map<string, Prod>) =>
+  juntos(p, Object.entries(cart).flatMap(([id, i]): [Prod, number][] => { const x = porId.get(id); return x ? [[x, i.cantidad]] : []; }));
 /**
  * El precio puesto a mano vale mientras no cambie el tramo. Si llevan más y por esa cantidad sale
  * más barato, manda la lista: así 2 a 400 que pasan a 100 no se quedan cobrando 400 cada uno.
  */
-const sigueManual = (p: Prod, prev: Item | undefined, cantidad: number) => {
-  if (prev?.precioManual == null) return undefined;
-  const antes = escalonActivo(p.escalera, prev.cantidad), ahora = escalonActivo(p.escalera, cantidad);
-  return ahora && antes !== ahora && ahora.precio < prev.precioManual ? undefined : prev.precioManual;
-};
+const soltarManuales = (antes: Record<string, Item>, ahora: Record<string, Item>, porId: Map<string, Prod>) =>
+  Object.fromEntries(Object.entries(ahora).map(([id, i]) => {
+    const p = porId.get(id);
+    if (!p || i.precioManual == null || !antes[id]) return [id, i];
+    const de = escalonActivo(p.escalera, paraElPrecio(p, antes, porId)), a = escalonActivo(p.escalera, paraElPrecio(p, ahora, porId));
+    return [id, a && de !== a && a.precio < i.precioManual ? { cantidad: i.cantidad } : i];
+  }));
 
 export default function CajaPOS({ productos, clientes = [], errorFactura = false, seccionInicial = "", vendido = "", aviso = "" }: {
   productos: Prod[]; clientes?: Cliente[]; errorFactura?: boolean; seccionInicial?: string;
@@ -103,7 +108,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
         delete next[id];
         return next;
       }
-      return { ...c, [id]: { cantidad, precioManual: sigueManual(p, prev, cantidad) } };
+      return soltarManuales(c, { ...c, [id]: { ...prev, cantidad } }, porId);
     });
   const setCantidad = (id: string, val: number) =>
     setCart((c) => {
@@ -114,8 +119,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
         delete next[id];
         return next;
       }
-      const cantidad = Math.floor(val), p = porId.get(id);
-      return { ...c, [id]: { cantidad, precioManual: p ? sigueManual(p, prev, cantidad) : prev.precioManual } };
+      return soltarManuales(c, { ...c, [id]: { ...prev, cantidad: Math.floor(val) } }, porId);
     });
   const setPrecioManual = (id: string, val: number) =>
     setCart((c) => (c[id] ? { ...c, [id]: { ...c[id], precioManual: Math.max(0, val) } } : c));
@@ -168,7 +172,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   // Líneas: precio unitario automático por cantidad (o el forzado a mano).
   const lineas = Object.entries(cart).filter(([id]) => porId.has(id)).map(([id, it]) => {
     const p = porId.get(id)!;
-    const auto = escalonActivo(p.escalera, it.cantidad);
+    const auto = escalonActivo(p.escalera, paraElPrecio(p, cart, porId));
     const precioUnit = it.precioManual ?? auto?.precio ?? 0;
     return {
       productoId: id,
@@ -241,7 +245,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
                 {porCantidad.map((p) => <Elegir key={p.id} p={p} van={cart[p.id]?.cantidad} activo={p.id === elegido?.id} tocar={() => setProducto(p.id)} />)}
               </div>
             )}
-            {elegido && <Cantidades key={elegido.id} p={elegido} linea={lineas.find((l) => l.productoId === elegido.id)} sumar={(n) => add(elegido.id, n)} cantidad={(n) => setCantidad(elegido.id, n)} />}
+            {elegido && <Cantidades key={elegido.id} p={elegido} linea={lineas.find((l) => l.productoId === elegido.id)} sumar={(n) => add(elegido.id, n)} poner={(n) => (cart[elegido.id] ? setCantidad(elegido.id, n) : add(elegido.id, n))} />}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {deAUno.map((p) => p.promo
               ? <Afiche key={p.id} p={p} van={cart[p.id]?.cantidad} tocar={() => add(p.id)} menos={() => add(p.id, -1)} />
@@ -280,7 +284,10 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
                 </div>
                 {l.manual && l.lista > 0 && l.precioUnit !== l.lista && <button type="button" onClick={() => quitarManual(l.productoId)} className="block py-1 text-[15px] font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Volver a {fmtCLP(l.lista)}</button>}
                 {l.saltos.length > 0 && (
-                  <Saltos nombre={l.nombre} hay={l.saltos} va={l.cantidad} poner={(n) => setCantidad(l.productoId, n)} />
+                  <>
+                    <Saltos nombre={l.nombre} hay={l.saltos} va={l.cantidad} poner={(n) => setCantidad(l.productoId, n)} />
+                    <div className="mt-2 flex justify-end"><CuantosMas nombre={l.nombre} cantidad={l.cantidad} poner={(n) => setCantidad(l.productoId, n)} /></div>
+                  </>
                 )}
               </li>
             ))}
@@ -455,29 +462,38 @@ function Elegir({ p, van, activo, tocar }: { p: Prod; van?: number; activo: bool
   );
 }
 
-/** Las cantidades de un producto en orden, cada una con su imagen y lo que cuesta. Cada toque suma esa cantidad. */
-function Cantidades({ p, linea, sumar, cantidad }: { p: Prod; linea?: { cantidad: number; precioUnit: number }; sumar: (n: number) => void; cantidad: (n: number) => void }) {
-  const ultimo = useRef({ n: 0, t: 0 });
-  // Un doble toque sin querer en una caja no suma dos.
-  const tocar = (n: number, t: number) => { const u = ultimo.current; ultimo.current = { n, t }; if (n < 10 || u.n !== n || t - u.t > 450) sumar(n); };
+/**
+ * Las cantidades de un producto en orden, cada una con su imagen y lo que cuesta. Se elige una y, al lado, se
+ * escribe cuántos más llevan: todo sale al precio de la cantidad que alcanza (50 y 10 más son 60 a precio de 50).
+ */
+function Cantidades({ p, linea, sumar, poner }: { p: Prod; linea?: { cantidad: number; precioUnit: number }; sumar: (n: number) => void; poner: (n: number) => void }) {
   return (
     <section aria-label={`Cantidades de ${p.nombre}`}>
-      <div className="mb-2 flex min-h-[48px] items-center justify-between gap-3">
+      <div className="mb-1 flex min-h-[66px] items-center justify-between gap-3">
         <h3 className="min-w-0 text-lg leading-tight">{p.nombre}<span className={`block text-sm font-bold ${p.stock > 0 ? "text-slate-500" : "text-[#8a4a00] dark:text-[#ffc27a]"}`}>{p.stock > 0 ? `Quedan ${miles(p.stock)}` : "No queda"}</span></h3>
         {linea && (
           <div className="flex shrink-0 items-center gap-1.5">
             <button type="button" aria-label={`Menos ${p.nombre}`} onClick={() => sumar(-1)} className="l-op w-11 !px-0 text-xl">−</button>
-            <Numero etiqueta={`Cuántos ${p.nombre}`} valor={linea.cantidad} alCambiar={cantidad} className="l-in !w-[70px] !px-1 text-center" />
+            <Numero etiqueta={`Cuántos ${p.nombre}`} valor={linea.cantidad} alCambiar={poner} className="l-in !w-[70px] !px-1 text-center" />
             <button type="button" aria-label={`Más ${p.nombre}`} onClick={() => sumar(1)} className="l-op w-11 !px-0 text-xl">+</button>
-            <button type="button" aria-label={`Sacar ${p.nombre}`} onClick={() => cantidad(0)} className="-mr-2 grid h-11 w-9 place-items-center rounded-full text-red-700 active:bg-red-50 dark:text-red-300"><Equis /></button>
+            <button type="button" aria-label={`Sacar ${p.nombre}`} onClick={() => poner(0)} className="-mr-2 grid h-11 w-9 place-items-center rounded-full text-red-700 active:bg-red-50 dark:text-red-300"><Equis /></button>
           </div>
         )}
+      </div>
+      {/* Siempre ocupa lo mismo: al elegir, las cantidades no se corren bajo el dedo. */}
+      <div className="mb-3 flex h-[50px] items-center justify-between gap-2">
+        {linea ? (
+          <>
+            <p role="status" className="min-w-0 leading-tight"><b className="l-num block text-2xl leading-none text-[#0f5e9c] dark:text-[#8ccbf5]">{fmtCLP(linea.precioUnit * linea.cantidad)}</b><span className="text-[15px] font-bold text-slate-500">{miles(linea.cantidad)} a {fmtCLP(linea.precioUnit)}</span></p>
+            <CuantosMas nombre={p.nombre} cantidad={linea.cantidad} poner={poner} />
+          </>
+        ) : <p className="text-[15px] text-slate-500">Toca cuántos lleva. Después puedes agregar más.</p>}
       </div>
       <div className="grid grid-cols-3 gap-2">
         {saltos(p).map((n) => {
           const dibujo = imagenCantidad(p.nombre, n), foto = dibujo ? { ...dibujo, recorte: true } : fotoProducto(p.nombre, p.fotoUrl), cada = precioAuto(p, n);
           return (
-            <button key={n} type="button" onClick={(e) => tocar(n, e.timeStamp)} aria-pressed={linea?.cantidad === n} aria-label={`${miles(n)} ${p.nombre}, ${fmtCLP(cada * n)}`} className="l-cant">
+            <button key={n} type="button" onClick={() => (n === 1 ? sumar(1) : poner(n))} aria-pressed={linea?.cantidad === n} aria-label={`${miles(n)} ${p.nombre}, ${fmtCLP(cada * n)}`} className="l-cant">
               <span className="grid h-[84px] w-full place-items-center overflow-hidden" style={{ background: foto?.fondo ?? "#d6ecfb" }}>
                 {foto
                   // eslint-disable-next-line @next/next/no-img-element
@@ -503,6 +519,20 @@ function Saltos({ nombre, hay, va, poner }: { nombre: string; hay: number[]; va:
     <div role="group" aria-label={`Dejar en, ${nombre}`} className="mt-2 grid grid-cols-5 gap-1.5">
       {hay.map((n) => <button key={n} type="button" aria-pressed={va === n} onClick={() => poner(n)} className="l-op !min-h-[42px] min-w-0 !px-0 text-[15px]">{miles(n)}</button>)}
     </div>
+  );
+}
+
+/** "¿Cuántos más?": lo que se escribe se suma a lo que ya iba. Al cambiar la cantidad por otro lado queda vacío. */
+function CuantosMas({ nombre, cantidad, poner }: { nombre: string; cantidad: number; poner: (n: number) => void }) {
+  const [mas, setMas] = useState({ base: 0, texto: "" });
+  const vale = mas.texto !== "" && cantidad === mas.base + Number(mas.texto);
+  return (
+    <label className="flex shrink-0 items-center gap-2 text-[15px] font-bold leading-tight">¿Cuántos más?
+      <input type="text" inputMode="numeric" maxLength={5} autoComplete="off" aria-label={`Cuántos más de ${nombre}`} placeholder="+" value={vale ? mas.texto : ""}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }}
+        onChange={(e) => { const texto = e.target.value.replace(/\D/g, ""), base = vale ? mas.base : cantidad; setMas({ base, texto }); poner(base + Number(texto)); }}
+        className="l-in !w-[70px] !px-1 text-center" />
+    </label>
   );
 }
 
@@ -585,7 +615,10 @@ function Encontrado({ p, linea, tocar, mover, cantidad, quitar, editando, editar
           </div>
           {linea.manual && linea.lista > 0 && linea.precioUnit !== linea.lista && <button type="button" onClick={aLista} className="block py-1 text-[15px] font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Volver a {fmtCLP(linea.lista)}</button>}
           {linea.saltos.length > 0 && (
-            <Saltos nombre={p.nombre} hay={linea.saltos} va={linea.cantidad} poner={cantidad} />
+            <>
+              <Saltos nombre={p.nombre} hay={linea.saltos} va={linea.cantidad} poner={cantidad} />
+              <div className="mt-2 flex justify-end"><CuantosMas nombre={p.nombre} cantidad={linea.cantidad} poner={cantidad} /></div>
+            </>
           )}
         </>
       )}

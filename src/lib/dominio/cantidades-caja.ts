@@ -34,6 +34,23 @@ export function imagenCantidad(nombre: string, cantidad: number): { src: string;
   return { src: `/cantidades/${d.id}-${n}.webp`, fondo: d.fondo };
 }
 
+/**
+ * Con qué otros se junta para el precio por cantidad: el Tú y Yo surtido con el tradicional, las paletas de leche entre
+ * sí… 50 de uno y 10 del otro son 60. Vacío si no se junta: promos, lo que ya viene armado y lo que no es de estos.
+ */
+export function familiaDe(nombre: string): string {
+  const d = DIBUJOS[dibujoDe(nombre)];
+  return d && unidadesDelNombre(nombre) === 0 ? d.id.split("-")[0] : "";
+}
+
+/** Cuántos van de cada producto contando a los de su familia que tienen los mismos precios por cantidad. */
+export function juntos<P extends { nombre: string; escalera: Pick<Escalon, "desde" | "precio">[] }>(p: P, van: Iterable<[P, number]>): number {
+  const familia = familiaDe(p.nombre), escala = (x: P) => x.escalera.map((e) => `${e.desde}:${e.precio}`).join();
+  let n = 0;
+  for (const [x, cantidad] of van) if (x === p || (familia && familiaDe(x.nombre) === familia && escala(x) === escala(p))) n += cantidad;
+  return n;
+}
+
 /** Cuántas unidades trae un producto que se creó ya armado: "Tú y Yo x 50", "Pack 16", "Bolsa de 25". Sin número, 0. */
 export function unidadesDelNombre(nombre: string): number {
   const m = normal(nombre).match(/\b(?:x|pack(?: de)?|paquete(?: de)?|bolsa(?: de)?|caja(?: de)?|por) ?(\d{1,4})\b(?! ?(?:ml|lt?s?|litros?|gr?s?|kg|cc)\b)|\b(\d{1,4}) ?(?:unidades|unid|und|un|u)\b/);
