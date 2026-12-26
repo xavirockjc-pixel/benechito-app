@@ -10,9 +10,9 @@ export const dynamic = "force-dynamic";
 
 const inputCls = "mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-800";
 const MENSAJES: Record<string, string> = {
-  agregada: "✓ Máquina agregada. Ya sale en la revisión de la mañana.",
-  guardada: "✓ Cambios guardados.",
-  quitada: "✓ Máquina quitada de la revisión.",
+  agregada: "Máquina agregada. Ya sale en la revisión de la mañana.",
+  guardada: "Cambios guardados.",
+  quitada: "Máquina quitada de la revisión.",
 };
 
 function SelectTipo({ valor }: { valor?: TipoMaquina }) {
@@ -42,16 +42,16 @@ export default async function MaquinasPage({ searchParams }: { searchParams: Pro
   return (
     <div className="space-y-4">
       <div>
-        <Link href="/bodega/revision" className="text-sm font-semibold text-blue-700">← Revisión de la mañana</Link>
-        <h1 className="mt-1 font-display text-xl font-extrabold text-slate-900">🌡️ Máquinas del control de temperatura</h1>
+        <Link href="/bodega/revision" className="text-sm font-semibold text-[#0f5f9c]">Volver</Link>
+        <h1 className="mt-1 font-display">Máquinas del control de temperatura</h1>
         <p className="text-sm text-slate-500">Lo que agregues aquí sale cada mañana en la revisión.</p>
       </div>
 
       {ok && MENSAJES[ok] && <p className="rounded-xl bg-green-100 px-4 py-3 text-center text-sm font-bold text-green-700">{MENSAJES[ok]}</p>}
 
       {/* Agregar */}
-      <form action={agregarMaquina} className="rounded-2xl border-2 border-blue-200 bg-blue-50 p-4">
-        <p className="font-extrabold text-blue-900">➕ Agregar máquina</p>
+      <form action={agregarMaquina} className="rounded-2xl border-2 border-slate-200 bg-white p-4">
+        <p className="font-extrabold text-slate-900">Agregar máquina</p>
         <label className="mt-2 block text-sm font-bold text-slate-700">Nombre o número
           <input name="nombre" required maxLength={60} placeholder="Ej: Cámara 3, Congelador vitrina, Paletera 1" className={inputCls} />
         </label>
@@ -62,7 +62,7 @@ export default async function MaquinasPage({ searchParams }: { searchParams: Pro
         <label className="mt-2 block text-sm font-bold text-slate-700">Qué se revisa
           <SelectTipo />
         </label>
-        <button className="mt-3 w-full rounded-xl bg-blue-700 py-3 text-base font-extrabold text-white active:brightness-95">Agregar</button>
+        <button className="mt-3 w-full rounded-xl bg-[#1479c4] py-3 text-base font-extrabold text-white active:brightness-95">Agregar</button>
       </form>
 
       {/* Lista por sector */}
@@ -71,7 +71,7 @@ export default async function MaquinasPage({ searchParams }: { searchParams: Pro
       ) : (
         [...porSector.entries()].map(([sector, lista]) => (
           <section key={sector} className="space-y-2">
-            <p className="text-xs font-extrabold uppercase tracking-wide text-slate-500">📍 {sector}</p>
+            <p className="text-xs font-extrabold uppercase tracking-wide text-slate-500">{sector}</p>
             {lista.map((m) => {
               const tipo = tipoDeMaquina(m);
               const nombre = nombreMaquina(m);
@@ -91,7 +91,7 @@ export default async function MaquinasPage({ searchParams }: { searchParams: Pro
                       </label>
                       <div className="mt-3 grid grid-cols-2 gap-2">
                         <Link href="/bodega/maquinas" className="rounded-xl border border-slate-300 py-2.5 text-center text-sm font-bold text-slate-600">Cancelar</Link>
-                        <button className="rounded-xl bg-blue-700 py-2.5 text-sm font-extrabold text-white">Guardar</button>
+                        <button className="rounded-xl bg-[#1479c4] py-2.5 text-sm font-extrabold text-white">Guardar</button>
                       </div>
                     </form>
                     <form action={quitarMaquina} className="mt-2">

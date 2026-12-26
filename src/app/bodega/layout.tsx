@@ -1,57 +1,59 @@
 import type { Metadata, Viewport } from "next";
-import Link from "next/link";
 import { usuarioActual } from "@/lib/auth";
 import { rubroActivo } from "@/lib/dominio/empresa";
+import { cuantosPorRecibir } from "@/lib/dominio/bodega-datos";
 import { logout } from "./actions";
 import NotaRapida from "@/components/NotaRapida";
-import BottomNav from "@/app/_shared/BottomNav";
+import MicDictado from "@/components/MicDictado";
 import AutoActualizar from "@/app/_shared/AutoActualizar";
 import AvisoSabores from "@/app/_shared/AvisoSabores";
 import OcultarEnRutas from "@/app/caja/OcultarEnRutas";
+import Pildora from "@/app/caja/Pildora";
+import "@/app/caja/local.css"; // mismo estilo que la Caja
 
 export const metadata: Metadata = {
   title: "Benechito Bodega",
   manifest: "/bodega.webmanifest",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "Bodega" },
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#b45309" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#1479c4" };
 
 export default async function BodegaLayout({ children }: { children: React.ReactNode }) {
-  const usuario = await usuarioActual();
-  const rubro = await rubroActivo();
+  const [usuario, rubro, porRecibir] = await Promise.all([usuarioActual(), rubroActivo(), cuantosPorRecibir()]);
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col bg-slate-50">
-      <AutoActualizar />
+    <div className="local-app mx-auto flex min-h-screen w-full min-w-0 max-w-3xl flex-col overflow-x-clip">
       <NotaRapida area="inventario" autor={usuario?.nombre ?? ""} />
-      <header className="sticky top-0 z-10 flex items-center justify-between bg-[#b45309] px-4 py-3 text-white shadow">
-        <Link href="/bodega" className="flex items-center gap-2">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/20 text-sm font-extrabold">B</span>
-          <span className="font-display text-base font-extrabold leading-tight">
-            Benechito <span className="font-normal text-white/80">{rubro.labels.bodega}</span>
-          </span>
-        </Link>
-        <span className="flex items-center gap-3">
-          <span className="hidden text-xs text-white/80 sm:inline">{usuario?.nombre}</span>
-          <form action={logout}><button className="text-xs font-semibold text-white/80">Salir</button></form>
+      <header className="l-cab sticky top-0 z-10 flex items-center justify-between gap-2 px-4 py-2.5">
+        <span className="flex min-w-0 flex-1 items-center gap-2.5">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/marca/logo-icono-caja.png" alt="Benechito" className="h-10 w-10 shrink-0 rounded-xl bg-white p-0.5" />
+          <span className="truncate font-display text-xl font-extrabold">{rubro.labels.bodega}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-3">
+          <OcultarEnRutas rutas={["/bodega", "/bodega/recibir/otra", "/bodega/nuevo-producto"]}><MicDictado etiqueta="🎤" /></OcultarEnRutas>
+          <form action={logout}><button className="py-2 text-sm font-bold text-white">Salir</button></form>
         </span>
       </header>
-      {/* Recordatorio diario de sabores (se oculta en la propia pestaña Sabores). */}
-      <OcultarEnRutas rutas={["/bodega/sabores"]}><AvisoSabores href="/bodega/sabores" /></OcultarEnRutas>
-      <main className="flex-1 p-4 pb-24">{children}</main>
-
-      {/* Barra inferior (navegación) */}
-      {/* Barra inferior: solo lo del día a día. Insumos e Higiene están en el inicio. */}
-      <BottomNav
-        acento="#b45309"
-        items={[
-          { href: "/bodega", label: rubro.labels.bodega, icon: "📦" },
-          { href: "/bodega/historial", label: "Registro", icon: "📅" },
-          { href: "/bodega/recibir", label: "Recibir", icon: "📥" },
-          { href: "/bodega/sabores", label: "Sabores", icon: "🍧" },
-          { href: "/bodega/cierre", label: "Cierre", icon: "🧾" },
-        ]}
-      />
+      <nav className="l-cab flex gap-2 overflow-x-auto px-4 pb-3 pt-1 text-[15px]">
+        <Pildora href="/bodega" exact>Sacar</Pildora>
+        <Pildora href="/bodega/recibir">Llegó{porRecibir > 0 && <span className="ml-1.5 inline-grid h-5 min-w-5 place-items-center rounded-full bg-[#e01b1b] px-1 text-xs text-white">{porRecibir}</span>}</Pildora>
+        <Pildora href="/bodega/por-sabor">Por sabor</Pildora>
+        <Pildora href="/bodega/stock">Stock</Pildora>
+        <Pildora href="/bodega/control">Control</Pildora>
+        <Pildora href="/bodega/insumos">Insumos</Pildora>
+        <Pildora href="/bodega/revision">Revisión</Pildora>
+        <Pildora href="/bodega/sabores">Sabores web</Pildora>
+        <Pildora href="/bodega/historial">Registro</Pildora>
+        <Pildora href="/bodega/checklist">Higiene</Pildora>
+        <Pildora href="/bodega/notas">Notas</Pildora>
+      </nav>
+      <AutoActualizar />
+      <main className="l-hoja flex-1 px-4 pb-24 pt-5">
+        {/* Recordatorio diario de sabores (se oculta en la propia pestaña Sabores). */}
+        <OcultarEnRutas rutas={["/bodega/sabores"]}><AvisoSabores href="/bodega/sabores" corto /></OcultarEnRutas>
+        {children}
+      </main>
     </div>
   );
 }
