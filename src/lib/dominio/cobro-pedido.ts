@@ -55,7 +55,8 @@ export async function cobrarPedido(o: { pedidoId: string; medio: string; tipoDoc
   if (tipoDoc === "factura" && faltaParaFactura(pedido.negocio).length > 0) return { ok: false, error: "factura" };
 
   // Lo ya pagado en línea entra a la venta, pero no al efectivo ni a la máquina.
-  const medio = pedido.pagado ? MEDIO_PAGADO_ANTES : o.medio;
+  // Una transferencia que alguien confirmó queda como transferencia.
+  const medio = !pedido.pagado ? o.medio : pedido.pagadoPor && pedido.medioPago === "transferencia" ? "transferencia" : MEDIO_PAGADO_ANTES;
   const lineas = pedido.items.map((it) => ({ productoId: it.productoId, cantidad: it.cantidad }));
   const online = pedido.canal === "online";
   await getCanales(); // asegura que exista el canal "Web"

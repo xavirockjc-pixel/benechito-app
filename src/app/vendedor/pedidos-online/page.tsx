@@ -5,6 +5,12 @@ import { entregarPedidoReparto, borrarPedidoReparto, resolverPedidoWeb, pagoPedi
 import CapturaPedido from "../pedidos/CapturaPedido";
 import VentaDictada from "../pedidos/VentaDictada";
 import AvisoNuevosPedidos from "@/app/_shared/AvisoNuevosPedidos";
+import BotonEnviar from "@/app/_shared/BotonEnviar";
+import PagoPedido from "@/app/_shared/PagoPedido";
+import ResumenSectores from "@/app/_shared/ResumenSectores";
+import { hayCuenta } from "@/lib/dominio/pagar-pedido";
+import { resumenSectores } from "@/lib/dominio/resumen-sectores";
+import { textoCliente } from "@/lib/dominio/estado-pedido";
 
 export const dynamic = "force-dynamic";
 
@@ -30,10 +36,12 @@ type Fila = {
   key: string; cliente: string; detalle: string; monto: number; cobrado: boolean;
   dia: Date; estado: string; origen: "whatsapp" | "web"; tel: string | null; maps: string | null;
   repartoId?: string; webId?: string;
+  web?: Omit<React.ComponentProps<typeof PagoPedido>["p"], "venta"> & { agendado: boolean; comuna: string | null; cliente: ReturnType<typeof textoCliente> };
 };
 
-export default async function PedidosOnline({ searchParams }: { searchParams: Promise<{ venta?: string }> }) {
-  const { venta } = await searchParams;
+export default async function PedidosOnline({ searchParams }: { searchParams: Promise<{ venta?: string; avisados?: string; error?: string }> }) {
+  const { venta, avisados, error } = await searchParams;
+  const [sectores, cuenta] = await Promise.all([resumenSectores(), hayCuenta()]);
   const hoy = await inicioDelDia();
   const hace7 = new Date(); hace7.setDate(hace7.getDate() - 7); hace7.setHours(0, 0, 0, 0);
 
@@ -71,7 +79,7 @@ export default async function PedidosOnline({ searchParams }: { searchParams: Pr
       monto: p.items.reduce((s, it) => s + Number(it.precioUnit) * it.cantidad, 0), cobrado: p.pagado,
       dia: p.fechaAgenda ?? p.createdAt, estado: estadoPedidoLabel[p.estado] ?? p.estado, origen: "web" as const,
       tel: p.negocio?.whatsapp ?? null, maps: p.negocio?.latitud != null && p.negocio?.longitud != null ? `https://www.google.com/maps?q=${p.negocio.latitud},${p.negocio.longitud}` : null,
-      webId: p.id,
+      webId: p.id, web: { ...p, cliente: textoCliente(p) },
     })),
   ];
   const grupos = new Map<string, Fila[]>();
@@ -101,6 +109,10 @@ export default async function PedidosOnline({ searchParams }: { searchParams: Pr
       </div>
 
       {venta && <p className="rounded-xl bg-green-100 px-4 py-2.5 text-center text-sm font-bold text-green-700">✓ Venta registrada</p>}
+
+      {avisados && <p role="status" className="rounded-xl bg-green-100 px-4 py-2.5 text-center text-sm font-bold text-green-700">{Number(avisados) === 1 ? "Le avisamos a 1 cliente." : `Les avisamos a ${Number(avisados) || 0} clientes.`}</p>}
+      {error === "cuenta" && <p role="alert" className="rounded-xl bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-900">Falta la cuenta para transferir. La escribe el dueño en Pedidos online, Cuenta.</p>}
+      <ResumenSectores sectores={sectores.filter((s) => s.reparto)} volver="/vendedor/pedidos-online" />
 
       {/* Anotar un pedido nuevo (pegar WhatsApp o dictar) */}
       <details className="rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -140,10 +152,20 @@ export default async function PedidosOnline({ searchParams }: { searchParams: Pr
                               <button className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${f.cobrado ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-800"}`}>{f.cobrado ? "pagado" : "por cobrar"}</button>
                             </form>
                           ) : (
-                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${f.cobrado ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-800"}`}>{f.cobrado ? "pagado" : "por cobrar"}</span>
+                            f.cobrado && <span className="rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-bold text-green-700">pagado</span>
                           )}
                         </div>
                       </div>
+                      {f.web && (
+                        <>
+                          {(f.web.comuna || f.web.agendado) && <p className="mt-1 text-sm font-bold text-slate-700">{f.web.comuna}{f.web.agendado && !f.web.fechaAgenda && <span className="text-[#8a4a00]">{f.web.comuna ? ". " : ""}Agendado: falta avisarle el día</span>}</p>}
+                          {f.web.cliente && <p className={`mt-1 text-xs font-bold ${f.web.cliente.ok ? "text-green-700" : "text-[#8a4a00]"}`}>{f.web.cliente.texto}</p>}
+                          <PagoPedido p={f.web} volver="/vendedor/pedidos-online" hayCuenta={cuenta} conTelefono={Boolean(f.tel)} />
+                          {f.web.estado === "solicitud" && (
+                            <form action={resolverPedidoWeb} className="mt-2"><input type="hidden" name="id" value={f.webId} /><input type="hidden" name="accion" value="aceptar" /><BotonEnviar enviando="Aceptando…" className="min-h-12 w-full rounded-xl bg-[#1479c4] font-extrabold text-white">{f.tel ? "Aceptar y avisarle" : "Aceptar"}</BotonEnviar></form>
+                          )}
+                        </>
+                      )}
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">{f.estado}</span>
                         {f.maps && <a href={f.maps} target="_blank" rel="noreferrer" className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-700">📍 Ir</a>}

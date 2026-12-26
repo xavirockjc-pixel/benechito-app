@@ -1,3 +1,4 @@
+import { DIAS_REPARTO } from "@/lib/dominio/reparto-zona";
 import type { Metadata } from "next";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -116,7 +117,7 @@ export default async function MayoristasPage() {
               <li>Elige productos y cantidades en la tienda con el perfil <b>Mayorista / negocio</b>, o escríbenos por WhatsApp.</li>
               <li>Te confirmamos el pedido por WhatsApp. Pagas con transferencia o efectivo (tarjeta solo en el local).</li>
               <li>Retiro en {site.salaVentas.replace(/^Sala de ventas:\s*/i, "")}, Coronel ({site.horarioRetiro}).</li>
-              <li>Reparto solo a negocios: entre San Pedro y Lota, en el día de ruta desde 50 unidades, y otro día desde 100 unidades. Chiguayante, Hualpén, Talcahuano y otras comunas se juntan en un solo día agendado: puedes pedir desde 50 unidades y salimos cuando juntamos unos 10 pedidos o más de 500 unidades en total.</li>
+              <li>Reparto solo a negocios, desde 50 unidades: {DIAS_REPARTO.map((z) => `${z.zona} ${z.dias}`).join("; ")}. En otra comuna lo dejas agendado y te avisamos qué día andaremos por ahí, o lo retiras.</li>
             </ol>
             <p className="mt-3 text-xs text-tinta/50">Precios por unidad en pesos chilenos. La disponibilidad se actualiza desde nuestra bodega.</p>
           </div>

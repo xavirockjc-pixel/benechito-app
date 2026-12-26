@@ -9,6 +9,10 @@ import { textoAviso } from "@/lib/dominio/avisos-pedido";
 import DerivarReparto from "@/app/_shared/DerivarReparto";
 import { site } from "@/lib/config";
 import Pestanas from "./Pestanas";
+import PagoPedido from "@/app/_shared/PagoPedido";
+import ResumenSectores from "@/app/_shared/ResumenSectores";
+import { hayCuenta } from "@/lib/dominio/pagar-pedido";
+import { resumenSectores } from "@/lib/dominio/resumen-sectores";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +37,7 @@ export default async function PedidosOnline() {
     take: 300,
   });
 
+  const [sectores, cuenta] = await Promise.all([resumenSectores(), hayCuenta()]);
   // Agrupa en canastos.
   const porBucket = new Map<BucketOnline, typeof pedidos>();
   for (const p of pedidos) {
@@ -56,6 +61,7 @@ export default async function PedidosOnline() {
       </div>
 
       <AvisoNuevosPedidos count={pedidos.length} etiqueta="pedido online" />
+      <ResumenSectores sectores={sectores} volver="/admin/pedidos-online" />
 
       {pedidos.length === 0 ? (
         <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">✅ No hay pedidos online pendientes.</p>
@@ -122,6 +128,7 @@ export default async function PedidosOnline() {
                       {avisos.map((aviso) => <p key={aviso.texto} className={`mt-1.5 text-xs font-semibold ${aviso.ok ? "text-slate-500" : "rounded-lg bg-amber-50 px-2 py-1.5 text-amber-900"}`}>{aviso.texto}{!aviso.ok && <> <Link href="/admin/pedidos-online/avisos" className="underline">Revisar avisos</Link></>}</p>)}
                       <p className="mt-1.5 rounded-lg bg-slate-50 p-2 text-xs text-slate-700">{p.items.map((it) => `${it.cantidad}x ${it.producto.nombre}`).join(" · ")}</p>
                       <p className="mt-1 text-right text-sm font-extrabold text-slate-800">{fmtCLP(total)}</p>
+                      <PagoPedido p={p} volver="/admin/pedidos-online" hayCuenta={cuenta} conTelefono={Boolean(p.negocio?.whatsapp)} />
 
                       <div className="mt-2 flex flex-wrap items-center gap-2">
                         {p.estado === "listo" && p.destino !== "reparto" ? (

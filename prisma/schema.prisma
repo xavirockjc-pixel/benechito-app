@@ -395,6 +395,17 @@ model Pedido {
   clienteAviso        String? // enviando | enviado | fallo
   clienteAvisoDetalle String?
   clienteAvisoEn      DateTime?
+  // Comuna del reparto. `agendado` = no cumple para reparto directo: se le avisa qué día.
+  comuna     String?
+  agendado   Boolean   @default(false)
+  diaAvisado DateTime? // el día de reparto que ya se le avisó
+  // Cómo dijo que paga: efectivo | transferencia | debito. El comprobante solo no lo deja pagado.
+  medioPago      String?
+  datosPagoEn    DateTime? // cuándo se le mandó cuánto y cómo pagar
+  comprobanteEn  DateTime?
+  comprobantePor String?
+  pagadoEn       DateTime?
+  pagadoPor      String? // quién confirmó que la plata llegó
 
   items PedidoItem[]
   venta Venta?
@@ -620,6 +631,19 @@ model AjusteAvisos {
   dueno      String    @default("")
   duenoDesde DateTime?
   updatedAt DateTime @updatedAt
+}
+
+/// La cuenta a la que transfieren los clientes. Solo la escribe el dueño, en la app.
+model CuentaTransferencia {
+  id          String   @id @default("unico")
+  titular     String   @default("")
+  rut         String   @default("")
+  banco       String   @default("")
+  tipo        String   @default("")
+  numero      String   @default("")
+  correo      String   @default("")
+  cambiadaPor String?
+  updatedAt   DateTime @updatedAt
 }
 
 model AjustePedidosYa {

@@ -6,20 +6,22 @@ import { ESTADOS_CERRADOS, type EstadoPedido } from "./pedidos";
 import { site } from "@/lib/config";
 import { esperaEscrita, mensajeCancelado, mensajePregunta, motivoEscrito, primerNombre } from "./cierre-pedido";
 import { porque } from "./avisos-pedido";
+import { comoPagar } from "./pago-pedido";
+import { esReparto, leerCuenta } from "./pagar-pedido";
 
 /**
  * Cambios de estado de un pedido y el aviso al cliente. Cada cambio se guarda solo si el
  * pedido no estaba ya así: un doble toque no manda dos mensajes. Nada se borra.
  */
-const conCliente = { items: true, venta: { select: { id: true } }, negocio: { select: { nombreNegocio: true, nombreContacto: true, whatsapp: true } } } as const;
+const conCliente = { items: true, venta: { select: { id: true } }, negocio: { select: { nombreNegocio: true, nombreContacto: true, tipoCliente: true, whatsapp: true } } } as const;
 
 /** Manda el mensaje DESPUÉS de responder la pantalla, y deja anotado si salió. */
-function avisarCliente(pedidoId: string, telefono: string, nombre: string, mensaje: string) {
+export function avisarCliente(pedidoId: string, telefono: string, nombre: string, mensaje: string, siSale: { datosPagoEn?: Date } = {}) {
   after(async () => {
     const r = await enviarWhatsApp({ telefono, nombre, mensaje }).catch(() => ({ ok: false, motivo: "error_red" }));
     await prisma.pedido.update({
       where: { id: pedidoId },
-      data: { clienteAviso: r.ok ? "enviado" : "fallo", clienteAvisoDetalle: r.ok ? null : porque(r.motivo).slice(0, 300), clienteAvisoEn: new Date() },
+      data: { clienteAviso: r.ok ? "enviado" : "fallo", clienteAvisoDetalle: r.ok ? null : porque(r.motivo).slice(0, 300), clienteAvisoEn: new Date(), ...(r.ok ? siSale : {}) },
     }).catch(() => {});
   });
 }
@@ -31,6 +33,7 @@ const cuando = (d: Date | null) => d
 function mensajeEstado(estado: EstadoPedido, nombre: string, p: { tipoEntrega: string | null; fechaAgenda: Date | null }): string | null {
   const hola = `Hola${nombre ? ` ${nombre}` : ""}, te escribimos de Benechito.`;
   const retira = p.tipoEntrega === "retiro" || p.tipoEntrega === "local";
+  if (estado === "confirmado" && !retira) return `${hola} Aceptamos tu pedido${p.fechaAgenda ? `. El reparto sería el ${p.fechaAgenda.toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long" }).replace(",", "")}, y te confirmamos el día por aquí` : ". Te avisamos por aquí qué día andaremos por tu sector"}.`;
   if (estado === "confirmado") return `${hola} Aceptamos tu pedido${cuando(p.fechaAgenda)}. Te avisamos cuando empecemos a prepararlo.`;
   if (estado === "preparacion") return `${hola} Ya estamos preparando tu pedido${cuando(p.fechaAgenda)}. Te avisamos cuando esté listo.`;
   if (estado === "listo") return retira ? `${hola} Tu pedido está listo para retirar en el local. ¡Te esperamos!` : `${hola} Tu pedido está listo y va en camino.`;
@@ -43,13 +46,21 @@ export async function pasarPedidoA(pedidoId: string, estado: EstadoPedido, avisa
   const p = await prisma.pedido.findUnique({ where: { id: pedidoId }, include: conCliente });
   if (!p) return false;
   const nombre = primerNombre(p.negocio), tel = p.negocio?.whatsapp;
-  const mensaje = avisar && tel ? mensajeEstado(estado, nombre, p) : null;
+  let mensaje = avisar && tel ? mensajeEstado(estado, nombre, p) : null;
+  // Al aceptarlo se le dice cuánto y cómo paga, una sola vez. Si falta la cuenta, eso no va y la pantalla lo avisa.
+  let pago: string | null = null;
+  // Si quedó agendado sin día, todavía no se le pide que pague.
+  const sinDia = p.agendado && !p.fechaAgenda && estado === "confirmado";
+  if (mensaje && !sinDia && !p.datosPagoEn && !p.pagado && !p.venta && (estado === "confirmado" || estado === "preparacion")) {
+    pago = comoPagar({ medio: p.medioPago, reparto: esReparto(p.tipoEntrega), total: totalPedido(p.items), cuenta: p.medioPago === "transferencia" ? await leerCuenta() : null });
+    if (pago) mensaje = `${mensaje}\n\n${pago}`;
+  }
   const r = await prisma.pedido.updateMany({
     where: { id: pedidoId, estado: { not: estado } },
     data: { estado, esperaMotivo: null, esperaEn: null, cierreMotivo: null, cierrePor: null, cierreEn: null, cierreAntes: null, clienteAviso: mensaje ? "enviando" : null, clienteAvisoDetalle: null, clienteAvisoEn: mensaje ? new Date() : null },
   });
   if (r.count === 0) return false;
-  if (mensaje && tel) avisarCliente(pedidoId, tel, nombre, mensaje);
+  if (mensaje && tel) avisarCliente(pedidoId, tel, nombre, mensaje, pago ? { datosPagoEn: new Date() } : {});
   // Al entregar queda en la ficha del cliente (historial).
   if (estado === "entregado") await anotarEntrega(pedidoId);
   return true;

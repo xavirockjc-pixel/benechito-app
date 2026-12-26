@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { distribuidorPorCodigo } from "@/lib/codigo-distribuidor";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { mpConfigurado, crearPreferencia } from "@/lib/mercadopago";
+import { diasDe, proximasFechas } from "@/lib/dominio/reparto-zona";
+import { MEDIOS_PAGO, mediosPara } from "@/lib/dominio/pago-pedido";
 import { notificarTelegram } from "@/lib/telegram";
 import { enviarWhatsApp } from "@/lib/whatsapp";
 import { avisarPedido } from "@/lib/dominio/avisos-pedido";
@@ -31,7 +31,8 @@ export async function crearPedidoTienda(formData: FormData) {
   const esNegocio = tipoClienteForm === "negocio";
   let entrega = String(formData.get("entrega") ?? "retiro").trim(); // retiro | despacho
   if (!esNegocio) entrega = "retiro";
-  const comuna = String(formData.get("comuna") ?? "").trim();
+  const comuna = entrega === "despacho" ? String(formData.get("comuna") ?? "").trim().slice(0, 40) : "";
+  const quiereAgendar = String(formData.get("agendar") ?? "") === "si";
   const direccion = String(formData.get("direccion") ?? "").trim();
   const notasCliente = String(formData.get("notas") ?? "").trim();
   // Negocios: boleta o factura en cada pedido (los particulares, boleta).
@@ -43,7 +44,7 @@ export async function crearPedidoTienda(formData: FormData) {
   // Agenda: fecha + hora que eligió el cliente (opcional).
   const fechaStr = String(formData.get("fecha") ?? "").trim();
   const horaStr = String(formData.get("hora") ?? "").trim();
-  const fechaAgenda = fechaStr ? new Date(`${fechaStr}T${horaStr || "12:00"}:00`) : null;
+  let fechaAgenda = fechaStr ? new Date(`${fechaStr}T${horaStr || "12:00"}:00`) : null;
   const raw = String(formData.get("carro") ?? "[]");
 
   if (!nombre || !telefono) redirect("/tienda?error=datos");
@@ -168,15 +169,28 @@ export async function crearPedidoTienda(formData: FormData) {
   }));
   if (items.length === 0) redirect("/tienda?error=carro");
 
+  let directo = false;
   // Reparto: cada producto debe llegar a su mínimo de reparto (pack de fábrica).
   // Si no llega, el pedido queda con retiro en local (igual que muestra la tienda).
   if (entrega === "despacho") {
     const faltan = prods.filter((p) => (p.minReparto ?? 0) > 0 && (totalPorProd.get(p.id) ?? 0) < (p.minReparto ?? 0));
-    if (faltan.length > 0) entrega = "retiro";
+    if (faltan.length > 0 && !quiereAgendar) entrega = "retiro";
+    // Fuera de Coronel, Lota y San Pedro no hay reparto directo: se agenda o se retira.
+    const dias = diasDe(comuna);
+    if (!dias && !quiereAgendar) entrega = "retiro";
     // Promos y box: solo con retiro en local.
     if (prods.some((p) => p.seccion === "promo")) entrega = "retiro";
+    directo = entrega === "despacho" && faltan.length === 0 && dias !== null;
+    // El día que le acomoda tiene que ser uno de reparto; si no, se coordina.
+    if (!directo || !fechaStr || !proximasFechas(dias ?? [], 8).includes(fechaStr)) fechaAgenda = null;
   }
-  if (entrega === "despacho" && !tieneUbic) redirect("/tienda?error=ubicacion");
+  // Un sabor agotado también deja el pedido agendado: se le avisa cuando haya.
+  const agotado = items.some((it) => it.sabor?.includes("(agotado"));
+  const agendado = agotado || (entrega === "despacho" && !directo);
+  if (agotado) fechaAgenda = null;
+  if (entrega === "despacho" && directo && !tieneUbic) redirect("/tienda?error=ubicacion");
+  const medios = mediosPara(entrega === "despacho");
+  const medioPago = medios.find((m) => m === String(formData.get("medioPago") ?? "")) ?? null;
 
   // Cliente: calza por teléfono o se crea uno nuevo (consumidor web).
   let negocioId: string | null = distrib?.id ?? null;
@@ -212,13 +226,14 @@ export async function crearPedidoTienda(formData: FormData) {
   const destino = tipoEntrega === "reparto" ? "reparto" : "local";
   const TARIFA_LABEL: Record<string, string> = { detalle: "Consumidor/detalle", online: "Promocional online", comerciante: "Mayorista/comerciante", distribuidor: "Distribuidor" };
   // Ruta fija entre San Pedro y Lota; el resto de las comunas va agendado (un día a la semana).
-  const tipoReparto = ["Coronel", "Lota", "San Pedro"].includes(comuna) ? "Reparto de ruta" : "Reparto agendado";
+  const tipoReparto = directo ? "Reparto de ruta" : "Reparto agendado";
   const entregaTxt = entrega !== "despacho"
     ? "Retira en local"
     : `${tipoReparto} · ${comuna || "comuna sin indicar"}${direccion ? ` · ${direccion}` : ""}`;
   const notas = [
     esNegocio ? "Cliente: Negocio" : "Cliente: Particular",
     `Tarifa: ${TARIFA_LABEL[tarifa] ?? tarifa}`,
+    medioPago ? `Pago: ${MEDIOS_PAGO[medioPago]}` : "",
     esNegocio ? `Documento: ${documento === "factura" ? "FACTURA" : "Boleta"}` : "",
     entregaTxt,
     notasCliente ? `Nota: ${notasCliente}` : "",
@@ -227,7 +242,7 @@ export async function crearPedidoTienda(formData: FormData) {
   const pedido = await prisma.pedido.create({
     data: {
       negocioId, canal: "online", estado: "solicitud", avisoEstado: "enviando",
-      tipoEntrega, destino, listaPrecioId: lista.id, notas,
+      tipoEntrega, destino, listaPrecioId: lista.id, notas, medioPago, agendado, comuna: comuna || null,
       fechaAgenda: fechaAgenda && !isNaN(fechaAgenda.getTime()) ? fechaAgenda : null,
       items: { create: items },
     },
@@ -264,12 +279,16 @@ export async function crearPedidoTienda(formData: FormData) {
     const quien = paraVendedor ? "🚚 RUTA (vendedor)" : "🏪 LOCAL";
     const entregaMsg = tipoEntrega === "retiro" ? "🏪 Retiro en local" : `🚚 ${tipoReparto} · ${comuna}`;
     const avisoEquipo = `🔔 *NUEVO PEDIDO WEB* — ${quien}\n👤 ${nombre}${telefono ? ` · ${telefono}` : ""}\n${entregaMsg}${direccion ? `\n🏠 ${direccion}` : ""}\n\n${lineasEquipo}\n💰 Total $${totalMsg.toLocaleString("es-CL")}${pedido.pagado ? " (pagado)" : ""}\n\n→ Míralo en la app, en Pedidos.`;
+    const siguiente = agotado ? "📅 Quedó agendado: te avisamos cuando tengamos el sabor que falta."
+      : agendado ? "📅 Quedó agendado: te avisamos qué día andaremos por tu sector para que nos confirmes."
+      : tipoEntrega === "retiro" ? "🏪 Lo retiras en el local. Te escribimos cuando lo aceptemos."
+      : "🚚 Es con reparto. El día te lo confirmamos por aquí.";
     after(async () => {
       await Promise.all([
         avisarPedido(pedido.id, paraVendedor, avisoEquipo),
         telefono ? enviarWhatsApp({
           telefono, nombre,
-          mensaje: `🐝 ¡Hola ${nombre.split(" ")[0] || nombre}! Recibimos tu pedido en Benechito:\n${lineasMsg}\n💰 Total: $${totalMsg.toLocaleString("es-CL")}\n${tipoEntrega === "retiro" ? "🏪 Lo dejamos listo para retiro en el local." : "🛵 Te avisamos apenas salga el despacho."}\n¡Gracias por tu compra! 🙌`,
+          mensaje: `🐝 ¡Hola ${esNegocio ? nombre : nombre.split(" ")[0] || nombre}! Recibimos tu pedido en Benechito:\n${lineasMsg}\n💰 Total: $${totalMsg.toLocaleString("es-CL")}\n${siguiente}\n¡Gracias por tu compra! 🙌`,
         }) : null,
       ]);
     });
@@ -277,24 +296,6 @@ export async function crearPedidoTienda(formData: FormData) {
 
   ["/admin/retiros", "/admin/pedidos", "/caja", "/caja/pedidos", "/vendedor/pedidos-online"].forEach((r) => revalidatePath(r));
 
-  // Pago en línea con Mercado Pago (si está configurado): redirige al checkout.
-  if (mpConfigurado()) {
-    const h = await headers();
-    const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
-    const proto = h.get("x-forwarded-proto") ?? "https";
-    const baseUrl = process.env.APP_URL || (host ? `${proto}://${host}` : "");
-    if (baseUrl) {
-      const link = await crearPreferencia({
-        pedidoId: pedido.id,
-        baseUrl,
-        nombre,
-        telefono,
-        items: pedido.items.map((it) => ({ title: it.producto.nombre, quantity: it.cantidad, unit_price: Number(it.precioUnit) })),
-      });
-      if (link) redirect(link);
-    }
-  }
-
-  // Sin pago en línea (o falló): confirma el pedido y avisa que se contactará.
+  // No hay pago en línea: se paga cuando el pedido se acepta.
   redirect(`/tienda/gracias?pedido=${pedido.id}`);
 }

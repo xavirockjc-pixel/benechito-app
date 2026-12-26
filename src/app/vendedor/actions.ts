@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { marcarAsistenciaAuto } from "@/lib/asistencia";
 import { prisma } from "@/lib/prisma";
+import { pasarPedidoA, quitarPedido } from "@/lib/dominio/estado-pedido";
 import { borrarCookieSesion, usuarioActual } from "@/lib/auth";
 import { estadoPagoDe, MEDIOS_PAGO, faltaParaFactura, documentoLegacy } from "@/lib/dominio/ventas";
 import { crearDocumentoVenta } from "@/lib/facturacion";
@@ -345,14 +346,18 @@ export async function agendarCliente(formData: FormData) {
 
 /**
  * Resuelve un pedido WEB (de la tienda) desde Agendados: "entregado" lo marca
- * entregado; "quitar" lo saca de la lista (finalizado). Sin crear ventas.
+ * entregado; "aceptar" le avisa al cliente cuánto y cómo paga; "quitar" lo saca de la lista. Sin crear ventas.
  */
 export async function resolverPedidoWeb(formData: FormData) {
   const id = String(formData.get("id") ?? "").trim();
   const accion = String(formData.get("accion") ?? "");
   if (!id) return;
-  const estado = accion === "entregado" ? "entregado" : "finalizado";
-  await prisma.pedido.update({ where: { id }, data: { estado } }).catch(() => {});
+  const p = await prisma.pedido.findFirst({ where: { id, destino: "reparto" }, select: { estado: true } });
+  if (!p) return;
+  if (accion === "aceptar") { if (p.estado === "solicitud") await pasarPedidoA(id, "confirmado"); }
+  else if (accion === "entregado") await pasarPedidoA(id, "entregado", false);
+  else await quitarPedido(id, (await usuarioActual())?.nombre ?? "Vendedor");
+  ["/vendedor/pedidos-online", "/caja/pedidos", "/admin/pedidos-online"].forEach((r) => revalidatePath(r));
   revalidatePath("/vendedor/agendados");
   revalidatePath("/vendedor/entregas");
   revalidatePath("/admin/pedidos");

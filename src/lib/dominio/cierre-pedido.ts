@@ -48,5 +48,9 @@ export function mensajePregunta(o: { nombre: string; motivo: string; producto: s
     : `${hola} Por ahora no nos queda ${limpio(o.producto) || "…"}. Puedes dejar tu pedido agendado para cuando llegue, retirar lo que sí hay, o cambiarlo por otro. ¿Qué prefieres?`;
 }
 
-export const primerNombre = (n: { nombreContacto?: string | null; nombreNegocio?: string | null } | null | undefined) =>
-  (n?.nombreContacto || n?.nombreNegocio || "").trim().split(/\s+/)[0] ?? "";
+/** Cómo se saluda al cliente: a una persona por su nombre, a un negocio por el nombre completo. */
+export function primerNombre(n: { nombreContacto?: string | null; nombreNegocio?: string | null; tipoCliente?: string | null } | null | undefined): string {
+  const persona = (n?.nombreContacto ?? "").trim(), negocio = (n?.nombreNegocio ?? "").trim();
+  if (negocio && (!persona || persona === negocio) && n?.tipoCliente && n.tipoCliente !== "consumidor") return negocio;
+  return (persona || negocio).split(/\s+/)[0] ?? "";
+}

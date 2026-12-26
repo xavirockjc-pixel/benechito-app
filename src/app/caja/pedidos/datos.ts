@@ -18,6 +18,7 @@ export const ERROR_COBRO: Record<string, string> = {
   venta: "Ese pedido ya tiene una venta hecha. Anula la venta primero.",
   cerrado: "Ese pedido ya no estaba en la lista.",
   telefono: "Ese cliente no dejó WhatsApp.",
+  cuenta: "Falta la cuenta para transferir. La escribe el dueño en Pedidos online, Cuenta.",
 };
 export const HECHO: Record<string, string> = {
   cancelado: "Pedido cancelado.",
@@ -27,10 +28,10 @@ export const HECHO: Record<string, string> = {
   preguntado: "Le preguntamos al cliente. Queda esperando su respuesta.",
 };
 
-export type Grupo = "aceptar" | "espera" | "armar" | "listo" | "atrasado";
+export type Grupo = "agendado" | "aceptar" | "espera" | "armar" | "listo" | "atrasado";
 export const GRUPOS: { id: Grupo; titulo: string }[] = [
   { id: "aceptar", titulo: "Por aceptar" }, { id: "armar", titulo: "Por armar" }, { id: "listo", titulo: "Listos" },
-  { id: "espera", titulo: "Esperan respuesta del cliente" }, { id: "atrasado", titulo: "Atrasados" },
+  { id: "espera", titulo: "Esperan respuesta del cliente" }, { id: "agendado", titulo: "Agendados" }, { id: "atrasado", titulo: "Atrasados" },
 ];
 // El reparto de ruta es del vendedor. Incluye pedidos antiguos sin destino definido.
 const DEL_LOCAL = { OR: [{ destino: { not: "reparto" } }, { destino: null }] };
@@ -41,7 +42,7 @@ export async function pedidosDelLocal() {
     where: { estado: { notIn: ESTADOS_CERRADOS }, ...DEL_LOCAL },
     orderBy: { createdAt: "asc" },
     include: {
-      negocio: { select: { nombreNegocio: true, nombreContacto: true, whatsapp: true, latitud: true, longitud: true, direccion: true } },
+      negocio: { select: { nombreNegocio: true, nombreContacto: true, tipoCliente: true, whatsapp: true, latitud: true, longitud: true, direccion: true } },
       venta: { select: { estadoPago: true } },
       items: { include: { producto: { select: { nombre: true, fotoUrl: true } } } },
     },
@@ -52,8 +53,10 @@ export async function pedidosDelLocal() {
   return pedidos.map((p) => {
     const nuevo = p.estado === "solicitud", listo = p.estado === "listo";
     const otroDia = Boolean(p.fechaAgenda && p.fechaAgenda >= manana);
-    const atrasado = (p.fechaAgenda ?? empiezaAContar(p)) < hoy;
-    const grupo: Grupo = atrasado ? "atrasado" : p.esperaMotivo ? "espera" : nuevo ? "aceptar" : listo ? "listo" : "armar";
+    // Agendado sin día: espera a que haya, no está atrasado.
+    const guardado = p.agendado && !p.fechaAgenda && (nuevo || p.estado === "confirmado");
+    const atrasado = !guardado && (p.fechaAgenda ?? empiezaAContar(p)) < hoy;
+    const grupo: Grupo = atrasado ? "atrasado" : p.esperaMotivo ? "espera" : nuevo ? "aceptar" : guardado ? "agendado" : listo ? "listo" : "armar";
     return {
       ...p, grupo, atrasado,
       total: totalPedido(p.items),
@@ -70,7 +73,7 @@ export async function pedidosDelLocal() {
       listo,
       // Para otro día primero se acepta; para hoy, se acepta y se empieza de una vez.
       siguiente: listo ? null
-        : nuevo && otroDia ? { estado: "confirmado", texto: "Aceptar" }
+        : nuevo && (otroDia || guardado) ? { estado: "confirmado", texto: "Aceptar" }
         : p.estado === "preparacion" ? { estado: "listo", texto: "Marcar listo" }
         : { estado: "preparacion", texto: nuevo ? "Aceptar y preparar" : "Empezar a preparar" },
     };
