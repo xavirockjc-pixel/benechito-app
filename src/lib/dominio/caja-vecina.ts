@@ -78,10 +78,21 @@ function extraDeCierre(cierre: { detalle?: string | null } | null, campo: "Agreg
   return m ? Number(m[1]) : 0;
 }
 
-/** Lo que quedó al cerrar: efectivo contado y cupo leído en la máquina. */
+/** Detalle del cierre que se hace solo: lo registrado, dicho como registrado y no como contado. */
+export function detalleSinContar(r: { efectivoEsperado: number; totalEsperado: number }): string {
+  // Los giros y depósitos no se anotan: el total es seguro, cuánto hay de cada parte no.
+  const total = Math.max(0, Math.round(r.totalEsperado)), efectivo = Math.min(total, Math.max(0, Math.round(r.efectivoEsperado)));
+  return `Cerrada sola, sin contar · Registrado: efectivo ${efectivo}, cupo ${total - efectivo} · Total esperado (efectivo + cupo): ${total}`;
+}
+export const cerradaSinContar = (cierre: { detalle?: string | null } | null | undefined) => Boolean(cierre?.detalle?.startsWith("Cerrada sola, sin contar"));
+
+/** Lo que quedó al cerrar: efectivo contado y cupo leído en la máquina. Sin contar = solo lo registrado. */
 export function quedoDeCierre(cierre: MovCVDatos | null) {
   if (!cierre) return null;
+  const reg = cerradaSinContar(cierre) ? cierre.detalle?.match(/Registrado: efectivo (\d+), cupo (\d+)/) : null;
+  if (reg) return { efectivo: Number(reg[1]) as number | null, cupo: Number(reg[2]) as number | null, fecha: new Date(cierre.fecha), sinContar: true };
   return {
+    sinContar: false,
     efectivo: efectivoDeCierre(cierre),
     cupo: cierre.saldoMaquina == null ? null : n(cierre.saldoMaquina),
     fecha: new Date(cierre.fecha),
@@ -102,7 +113,8 @@ export function resumenTurnoCV(movs: MovCVDatos[], apertura: MovCVDatos | null, 
   const suma = (t: string) => movs.filter((m) => m.tipo === t).reduce((s, m) => s + n(m.monto), 0);
   const efectivoInicial = apertura ? n(apertura.monto) : 0;
   const cupoInicial = apertura ? n(apertura.saldoMaquina) : 0;
-  const quedo = quedoDeCierre(cierre);
+  const sinContar = cerradaSinContar(cierre);
+  const quedo = sinContar ? null : quedoDeCierre(cierre);
   const efectivoContado = quedo?.efectivo ?? null;
   const cupoFinal = quedo?.cupo ?? null;
   // Efectivo de afuera: movimientos antiguos (ajuste, comisión, retiro) + lo anotado al cerrar.
@@ -122,7 +134,7 @@ export function resumenTurnoCV(movs: MovCVDatos[], apertura: MovCVDatos | null, 
     giros: suma("giro"), depositos: suma("deposito"), pagos: suma("pago"), comision: suma("comision"),
     agregado, sacado, totalEsperado, totalFinal,
     efectivoEsperado, cupoEsperado,
-    efectivoContado, cupoFinal,
+    efectivoContado, cupoFinal, sinContar,
     nMovs: movs.filter((m) => m.tipo !== "apertura" && m.tipo !== "cierre").length,
   };
 }
@@ -144,6 +156,7 @@ export function mensajeCierreCV(r: ReturnType<typeof resumenTurnoCV>, fechaTxt: 
     r.efectivoContado != null && r.cupoFinal != null
       ? `Cerró con: efectivo ${CLP(r.efectivoContado)} · cupo ${CLP(r.cupoFinal)} (total ${CLP(r.efectivoContado + r.cupoFinal)})`
       : null,
+    r.sinContar ? `Se cerró sola, sin contar. Debía quedar ${CLP(r.totalEsperado)} entre efectivo y cupo.` : null,
     r.totalFinal != null ? `Cuadre: ${difTexto(r.totalFinal, r.totalEsperado)}${r.totalFinal !== r.totalEsperado ? ` (debía dar ${CLP(r.totalEsperado)})` : ""}` : null,
   ];
   return lineas.filter((l): l is string => l !== null).join("\n").trim();

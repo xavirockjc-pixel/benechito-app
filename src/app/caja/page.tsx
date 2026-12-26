@@ -8,6 +8,7 @@ import CorregirVenta from "@/app/_shared/CorregirVenta";
 import { abrirCaja, sesionAbierta, otrasCajasAbiertas } from "./actions";
 import { quedoUltimoCierre } from "@/lib/dominio/caja-local";
 import { turnoCajaVecinaHoy } from "@/lib/dominio/caja-vecina-hoy";
+import AbrirCajaVecinaForm from "./vecina/AbrirCajaVecinaForm";
 import { pagoDelTurno } from "@/lib/dominio/caja-turno";
 import BotonEnviar from "@/app/_shared/BotonEnviar";
 import { ESCALONES_LOCAL } from "@/lib/dominio/precios";
@@ -26,7 +27,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
 
   // Sin caja abierta → flujo guiado de apertura: 1) Caja Vecina, 2) Caja del local.
   if (!sesion) {
-    // Caja Vecina lista si su turno está abierto (aunque venga de otro día) o si hoy ya se abrió.
+    // Caja Vecina lista si su turno está abierto o si hoy ya se abrió.
     const [turnoCV, quedo] = await Promise.all([turnoCajaVecinaHoy(), quedoUltimoCierre()]);
     const vecinaAbierta = turnoCV.abiertaAhora || turnoCV.aperturaHoy;
     const quedoFecha = quedo?.fecha ? new Date(quedo.fecha).toLocaleDateString("es-CL", { weekday: "long", day: "2-digit", month: "long" }) : null;
@@ -37,8 +38,9 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
 
         <div className="l-carta mt-4">
           <h2 className="flex items-center gap-2.5 text-lg"><Paso n={1} listo={vecinaAbierta} />Caja Vecina</h2>
-          {!vecinaAbierta ? <Link href="/caja/vecina" className="l-b mt-3">Abrir Caja Vecina</Link>
-            : turnoCV.abiertaDesdeAntes && <p className="mt-2 font-bold text-[#8a4a00]">Quedó abierta de otro día. <Link href="/caja/vecina" className="underline">Cerrarla</Link></p>}
+          {!vecinaAbierta && (turnoCV.quedo
+            ? <AbrirCajaVecinaForm quedo={{ ...turnoCV.quedo, fecha: turnoCV.quedo.fecha.toLocaleDateString("es-CL", { weekday: "long", day: "2-digit", month: "long" }) }} />
+            : <Link href="/caja/vecina" className="l-b mt-3">Abrir Caja Vecina</Link>)}
         </div>
 
         <div className="l-carta mt-3">

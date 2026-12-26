@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { usuarioActual } from "@/lib/auth";
-import { TIPOS_CV } from "@/lib/dominio/caja-vecina";
+import { TIPOS_CV, difTexto } from "@/lib/dominio/caja-vecina";
 import { turnoCajaVecinaHoy } from "@/lib/dominio/caja-vecina-hoy";
 
 const val = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
@@ -94,15 +94,20 @@ export async function abrirCajaVecina(formData: FormData) {
   if (!efectivoTxt && !cupoTxt) return;
   const efectivo = numero(efectivoTxt) || 0;
   const saldoMaquina = numero(cupoTxt) || 0;
-  // No abrir dos veces: si hay un turno abierto (aunque sea de otro día), primero se cierra.
+  // No abrir dos veces. Uno de otro día no estorba: ya quedó cerrado solo.
   const turno = await turnoCajaVecinaHoy();
   if (turno.abiertaAhora) return;
   const notas: string[] = [];
   const desglose = val(formData, "efectivo_desglose");
   if (desglose) notas.push(`Billetes/monedas: ${desglose}`);
   const q = turno.quedo;
-  if (q && q.efectivo != null && q.efectivo !== efectivo) notas.push(`Al cierre anterior quedó efectivo ${CLP(q.efectivo)}; se abrió con ${CLP(efectivo)}`);
-  if (q && q.cupo != null && q.cupo !== saldoMaquina) notas.push(`Al cierre anterior quedó cupo ${CLP(q.cupo)}; se abrió con ${CLP(saldoMaquina)}`);
+  if (q?.sinContar) {
+    // No se contó al cerrar: vale el total, porque los giros pasan plata del efectivo al cupo.
+    const debia = (q.efectivo ?? 0) + (q.cupo ?? 0), hay = efectivo + saldoMaquina;
+    notas.push(`El cierre anterior fue sin contar: debía haber ${CLP(debia)} y se abrió con ${CLP(hay)}. ${difTexto(hay, debia)}`);
+  }
+  if (q && !q.sinContar && q.efectivo != null && q.efectivo !== efectivo) notas.push(`Al cierre anterior quedó efectivo ${CLP(q.efectivo)}; se abrió con ${CLP(efectivo)}`);
+  if (q && !q.sinContar && q.cupo != null && q.cupo !== saldoMaquina) notas.push(`Al cierre anterior quedó cupo ${CLP(q.cupo)}; se abrió con ${CLP(saldoMaquina)}`);
   const fotoRaw = val(formData, "foto");
   const u = await usuarioActual();
   await prisma.movimientoCajaVecina.create({

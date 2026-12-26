@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { rangoPeriodo } from "@/lib/dominio/sueldos";
-import { signoCV, cvLabel, cvIcono } from "@/lib/dominio/caja-vecina";
+import { signoCV, cvLabel, cvIcono, cerradaSinContar } from "@/lib/dominio/caja-vecina";
 
 export const dynamic = "force-dynamic";
 
@@ -64,9 +64,10 @@ export default async function AdminCajaVecina({ searchParams }: { searchParams: 
                   {m.foto ? <img src={m.foto} alt="comprobante" className="h-11 w-11 shrink-0 rounded-lg border border-slate-200 object-cover" /> : <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-slate-50 text-lg">{cvIcono[m.tipo]}</span>}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold text-slate-900">{cvLabel[m.tipo]}</p>
-                    <p className="truncate text-[11px] text-slate-400">{fmtDia(m.fecha)}{m.detalle ? ` · ${m.detalle}` : ""}{m.nombreUsuario ? ` · ${m.nombreUsuario}` : ""}</p>
+                    <p className={`text-[11px] ${/sin contar/.test(m.detalle ?? "") ? "text-slate-600" : "truncate text-slate-400"}`}>{fmtDia(m.fecha)}{m.detalle ? ` · ${m.detalle}` : ""}{m.nombreUsuario ? ` · ${m.nombreUsuario}` : ""}</p>
                   </div>
-                  <span className={`shrink-0 text-sm font-extrabold tabular-nums ${entra ? "text-emerald-600" : "text-rose-600"}`}>{entra ? "+" : "−"}{CLP(num(m.monto))}</span>
+                  {m.tipo === "cierre" ? cerradaSinContar(m) && <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-extrabold text-amber-900">Sin contar</span>
+                    : <span className={`shrink-0 text-sm font-extrabold tabular-nums ${entra ? "text-emerald-600" : "text-rose-600"}`}>{entra ? "+" : "−"}{CLP(num(m.monto))}</span>}
                 </li>
               );
             })}

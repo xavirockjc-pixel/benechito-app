@@ -67,8 +67,8 @@ async function enviarPorEvolution(e: EnvioWhatsApp, telefono: string): Promise<{
     if (/"exists"\s*:\s*false/.test(cuerpo)) return { ok: false, motivo: "sin_whatsapp" };
     if (/connection closed|not connected/i.test(cuerpo)) return { ok: false, motivo: "desconectado" };
     return { ok: false, motivo: `http_${rt.status}` };
-  } catch {
-    return { ok: false, motivo: "error_red" };
+  } catch (err) {
+    return { ok: false, motivo: (err as Error)?.name === "TimeoutError" ? "tiempo" : "error_red" };
   }
 }
 
@@ -111,8 +111,8 @@ async function enviarPorWebhook(e: EnvioWhatsApp, telefono: string, url: string)
       signal: AbortSignal.timeout(15000),
     });
     return { ok: res.ok, motivo: res.ok ? "ok" : `http_${res.status}` };
-  } catch {
-    return { ok: false, motivo: "error_red" };
+  } catch (err) {
+    return { ok: false, motivo: (err as Error)?.name === "TimeoutError" ? "tiempo" : "error_red" };
   }
 }
 

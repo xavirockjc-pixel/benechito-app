@@ -16,7 +16,7 @@ const hora = (d: Date | string) => new Date(d).toLocaleTimeString("es-CL", { hou
 export default async function CajaVecinaPOS() {
   // Turno actual (desde la última apertura): al cerrar, los números quedan del turno cerrado.
   const turno = await turnoCajaVecinaHoy();
-  const { movs, apertura, cierre, abiertaAhora, abiertaDesdeAntes, quedo, resumen: r } = turno;
+  const { movs, apertura, cierre, abiertaAhora, cierreHoy, quedo, resumen: r } = turno;
   const cerrada = !abiertaAhora;
   const dia = (d: Date | string) => new Date(d).toLocaleDateString("es-CL", { weekday: "long", day: "2-digit", month: "long" });
   // Mensaje del último cierre, para enviarlo por WhatsApp con un enlace simple (Chrome viejo).
@@ -39,7 +39,7 @@ export default async function CajaVecinaPOS() {
           {!cerrada && apertura ? (
             <>
               <div className="posx-badge">
-                <span>🔓 Abierta desde el {dia(apertura.fecha)} a las {hora(apertura.fecha)}{abiertaDesdeAntes ? " (quedó de un día anterior)" : ""}</span>
+                <span>🔓 Abierta desde el {dia(apertura.fecha)} a las {hora(apertura.fecha)}</span>
               </div>
               <div className="posx-kpis">
                 <Kpi label="Abrió con efectivo" valor={CLP(r.efectivoInicial)} />
@@ -81,11 +81,12 @@ export default async function CajaVecinaPOS() {
                 <label className="posx-lbl" htmlFor="notas">Notas (opcional)</label>
                 <textarea id="notas" name="notas" className="posx-textarea" rows={2} placeholder="Observaciones…" />
                 <button type="submit" className="posx-btn-primary posx-btn-danger">Cerrar Caja Vecina</button>
+                <p className="posx-hint">Si se te olvida, se cierra sola en la noche.</p>
               </form>
             </>
           ) : (
             <>
-              {apertura && cierre && (
+              {cierreHoy && apertura && cierre && (
                 <div className="posx-card">
                   <h2>🔒 Caja Vecina cerrada</h2>
                   <p className="posx-hint">{dia(cierre.fecha)} a las {hora(cierre.fecha)}. No hay que cerrarla otra vez.</p>
@@ -97,9 +98,9 @@ export default async function CajaVecinaPOS() {
                   {waCierre && <a href={waCierre} target="_blank" rel="noreferrer" className="posx-btn-primary" style={{ display: "block", textAlign: "center", textDecoration: "none" }}>📲 Enviar resumen por WhatsApp</a>}
                 </div>
               )}
-              {cierre ? (
+              {cierreHoy ? (
                 <details className="posx-card">
-                  <summary><b>🔓 Abrir de nuevo</b> (otro día, o si agregaste efectivo después de cerrar)</summary>
+                  <summary><b>🔓 Abrir de nuevo</b></summary>
                   <FormAbrir quedo={quedo} dia={dia} />
                 </details>
               ) : (
@@ -113,12 +114,12 @@ export default async function CajaVecinaPOS() {
   );
 }
 
-function FormAbrir({ quedo, dia }: { quedo: { efectivo: number | null; cupo: number | null; fecha: Date } | null; dia: (d: Date | string) => string }) {
+function FormAbrir({ quedo, dia }: { quedo: { efectivo: number | null; cupo: number | null; fecha: Date; sinContar: boolean } | null; dia: (d: Date | string) => string }) {
   return (
     <form action={abrirVecinaPOS}>
       <h2>🔓 Abrir Caja Vecina</h2>
       {quedo ? (
-        <p className="posx-hint">Quedó al cierre del {dia(quedo.fecha)}: efectivo <b>{quedo.efectivo != null ? CLP(quedo.efectivo) : "—"}</b> · cupo <b>{quedo.cupo != null ? CLP(quedo.cupo) : "—"}</b>. Ya está escrito abajo; si agregaste o sacaste efectivo, corrígelo.</p>
+        <p className="posx-hint">{quedo.sinContar ? "No se contó el" : "Quedó el"} {dia(quedo.fecha)}{quedo.sinContar ? ". Lo registrado" : ""}: efectivo <b>{quedo.efectivo != null ? CLP(quedo.efectivo) : "—"}</b> · cupo <b>{quedo.cupo != null ? CLP(quedo.cupo) : "—"}</b>. Si hay otra cosa, corrígelo abajo.</p>
       ) : (
         <p className="posx-hint">Escribe el efectivo que hay y el cupo que muestra la máquina.</p>
       )}
