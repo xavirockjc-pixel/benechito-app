@@ -1,3 +1,4 @@
+import { ordenCaja } from "@/lib/dominio/cantidades-caja";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { fmtCLP } from "@/lib/dominio/pedidos";
@@ -99,10 +100,8 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
       fotoUrl: fotoDeCaja(p),
     };
   });
-  // Primero lo que más se ha vendido hoy, después lo que hay en stock.
-  const vendidoHoy = new Map<string, number>();
-  for (const v of ventas) for (const it of v.items) if (it.productoId) vendidoHoy.set(it.productoId, (vendidoHoy.get(it.productoId) ?? 0) + it.cantidad);
-  productos.sort((a, b) => (vendidoHoy.get(b.id) ?? 0) - (vendidoHoy.get(a.id) ?? 0) || Number(b.stock > 0) - Number(a.stock > 0) || a.nombre.localeCompare(b.nombre, "es"));
+  // Siempre en el mismo orden, para encontrarlos sin buscar.
+  productos.sort(ordenCaja);
 
   // Venta recién cobrada: se confirma aquí mismo, sin pasar por otra pantalla.
   const recien = sp.vendido ? ventas.find((v) => v.id === sp.vendido) : undefined;
