@@ -62,6 +62,8 @@
 .l-in:focus { border-color: #1479c4; }
 .l-tag { border-radius: 99px; padding: 3px 11px; font-size: 13px; font-weight: 800; background: #ffe2bd; color: #6b3a00; }
 .l-num { font-family: var(--font-display); font-weight: 800; font-variant-numeric: tabular-nums; }
+.l-hallado { border-radius: 20px; background: var(--l-carta); border: 1px solid var(--l-borde); padding: 12px; outline: 4px solid transparent; }
+.l-hallado[data-va] { outline-color: #1479c4; }
 .l-tile { position: relative; display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: var(--l-carta); border: 1px solid var(--l-borde); text-align: left; outline: 4px solid transparent; }
 .l-tile[aria-pressed="true"], .l-promo[aria-pressed="true"] { outline-color: #1479c4; }
 .l-tile:active, .l-promo:active { transform: scale(.98); }

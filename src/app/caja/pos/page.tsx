@@ -490,6 +490,17 @@ const POS_SCRIPT = `
     return arr;
   }
 
+  // Todas las palabras escritas deben estar en el nombre: "paletas de agua" encuentra Paleta de Agua.
+  function calzaBusqueda(nombre, q){
+    if (nombre.indexOf(q) !== -1){ return true; }
+    var ps = q.split(/\\s+/);
+    for (var i=0;i<ps.length;i++){
+      var w = ps[i]; if (w.length > 3){ w = w.replace(/s$/, ''); }
+      if (w && nombre.indexOf(w) === -1){ return false; }
+    }
+    return true;
+  }
+
   // --- Categorías ---
   function filtrar(){
     var catOn = document.querySelector('.posx-cat-on');
@@ -499,7 +510,7 @@ const POS_SCRIPT = `
     for (var i=0;i<btns.length;i++){
       var b = btns[i];
       // Al buscar se mira en todas las secciones; si no, solo en la que está abierta.
-      var ok = q === '' ? (b.getAttribute('data-linea') === linea) : (norm(b.getAttribute('data-buscar')).indexOf(q) !== -1);
+      var ok = q === '' ? (b.getAttribute('data-linea') === linea) : calzaBusqueda(norm(b.getAttribute('data-buscar')), q);
       b.style.display = ok ? '' : 'none';
     }
     var cats = document.getElementById('posxCats');

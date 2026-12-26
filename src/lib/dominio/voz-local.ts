@@ -2,10 +2,13 @@
 //   "dos paletas de leche tres trufas y una bebida" → tres líneas de la venta
 //   "bebida cola 350 a mil doscientos, hay 24"      → un producto nuevo
 // Nunca se elige a ciegas: si calzan varios productos se pregunta cuál, y si no calza ninguno se dice.
-import { SECCIONES_PRODUCTO, normal, seccionPorNombre } from "./secciones-local";
+import { SECCIONES, SECCIONES_PRODUCTO, normal, seccionPorNombre } from "./secciones-local";
 
-export type ProdDictado = { id: string; nombre: string };
+export type ProdDictado = { id: string; nombre: string; seccion?: string };
+/** Una cosa dictada: qué se dijo, cuántos, el que entró solo (si no hubo duda) y todos los que calzan. */
+export type GrupoDictado = { texto: string; n: number; id: string | null; opciones: ProdDictado[] };
 export type Dictado = {
+  grupos: GrupoDictado[];
   lineas: { id: string; nombre: string; n: number }[];
   dudas: { texto: string; n: number; opciones: ProdDictado[] }[];
   faltan: string[];
@@ -28,6 +31,7 @@ function palabras(texto: string): Pal[] {
     .replace(/(\d)\.(\d{3})(?!\d)/g, "$1$2") // 1.200 → 1200
     .replace(/(\d)[.,](\d)/g, "$1p$2") // 1,5 → 1p5
     .replace(/\blitro y medio\b/gi, "1p5 litros")
+    .replace(/\bmedio litro\b/gi, "500 ml")
     .replace(/\$\s*(\d+)/g, "$1 pesos")
     .replace(/(\d)(ml|cc|lt|l|gr|g|kg)\b/gi, "$1 $2")
     .split(/[\s,;:¿?¡!()"“”]+/).map((t) => ({ t: t.replace(/\.+$/, ""), w: normal(t).replace(/ /g, "") })).filter((x) => x.w);
@@ -70,8 +74,21 @@ const calza = (a: string, b: string) => {
   return x === y || (x.length >= 5 && y.length >= 5 && !/\d/.test(x + y) && (x.startsWith(y) || y.startsWith(x)));
 };
 
+/** Una letra de diferencia en palabras largas: el micrófono oye "valeta" o "poste". Sirve para mostrar opciones, nunca para elegir solo. */
+const parecida = (a: string, b: string) => {
+  const x = raiz(a), y = raiz(b);
+  if (calza(a, b)) return true;
+  if (Math.min(x.length, y.length) < 5 || Math.abs(x.length - y.length) > 1 || /\d/.test(x + y)) return false;
+  let i = 0; while (i < x.length && x[i] === y[i]) i++;
+  return x.slice(i + 1) === y.slice(i + 1) || x.slice(i + 1) === y.slice(i) || x.slice(i) === y.slice(i + 1);
+};
+
 /** Los nombres con "y" adentro ("tú y yo") van pegados, para no partirlos al separar. */
-const pegar = (s: string, pares: Set<string>) => [...pares].reduce((r, p) => r.replaceAll(` ${p} `, ` ${p.replaceAll(" ", "")} `), ` ${s} `).trim();
+const pegar = (s: string, pares: Set<string>) => [...pares].reduce((r, p) => r.replaceAll(` ${p} `, ` ${p.replaceAll(" ", "")} `), ` ${pares.has("tu y yo") ? comoSeOye(s) : s} `).trim();
+/** "Tú y yo" llega del micrófono de muchas formas: tuyo, tú yo, tu i yo, tú y yos. */
+const comoSeOye = (s: string) => s.replace(/\b(?:tuyos?|tu (?:(?:y|i|e|ll?o y) )?(?:yos?|llos?))\b/g, "tu y yo");
+/** Otras palabras para lo mismo. Valen solo si ningún producto se llama así. */
+const SINONIMOS: Record<string, string> = { bote: "bacha", balde: "bacha", tarro: "bacha", gaseosa: "bebida", refresco: "bebida", oferta: "promo", promocion: "promo", promocione: "promo" };
 const paresDe = (nombre: string) => normal(nombre).match(/\b[a-z]+ y [a-z]+\b/g) ?? [];
 
 export function interpretarVenta(texto: string, productos: ProdDictado[]): Dictado {
@@ -80,7 +97,8 @@ export function interpretarVenta(texto: string, productos: ProdDictado[]): Dicta
     ...p, pal: pegar(palabras(p.nombre.replaceAll("·", " ")).map((x) => x.w).join(" "), pares).split(" ").filter((w) => w && !RELLENO.has(w) && !UNIDAD.has(w)),
   }));
   const oido = palabras(texto);
-  const junto = pegar(oido.map((x) => x.w).join(" "), pares).split(" ").filter(Boolean);
+  const conocida = (w: string) => prods.some((p) => p.pal.some((x) => calza(w, x)));
+  const junto = pegar(oido.map((x) => x.w).join(" "), pares).split(" ").filter(Boolean).map((w) => (SINONIMOS[raiz(w)] && !conocida(w) ? SINONIMOS[raiz(w)] : w));
   const esNum = (w: string) => /^\d+$/.test(w);
 
   type Orden = { n: number | null; pal: string[]; resta: boolean };
@@ -104,7 +122,7 @@ export function interpretarVenta(texto: string, productos: ProdDictado[]): Dicta
   });
   cerrar();
 
-  const r: Dictado = { lineas: [], dudas: [], faltan: [] };
+  const r: Dictado = { grupos: [], lineas: [], dudas: [], faltan: [] };
   for (const { n, pal, resta } of ordenes) {
     const cuantos = Math.min(Math.max(n ?? 1, 0), 100_000) * (resta ? -1 : 1);
     if (cuantos === 0) continue;
@@ -114,21 +132,46 @@ export function interpretarVenta(texto: string, productos: ProdDictado[]): Dicta
     });
     const todas = puntos.filter((x) => x.dichas === 1).sort((a, b) => b.nombre - a.nombre);
     const corto = ({ id, nombre }: ProdDictado): ProdDictado => ({ id, nombre });
+    const varias = (x: { p: ProdDictado }[]) => x.slice(0, 12).map((y) => corto(y.p));
     const exactas = todas.filter((x) => x.nombre === 1);
-    const elegido = exactas.length === 1 ? exactas[0] : todas.length === 1 ? todas[0] : null;
+    // "Dos postres" es el postre y no la promo de postres, salvo que digan promo.
+    const sueltas = todas.filter((x) => x.p.seccion !== "promos");
+    const elegido = exactas.length === 1 ? exactas[0] : todas.length === 1 ? todas[0] : sueltas.length === 1 ? sueltas[0] : null;
     const texto = pal.map((w) => [...pares].find((p) => p.replaceAll(" ", "") === w) ?? w).join(" ");
     if (elegido) {
       const ya = r.lineas.find((l) => l.id === elegido.p.id);
       if (ya) ya.n += cuantos; else r.lineas.push({ ...corto(elegido.p), n: cuantos });
+      // Entra solo, y detrás se muestran los demás que también calzan con lo que dijo.
+      r.grupos.push({ texto, n: cuantos, id: elegido.p.id, opciones: varias([elegido, ...todas.filter((x) => x !== elegido)]) });
       continue;
     }
     // Varias calzan, o ninguna del todo pero algunas se parecen: que elija la persona.
-    const cerca = todas.length ? todas : puntos.filter((x) => x.dichas >= 0.5 && x.nombre > 0).sort((a, b) => b.dichas - a.dichas || b.nombre - a.nombre);
-    if (cerca.length) r.dudas.push({ texto, n: cuantos, opciones: cerca.slice(0, 6).map((x) => corto(x.p)) });
-    else r.faltan.push(texto);
+    let cerca: { p: ProdDictado }[] = todas.length ? todas : puntos.filter((x) => x.dichas >= 0.5 && x.nombre > 0).sort((a, b) => b.dichas - a.dichas || b.nombre - a.nombre);
+    // Nombró una sección entera ("helados"), o el micrófono oyó una letra cambiada.
+    const seccion = pal.length === 1 && SECCIONES.find((x) => raiz(normal(x.nombre)) === raiz(pal[0]));
+    if (seccion && !todas.length) cerca = prods.filter((p) => p.seccion === seccion.id).map((p) => ({ p }));
+    if (!cerca.length) cerca = prods.map((p) => ({ p, k: pal.filter((w) => p.pal.some((x) => parecida(w, x))).length })).filter((x) => x.k >= pal.length / 2 && x.k > 0).sort((a, b) => b.k - a.k);
+    if (cerca.length) {
+      r.dudas.push({ texto, n: cuantos, opciones: cerca.slice(0, 6).map((x) => corto(x.p)) });
+      r.grupos.push({ texto, n: cuantos, id: null, opciones: varias(cerca) });
+    } else r.faltan.push(texto);
   }
   r.lineas = r.lineas.filter((l) => l.n !== 0);
   return r;
+}
+
+/** Lo que se va escribiendo en Buscar: calza por partes, sin tildes y en singular o plural. */
+export function buscarProductos<T extends ProdDictado>(texto: string, productos: T[]): T[] {
+  const q = normal(texto);
+  if (!q) return [];
+  const pares = new Set(productos.flatMap((p) => paresDe(p.nombre)));
+  const pal = pegar(q, pares).split(" ").filter((w, i, todas) => w && (todas.length === 1 || !RELLENO.has(w)));
+  const de = (p: T) => pegar(normal(p.nombre), pares).split(" ");
+  const directos = productos.filter((p) => normal(p.nombre).includes(q) || (pal.length > 0 && pal.every((w) => de(p).some((x) => x.startsWith(w) || calza(w, x)))));
+  if (directos.length > 0) return directos;
+  const seccion = SECCIONES.find((x) => raiz(normal(x.nombre)) === raiz(q));
+  if (seccion) return productos.filter((p) => p.seccion === seccion.id);
+  return interpretarVenta(texto, productos).grupos.flatMap((g) => g.opciones).map((o) => productos.find((p) => p.id === o.id)!).filter((p, i, a) => a.indexOf(p) === i);
 }
 
 export type ProductoDictado = { nombre?: string; precio?: number; stock?: number; seccion?: string };
