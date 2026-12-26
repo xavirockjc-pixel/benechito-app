@@ -6,6 +6,7 @@ import { logout } from "./actions";
 import NotaRapida from "@/components/NotaRapida";
 import BottomNav from "@/app/_shared/BottomNav";
 import AutoActualizar from "@/app/_shared/AutoActualizar";
+import AvisoCambios from "@/app/_shared/AvisoCambios";
 
 export const metadata: Metadata = {
   title: "Benechito Producción",
@@ -34,7 +35,7 @@ export default async function ProduccionLayout({ children }: { children: React.R
           <form action={logout}><button className="text-xs font-semibold text-white/80">Salir</button></form>
         </span>
       </header>
-      <main className="flex-1 p-4 pb-24">{children}</main>
+      <main className="flex-1 p-4 pb-24"><AvisoCambios app="produccion" acento="#0f766e" />{children}</main>
 
       {/* Barra inferior (navegación) */}
       <BottomNav
