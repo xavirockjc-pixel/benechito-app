@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { reabrirPedido } from "@/lib/dominio/venta-local";
+import { usuarioActual } from "@/lib/auth";
+import { deshacerVentaEntera } from "@/lib/dominio/deshacer-venta";
 import { revertirStockOP } from "../produccion/actions";
 
 const val = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
@@ -20,23 +22,10 @@ function refrescar() {
 export async function deshacerVenta(formData: FormData) {
   const id = val(formData, "id");
   if (!id) return;
-  const venta = await prisma.venta.findUnique({ where: { id }, select: { id: true, total: true, pedidoId: true } });
-  if (!venta) return;
-
-  const movs = await prisma.movimientoStock.findMany({ where: { referencia: id, tipo: "venta" } });
-  for (const m of movs) {
-    if (!m.ubicacionOrigenId) continue;
-    await prisma.stock.upsert({
-      where: { productoId_ubicacionId: { productoId: m.productoId, ubicacionId: m.ubicacionOrigenId } },
-      update: { cantidad: { increment: m.cantidad } },
-      create: { productoId: m.productoId, ubicacionId: m.ubicacionOrigenId, cantidad: m.cantidad },
-    });
-  }
-  await prisma.movimientoStock.deleteMany({ where: { referencia: id } });
-  await prisma.auditoria.create({ data: { accion: "deshacer", entidad: "Venta", entidadId: id, detalle: JSON.stringify({ total: Number(venta.total), lineas: movs.length }) } });
-  await prisma.venta.delete({ where: { id } });
-  await reabrirPedido(prisma, venta.pedidoId);
+  const u = await usuarioActual();
+  const r = await deshacerVentaEntera({ ventaId: id, accion: "deshacer", por: u?.nombre ?? u?.sub });
   refrescar();
+  if (!r.ok) redirect(`/admin/correcciones?error=${r.motivo}`);
 }
 
 /** Deshace una orden de producción: revierte el stock ingresado y borra la orden. */

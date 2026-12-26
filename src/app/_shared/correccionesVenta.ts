@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { reabrirPedido } from "@/lib/dominio/venta-local";
+import { NO_SE_PUDO, deshacerVentaEntera } from "@/lib/dominio/deshacer-venta";
 import { facturaSubida } from "@/lib/dominio/facturas";
 import { usuarioActual } from "@/lib/auth";
 import { ROLES_FULL } from "@/lib/dominio/permisos";
@@ -37,38 +37,12 @@ export async function anularVentaConPin(formData: FormData): Promise<ResultadoCo
   if (!ventaId) return { ok: false, error: "Falta la venta." };
   if (!(await pinValido(pin))) return { ok: false, error: "Clave incorrecta." };
 
-  const venta = await prisma.venta.findUnique({ where: { id: ventaId }, select: { id: true, total: true, pedidoId: true } });
-  if (!venta) return { ok: false, error: "La venta ya no existe." };
   const numero = await facturaSubida(ventaId);
   if (numero !== null) return { ok: false, error: `Esta venta tiene la factura ${numero}. Primero hay que quitarla en Facturas.` };
 
   const u = await usuarioActual();
-
-  // Repone el stock que la venta había descontado (movimientos tipo "venta").
-  const movs = await prisma.movimientoStock.findMany({ where: { referencia: ventaId, tipo: "venta" } });
-  for (const m of movs) {
-    if (!m.ubicacionOrigenId) continue;
-    await prisma.stock.upsert({
-      where: { productoId_ubicacionId: { productoId: m.productoId, ubicacionId: m.ubicacionOrigenId } },
-      update: { cantidad: { increment: m.cantidad } },
-      create: { productoId: m.productoId, ubicacionId: m.ubicacionOrigenId, cantidad: m.cantidad },
-    });
-  }
-  await prisma.movimientoStock.deleteMany({ where: { referencia: ventaId } });
-  // Borra el documento tributario asociado (si lo hubiera) para poder eliminar la venta.
-  await prisma.documentoVenta.deleteMany({ where: { ventaId } });
-
-  await prisma.auditoria.create({
-    data: {
-      accion: "anular",
-      entidad: "Venta",
-      entidadId: ventaId,
-      detalle: JSON.stringify({ total: Number(venta.total), lineasRepuestas: movs.length, por: u?.nombre ?? u?.sub ?? "?" }),
-    },
-  }).catch(() => {});
-
-  await prisma.venta.delete({ where: { id: ventaId } });
-  await reabrirPedido(prisma, venta.pedidoId);
+  const r = await deshacerVentaEntera({ ventaId, accion: "anular", por: u?.nombre ?? u?.sub, aunqueEmitida: true });
+  if (!r.ok) return { ok: false, error: NO_SE_PUDO[r.motivo] };
 
   revalidar(ventaId);
   return { ok: true };

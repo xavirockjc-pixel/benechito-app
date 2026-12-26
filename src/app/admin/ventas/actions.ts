@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { reabrirPedido } from "@/lib/dominio/venta-local";
+import { usuarioActual } from "@/lib/auth";
+import { deshacerVentaEntera } from "@/lib/dominio/deshacer-venta";
 import { crearDocumentoVenta } from "@/lib/facturacion";
 import { estadoPagoDe, MEDIOS_PAGO } from "@/lib/dominio/ventas";
 import { canalPorTipoCliente } from "@/lib/dominio/canales";
@@ -125,7 +126,8 @@ export async function asignarDocumento(formData: FormData) {
 
 /**
  * Elimina/deshace una venta: REPONE el stock que había descontado, borra sus
- * movimientos y la venta (pagos en cascada), y lo deja en auditoría. Para corregir
+ * movimientos, su documento y la venta (pagos en cascada), y lo deja en auditoría.
+ * Todo junto: si no se puede eliminar, tampoco se toca el stock. Para corregir
  * errores o limpiar pruebas. El pedido, si existía, queda sin venta asociada.
  */
 export async function eliminarVenta(formData: FormData) {
@@ -133,36 +135,13 @@ export async function eliminarVenta(formData: FormData) {
   const volverALista = String(formData.get("volver") ?? "") === "lista";
   if (!ventaId) return;
 
-  const venta = await prisma.venta.findUnique({ where: { id: ventaId }, select: { id: true, total: true, pedidoId: true } });
-  if (!venta) return;
   const factura = await prisma.documentoVenta.findFirst({ where: { ventaId, tipo: "factura", archivo: { isNot: null } }, select: { id: true } });
   if (factura) redirect(`/admin/facturas/${factura.id}`); // primero hay que quitar su factura
-
-  // Repone el stock que la venta había descontado (movimientos tipo "venta").
-  const movs = await prisma.movimientoStock.findMany({ where: { referencia: ventaId, tipo: "venta" } });
-  for (const m of movs) {
-    if (!m.ubicacionOrigenId) continue;
-    await prisma.stock.upsert({
-      where: { productoId_ubicacionId: { productoId: m.productoId, ubicacionId: m.ubicacionOrigenId } },
-      update: { cantidad: { increment: m.cantidad } },
-      create: { productoId: m.productoId, ubicacionId: m.ubicacionOrigenId, cantidad: m.cantidad },
-    });
-  }
-  await prisma.movimientoStock.deleteMany({ where: { referencia: ventaId } });
-
-  await prisma.auditoria.create({
-    data: {
-      accion: "eliminar",
-      entidad: "Venta",
-      entidadId: ventaId,
-      detalle: JSON.stringify({ total: Number(venta.total), lineasRepuestas: movs.length }),
-    },
-  });
-
-  await prisma.venta.delete({ where: { id: ventaId } });
-  await reabrirPedido(prisma, venta.pedidoId);
+  const u = await usuarioActual();
+  const r = await deshacerVentaEntera({ ventaId, accion: "eliminar", por: u?.nombre ?? u?.sub });
 
   revalidatePath("/admin/ventas");
   revalidatePath("/admin/inventario");
+  if (!r.ok) redirect(volverALista || r.motivo === "no_esta" ? `/admin/ventas?error=${r.motivo}` : `/admin/ventas/${ventaId}?error=${r.motivo}`);
   if (!volverALista) redirect("/admin/ventas");
 }

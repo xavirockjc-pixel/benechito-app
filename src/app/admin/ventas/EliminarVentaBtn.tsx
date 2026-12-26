@@ -2,8 +2,8 @@
 
 import { eliminarVenta } from "./actions";
 
-/** Botón para eliminar/deshacer una venta desde la lista, con confirmación. */
-export default function EliminarVentaBtn({ ventaId }: { ventaId: string }) {
+/** Botón para eliminar/deshacer una venta, desde la lista o su ficha, con confirmación. */
+export default function EliminarVentaBtn({ ventaId, enFicha = false }: { ventaId: string; enFicha?: boolean }) {
   return (
     <form
       action={eliminarVenta}
@@ -12,8 +12,8 @@ export default function EliminarVentaBtn({ ventaId }: { ventaId: string }) {
       }}
     >
       <input type="hidden" name="ventaId" value={ventaId} />
-      <input type="hidden" name="volver" value="lista" />
-      <button className="text-xs font-semibold text-red-500 hover:text-red-700">Eliminar</button>
+      {!enFicha && <input type="hidden" name="volver" value="lista" />}
+      <button className={`${enFicha ? "text-sm" : "text-xs"} font-semibold text-red-500 hover:text-red-700`}>{enFicha ? "Eliminar venta" : "Eliminar"}</button>
     </form>
   );
 }

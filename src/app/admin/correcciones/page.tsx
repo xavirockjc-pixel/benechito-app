@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { deshacerVenta, deshacerOP, deshacerGasto, deshacerPagoEquipo } from "./actions";
+import { NO_SE_PUDO } from "@/lib/dominio/deshacer-venta";
 import DeshacerBtn from "./DeshacerBtn";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +9,8 @@ const CLP = (n: number) => "$" + Math.round(n).toLocaleString("es-CL");
 const num = (v: unknown) => Number(v ?? 0);
 const fdia = (d: Date) => new Date(d).toLocaleDateString("es-CL", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 
-export default async function CorreccionesPage() {
+export default async function CorreccionesPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
   const [ventas, ops, gastos, pagos] = await Promise.all([
     prisma.venta.findMany({ orderBy: { fecha: "desc" }, take: 15, include: { negocio: { select: { nombreNegocio: true } } } }),
     prisma.ordenProduccion.findMany({ orderBy: { createdAt: "desc" }, take: 15, include: { producto: { select: { nombre: true } }, sabor: { select: { nombre: true } } } }),
@@ -22,6 +24,8 @@ export default async function CorreccionesPage() {
         <h1 className="font-display text-2xl font-extrabold text-slate-900">🧹 Correcciones</h1>
         <p className="text-sm text-slate-500">¿Te equivocaste al registrar algo? Deshazlo desde aquí. Cada "deshacer" <b>revierte todo</b> (stock, pago, finanzas).</p>
       </div>
+
+      {error && NO_SE_PUDO[error] && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-bold text-red-700">{NO_SE_PUDO[error]}</p>}
 
       {/* Ventas */}
       <Seccion titulo="💵 Ventas recientes" vacio={ventas.length === 0}>

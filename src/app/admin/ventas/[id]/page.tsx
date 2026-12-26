@@ -10,8 +10,10 @@ import {
   DOCUMENTOS,
   documentoLabel,
 } from "@/lib/dominio/ventas";
-import { registrarPago, eliminarPago, asignarDocumento, eliminarVenta, cambiarCanalVenta } from "../actions";
+import { registrarPago, eliminarPago, asignarDocumento, cambiarCanalVenta } from "../actions";
 import { getCanales } from "@/lib/dominio/canales";
+import { NO_SE_PUDO } from "@/lib/dominio/deshacer-venta";
+import EliminarVentaBtn from "../EliminarVentaBtn";
 
 export const dynamic = "force-dynamic";
 
@@ -23,10 +25,13 @@ const inputCls =
 
 export default async function FichaVenta({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
 }) {
   const { id } = await params;
+  const { error } = await searchParams;
 
   const venta = await prisma.venta.findUnique({
     where: { id },
@@ -200,10 +205,8 @@ export default async function FichaVenta({
             </p>
           </section>
 
-          <form action={eliminarVenta}>
-            <input type="hidden" name="ventaId" value={venta.id} />
-            <button className="text-sm font-semibold text-rojo/70 hover:text-rojo">Eliminar venta</button>
-          </form>
+          {error && NO_SE_PUDO[error] && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-bold text-red-700">{NO_SE_PUDO[error]}</p>}
+          <EliminarVentaBtn ventaId={venta.id} enFicha />
         </div>
       </div>
     </div>

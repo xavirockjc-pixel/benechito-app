@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { estadoPagoLabel, estadoPagoColor, etiquetaVentaLabel } from "@/lib/dominio/ventas";
 import { getCanales } from "@/lib/dominio/canales";
+import { NO_SE_PUDO } from "@/lib/dominio/deshacer-venta";
 import EliminarVentaBtn from "./EliminarVentaBtn";
 
 export const dynamic = "force-dynamic";
@@ -10,8 +11,8 @@ export const dynamic = "force-dynamic";
 const fmtFecha = (d: Date) =>
   new Date(d).toLocaleDateString("es-CL", { day: "2-digit", month: "short", year: "numeric" });
 
-export default async function VentasPage({ searchParams }: { searchParams: Promise<{ canal?: string }> }) {
-  const { canal } = await searchParams;
+export default async function VentasPage({ searchParams }: { searchParams: Promise<{ canal?: string; error?: string }> }) {
+  const { canal, error } = await searchParams;
   const canales = await getCanales();
   const canalLabel: Record<string, string> = {};
   const canalColor: Record<string, string> = {};
@@ -42,6 +43,7 @@ export default async function VentasPage({ searchParams }: { searchParams: Promi
 
   return (
     <div>
+      {error && NO_SE_PUDO[error] && <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-bold text-red-700">{NO_SE_PUDO[error]}</p>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-extrabold text-slate-900">Ventas</h1>
         <Link href="/admin/ventas/canales" className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 active:scale-95 hover:border-slate-400">⚙️ Canales</Link>
