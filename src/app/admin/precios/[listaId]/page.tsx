@@ -5,7 +5,7 @@ import { canalLabel } from "@/lib/dominio/precios";
 import { actualizarLista, eliminarLista } from "../actions";
 import EditorEscala from "../EditorEscala";
 
-const canalesEdit = ["sala", "web", "reparto", "negocio", "punto", "revendedor", "distribuidor", "supermercado"];
+const canalesEdit = ["sala", "caja", "web", "reparto", "negocio", "punto", "revendedor", "distribuidor", "supermercado"];
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +65,8 @@ export default async function EditarListaPage({
         Canal: {canalLabel[lista.canal] ?? lista.canal}. Deja en blanco (o 0) un producto para que
         <strong> no esté disponible</strong> en esta lista.
       </p>
+
+      {lista.canal === "caja" && <p className="mt-2 text-sm font-semibold text-navy">Vale solo en la Caja del local y no cambia la página. Desde la cantidad que no pongas aquí, sigue el precio de Sala de Ventas.</p>}
 
       {/* Editar / eliminar la lista */}
       <details className="mt-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-crema-2">

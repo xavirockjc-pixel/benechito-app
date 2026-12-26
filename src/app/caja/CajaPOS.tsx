@@ -26,6 +26,17 @@ function escalonActivo(esc: Escalon[], cantidad: number): Escalon | null {
   return activo ?? esc[0] ?? null;
 }
 const precioAuto = (p: Prod, cantidad: number) => escalonActivo(p.escalera, cantidad)?.precio ?? 0;
+/** Las cantidades en que baja el precio, para llegar de un toque (10, 25, 50…). */
+const saltos = (p: Prod) => p.escalera.map((e) => e.desde).filter((n, i, a) => n > 1 && n <= 200 && a.indexOf(n) === i).slice(0, 5);
+/**
+ * El precio puesto a mano vale mientras no cambie el tramo. Si llevan más y por esa cantidad sale
+ * más barato, manda la lista: así 2 a 400 que pasan a 100 no se quedan cobrando 400 cada uno.
+ */
+const sigueManual = (p: Prod, prev: Item | undefined, cantidad: number) => {
+  if (prev?.precioManual == null) return undefined;
+  const antes = escalonActivo(p.escalera, prev.cantidad), ahora = escalonActivo(p.escalera, cantidad);
+  return ahora && antes !== ahora && ahora.precio < prev.precioManual ? undefined : prev.precioManual;
+};
 
 export default function CajaPOS({ productos, clientes = [], errorFactura = false, seccionInicial = "", vendido = "", aviso = "" }: {
   productos: Prod[]; clientes?: Cliente[]; errorFactura?: boolean; seccionInicial?: string;
@@ -84,7 +95,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
         delete next[id];
         return next;
       }
-      return { ...c, [id]: { cantidad, precioManual: prev?.precioManual } };
+      return { ...c, [id]: { cantidad, precioManual: sigueManual(p, prev, cantidad) } };
     });
   const setCantidad = (id: string, val: number) =>
     setCart((c) => {
@@ -95,10 +106,13 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
         delete next[id];
         return next;
       }
-      return { ...c, [id]: { ...prev, cantidad: Math.floor(val) } };
+      const cantidad = Math.floor(val), p = porId.get(id);
+      return { ...c, [id]: { cantidad, precioManual: p ? sigueManual(p, prev, cantidad) : prev.precioManual } };
     });
   const setPrecioManual = (id: string, val: number) =>
     setCart((c) => (c[id] ? { ...c, [id]: { ...c[id], precioManual: Math.max(0, val) } } : c));
+  /** Vuelve al precio de la lista. */
+  const quitarManual = (id: string) => setCart((c) => (c[id] ? { ...c, [id]: { cantidad: c[id].cantidad } } : c));
   const vaciar = () => setCart({});
   // Si en medio de una venta se sale a crear un producto, lo que ya iba marcado vuelve solo.
   const guardarVenta = () => { try { sessionStorage.setItem(EN_CURSO, JSON.stringify(cart)); } catch { /* sin memoria: parte de cero */ } };
@@ -151,7 +165,8 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
       precioUnit,
       manual: it.precioManual != null,
       tramoLabel: auto?.label ?? "",
-      porMayor: p.escalera.some((e) => e.desde >= 50),
+      lista: auto?.precio ?? 0,
+      saltos: saltos(p),
     };
   });
   const itemsVenta = lineas.map((l) => ({ productoId: l.productoId, cantidad: l.cantidad, precioUnit: l.precioUnit }));
@@ -189,7 +204,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
                 {g.opciones.map((o) => porId.get(o.id)).filter((p) => p != null).map((p) => (
                   <Encontrado key={p.id} p={p} linea={lineas.find((l) => l.productoId === p.id)} tocar={() => { setElegidos((xs) => [...xs, p.id]); add(p.id, cart[p.id] && g.n > 0 ? 1 : g.n); if (g.n > 0 && precioAuto(p, 1) <= 0) setEditando(`arriba ${p.id}`); }}
                     mover={(n) => add(p.id, n)} cantidad={(n) => setCantidad(p.id, n)} quitar={() => setCantidad(p.id, 0)}
-                    editando={editando === `arriba ${p.id}`} editar={(si) => setEditando(si ? `arriba ${p.id}` : "")} precio={(n) => setPrecioManual(p.id, n)} />
+                    editando={editando === `arriba ${p.id}`} editar={(si) => setEditando(si ? `arriba ${p.id}` : "")} precio={(n) => setPrecioManual(p.id, n)} aLista={() => quitarManual(p.id)} />
                 ))}
               </section>
             ))}
@@ -239,9 +254,10 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
                     <button type="button" onClick={() => setEditando(l.productoId)} className="ml-auto whitespace-nowrap py-2 text-right text-[15px] font-bold text-slate-500 underline decoration-dotted underline-offset-4" title={l.manual ? "Precio puesto a mano" : l.tramoLabel}>a {fmtCLP(l.precioUnit)}</button>
                   )}
                 </div>
-                {l.porMayor && (
+                {l.manual && l.lista > 0 && l.precioUnit !== l.lista && <button type="button" onClick={() => quitarManual(l.productoId)} className="block py-1 text-[15px] font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Volver a {fmtCLP(l.lista)}</button>}
+                {l.saltos.length > 0 && (
                   <div className="mt-2 flex gap-2">
-                    {[50, 100, 200].map((n) => <button key={n} type="button" aria-pressed={l.cantidad === n} onClick={() => setCantidad(l.productoId, n)} className="l-op min-h-[42px] flex-1">{n}</button>)}
+                    {l.saltos.map((n) => <button key={n} type="button" aria-pressed={l.cantidad === n} onClick={() => setCantidad(l.productoId, n)} className="l-op min-h-[42px] min-w-0 flex-1 !px-1">{n}</button>)}
                   </div>
                 )}
               </li>
@@ -408,9 +424,9 @@ function Numero({ etiqueta, valor, minimo = 1, autoFocus, alCambiar, alSalir, cl
  * Un producto dictado o buscado: ancho, con su foto y su precio a la vista. Al tocarlo entra a la
  * venta y ahí mismo se cambia cuántos van, el precio, o se quita, sin bajar a la lista.
  */
-function Encontrado({ p, linea, tocar, mover, cantidad, quitar, editando, editar, precio }: {
-  p: Prod; linea?: { cantidad: number; precioUnit: number; porMayor: boolean }; tocar: () => void; mover: (n: number) => void; cantidad: (n: number) => void; quitar: () => void;
-  editando: boolean; editar: (si: boolean) => void; precio: (n: number) => void;
+function Encontrado({ p, linea, tocar, mover, cantidad, quitar, editando, editar, precio, aLista }: {
+  p: Prod; linea?: { cantidad: number; precioUnit: number; manual: boolean; lista: number; saltos: number[] }; tocar: () => void; mover: (n: number) => void; cantidad: (n: number) => void; quitar: () => void;
+  editando: boolean; editar: (si: boolean) => void; precio: (n: number) => void; aLista: () => void;
 }) {
   const afiche = p.promo ? afichePromo(p.nombre) : null, foto = afiche ? null : fotoProducto(p.nombre, p.fotoUrl);
   const src = afiche?.src ?? foto?.src, unit = linea?.precioUnit ?? precioAuto(p, 1);
@@ -440,9 +456,10 @@ function Encontrado({ p, linea, tocar, mover, cantidad, quitar, editando, editar
               : <button type="button" onClick={() => editar(true)} className="ml-auto whitespace-nowrap py-2 text-[15px] font-bold text-slate-500 underline decoration-dotted underline-offset-4">a {fmtCLP(unit)}</button>}
             <button type="button" aria-label={`Sacar ${p.nombre}`} onClick={quitar} className="-mr-1 grid h-11 w-9 shrink-0 place-items-center rounded-full text-red-700 active:bg-red-50 dark:text-red-300"><Equis /></button>
           </div>
-          {linea.porMayor && (
+          {linea.manual && linea.lista > 0 && linea.precioUnit !== linea.lista && <button type="button" onClick={aLista} className="block py-1 text-[15px] font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Volver a {fmtCLP(linea.lista)}</button>}
+          {linea.saltos.length > 0 && (
             <div className="mt-2 flex gap-2">
-              {[50, 100, 200].map((n) => <button key={n} type="button" aria-pressed={linea.cantidad === n} onClick={() => cantidad(n)} className="l-op min-h-[42px] flex-1">{n}</button>)}
+              {linea.saltos.map((n) => <button key={n} type="button" aria-pressed={linea.cantidad === n} onClick={() => cantidad(n)} className="l-op min-h-[42px] min-w-0 flex-1 !px-1">{n}</button>)}
             </div>
           )}
         </>
