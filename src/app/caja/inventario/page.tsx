@@ -1,15 +1,13 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { nombreCorto } from "@/lib/dominio/compras-local-datos";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { quitarProductoCaja } from "../actions";
+import ElegirSeccion from "./ElegirSeccion";
+import { SECCIONES, seccionDe } from "@/lib/dominio/secciones-local";
 import CorregirStock from "@/app/bodega/CorregirStock";
 
 export const dynamic = "force-dynamic";
-
-const lineaLabel: Record<string, string> = {
-  trufa: "Trufas", cuchufli: "Cuchuflís", helado: "Helados", proteico: "Proteicos",
-  paleta: "Paletas", cocada: "Cocadas", postre: "Postres", bebida: "Bebidas", snack: "Snacks", otro: "Otro",
-};
 
 export default async function InventarioLocal({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
   const { ok } = await searchParams;
@@ -17,7 +15,7 @@ export default async function InventarioLocal({ searchParams }: { searchParams: 
   const salaLista = (await prisma.listaPrecio.findFirst({ where: { canal: "sala" } })) ?? (await prisma.listaPrecio.findFirst({ where: { activo: true } }));
 
   const [productos, stockSala, precios] = await Promise.all([
-    prisma.producto.findMany({ where: { activo: true, seccion: { not: "ruta" } }, orderBy: [{ linea: "asc" }, { nombre: "asc" }], select: { id: true, nombre: true, formato: true, linea: true, stockMinimo: true } }),
+    prisma.producto.findMany({ where: { activo: true, seccion: { not: "ruta" } }, orderBy: [{ linea: "asc" }, { nombre: "asc" }], select: { id: true, nombre: true, formato: true, linea: true, categoria: true, seccion: true, stockMinimo: true } }),
     salaUbic ? prisma.stock.findMany({ where: { ubicacionId: salaUbic.id } }) : Promise.resolve([]),
     salaLista ? prisma.precioProducto.findMany({ where: { listaId: salaLista.id, cantidadMinima: 1 } }) : Promise.resolve([]),
   ]);
@@ -25,9 +23,9 @@ export default async function InventarioLocal({ searchParams }: { searchParams: 
   const stockDe = new Map(stockSala.map((s) => [s.productoId, s.cantidad]));
   const precioDe = new Map(precios.map((p) => [p.productoId, Number(p.precio)]));
 
-  const porLinea = productos.reduce<Record<string, typeof productos>>((acc, p) => {
-    (acc[p.linea] ??= []).push(p); return acc;
-  }, {});
+  // En las mismas secciones que se ven al vender.
+  const secciones = SECCIONES.map((s) => ({ ...s, items: productos.filter((p) => seccionDe(p) === s.id) })).filter((s) => s.items.length > 0)
+    .sort((a, b) => Number(a.id === "promos") - Number(b.id === "promos"));
 
   // Conteo/corrección del local (sala): todos los productos con su stock actual.
   const itemsConteo = productos.map((p) => ({
@@ -37,11 +35,8 @@ export default async function InventarioLocal({ searchParams }: { searchParams: 
   return (
     <div className="mx-auto max-w-2xl">
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-extrabold text-slate-900">📋 Inventario del local</h1>
-          <p className="text-sm text-slate-500">Lo que tienes en la sala. Quita lo que ya no vendes.</p>
-        </div>
-        <Link href="/caja/nuevo-producto" className="rounded-lg bg-[#1479c4] px-3 py-2 text-sm font-bold text-white active:scale-95">➕ Nuevo</Link>
+        <h1>Productos</h1>
+        <Link href="/caja/nuevo-producto" className="rounded-xl border-2 border-slate-300 px-4 py-2 font-extrabold">+ Nuevo</Link>
       </div>
 
       {ok && <p className="mt-3 rounded-xl bg-green-100 px-4 py-3 text-center text-sm font-bold text-green-700">✓ Stock actualizado</p>}
@@ -54,37 +49,35 @@ export default async function InventarioLocal({ searchParams }: { searchParams: 
       )}
 
       {productos.length === 0 ? (
-        <p className="mt-6 rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">No hay productos. Agrega el primero con “➕ Nuevo”.</p>
+        <p className="mt-6 rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">No hay productos. Agrega el primero con “+ Nuevo”.</p>
       ) : (
-        Object.entries(porLinea).map(([linea, items]) => (
-          <div key={linea} className="mt-5">
-            <h2 className="mb-1 text-sm font-extrabold uppercase tracking-wide text-slate-500">{lineaLabel[linea] ?? linea} <span className="text-slate-400">({items.length})</span></h2>
-            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+        secciones.map(({ id, nombre, items }) => (
+          <section key={id} className="l-carta mt-4">
+            <h2 className="text-xl">{nombre}</h2>
+            <ul className="mt-1 divide-y divide-slate-200">
               {items.map((p) => {
                 const stock = stockDe.get(p.id) ?? 0;
                 const precio = precioDe.get(p.id);
                 const bajo = p.stockMinimo > 0 && stock <= p.stockMinimo;
                 return (
-                  <li key={p.id} className={`flex items-center justify-between gap-2 px-3 py-2.5 ${bajo ? "bg-red-50/60" : ""}`}>
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-bold text-slate-800">{p.nombre}{p.formato ? <span className="font-normal text-slate-400"> · {p.formato}</span> : null}</span>
-                      <span className="text-xs text-slate-500">
-                        stock: <b className={bajo ? "text-red-600" : "text-slate-700"}>{stock}</b>{bajo ? " ⚠ bajo" : ""}
-                        {precio != null ? ` · ${fmtCLP(precio)}` : " · sin precio"}
-                      </span>
+                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
+                    <span className={`min-w-0 flex-1 ${id === "promos" ? "" : "basis-full"}`}>
+                      <span className="block font-bold leading-tight">{nombreCorto(p.nombre, p.formato)}</span>
+                      <span className="text-sm text-slate-500">{id === "promos" ? "Precio de la página" : <>Quedan <b className={bajo ? "text-red-600" : ""}>{stock}</b>{precio != null && `, a ${fmtCLP(precio)}`}</>}</span>
                     </span>
+                    {id !== "promos" && <ElegirSeccion id={p.id} actual={id} />}
                     <form action={quitarProductoCaja}>
                       <input type="hidden" name="id" value={p.id} />
-                      <button className="shrink-0 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50">🗑️ Quitar</button>
+                      <button className="py-2 font-bold text-slate-500 underline">Quitar</button>
                     </form>
                   </li>
                 );
               })}
             </ul>
-          </div>
+          </section>
         ))
       )}
-      <p className="mt-4 rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500">“Quitar” oculta el producto de la venta (no lo borra). Se puede reactivar desde el panel de administración.</p>
+      <p className="mt-4 text-slate-500">“Quitar” lo oculta de la venta, no lo borra.</p>
     </div>
   );
 }

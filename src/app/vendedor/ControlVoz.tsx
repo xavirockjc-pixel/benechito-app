@@ -15,14 +15,11 @@ export default function ControlVoz({
   productos,
   onCambios,
   etiqueta = "Agregar por voz",
-  corto = false,
   hint = "Di por ejemplo: “tres trufas”, “dos paletas de leche”, “quita una trufa”.",
 }: {
   productos: ProdVoz[];
   onCambios: (cambios: CambioVoz[]) => void;
   etiqueta?: string;
-  /** Solo el botón redondo del micrófono, para ponerlo al lado del buscador. */
-  corto?: boolean;
   hint?: string;
 }) {
   const recRef = useRef<SpeechRec | null>(null);
@@ -72,14 +69,6 @@ export default function ControlVoz({
   };
 
   if (!soportado) return null; // en navegadores sin voz, simplemente no aparece
-
-  if (corto) return (
-    <>
-      <button type="button" onClick={escuchar} disabled={escuchando} aria-label={escuchando ? "Escuchando" : etiqueta} title={etiqueta}
-        className={`grid h-12 w-12 shrink-0 place-items-center rounded-[13px] text-xl text-white ${escuchando ? "animate-pulse bg-red-600" : "bg-[#1479c4]"}`}>🎙️</button>
-      {(escuchando || resumen) && <p role="status" className="w-full text-sm font-bold text-slate-700">{escuchando ? "Habla ahora: “dos trufas”" : resumen}</p>}
-    </>
-  );
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-3">

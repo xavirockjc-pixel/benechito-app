@@ -62,8 +62,8 @@ export default async function CajaLayout({ children }: { children: React.ReactNo
           <span className="truncate font-display text-xl font-extrabold">{rubro.labels.caja.split("/")[0].trim()}</span>
         </span>
         <span className="flex shrink-0 items-center gap-3">
-          {/* Voz global: enfoca un campo y dicta para llenarlo por voz. */}
-          <MicDictado etiqueta="🎤" />
+          {/* Voz global: enfoca un campo y dicta. Vender y Producto nuevo traen su propio botón para dictar. */}
+          <OcultarEnRutas rutas={["/caja", "/caja/nuevo-producto"]}><MicDictado etiqueta="🎤" /></OcultarEnRutas>
           <form action={logout}><button className="py-2 text-sm font-bold text-white">Salir</button></form>
         </span>
       </header>

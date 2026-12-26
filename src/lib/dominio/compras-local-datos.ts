@@ -363,7 +363,7 @@ export type FilaStock = {
 const CANAL: Record<string, string> = { local: "Mesón", web: "Tu página", pedidosya: "PedidosYa" };
 
 /** El formato se muestra solo si dice algo que el nombre no dice: "Bebida cola · 350 ml", pero "Paleta de Agua". */
-function nombreCorto(nombre: string, formato: string | null): string {
+export function nombreCorto(nombre: string, formato: string | null): string {
   const f = (formato ?? "").replace(/\s*\(.*\)\s*$/, "").trim();
   return !f || /^unidad$/i.test(f) || nombre.toLowerCase().includes(f.toLowerCase()) ? nombre : `${nombre} · ${f}`;
 }

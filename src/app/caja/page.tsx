@@ -2,6 +2,8 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { medioPagoLabel } from "@/lib/dominio/ventas";
+import { seccionDe, seccionPorId } from "@/lib/dominio/secciones-local";
+import { nombreCorto } from "@/lib/dominio/compras-local-datos";
 import CorregirVenta from "@/app/_shared/CorregirVenta";
 import { abrirCaja, sesionAbierta, otrasCajasAbiertas } from "./actions";
 import { quedoUltimoCierre } from "@/lib/dominio/caja-local";
@@ -18,7 +20,7 @@ import RetirosDepto from "@/app/_shared/RetirosDepto";
 
 export const dynamic = "force-dynamic";
 
-export default async function CajaPage({ searchParams }: { searchParams?: Promise<{ error?: string }> }) {
+export default async function CajaPage({ searchParams }: { searchParams?: Promise<{ error?: string; seccion?: string; nuevo?: string; ya?: string }> }) {
   const sp = (await searchParams) ?? {};
   const sesion = await sesionAbierta();
 
@@ -116,9 +118,10 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
     const escalera = escaleraLocal(p.id);
     return {
       id: p.id,
-      nombre: p.nombre,
+      nombre: promo ? p.nombre : nombreCorto(p.nombre, p.formato),
       formato: p.formato,
       promo,
+      seccion: seccionDe(p),
       escalera: promo && escalera.length === 0 ? escaleraPromo(p.id) : escalera,
       // De una promo se muestra cuántas alcanzan con lo que trae.
       stock: promosQueAlcanzan(p.componentesPromo, stockPorSku) ?? stockDe.get(p.id) ?? 0,
@@ -129,6 +132,8 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
   const vendidoHoy = new Map<string, number>();
   for (const v of ventas) for (const it of v.items) if (it.productoId) vendidoHoy.set(it.productoId, (vendidoHoy.get(it.productoId) ?? 0) + it.cantidad);
   productos.sort((a, b) => (vendidoHoy.get(b.id) ?? 0) - (vendidoHoy.get(a.id) ?? 0) || Number(b.stock > 0) - Number(a.stock > 0) || a.nombre.localeCompare(b.nombre, "es"));
+
+  const nuevo = productos.find((p) => p.id === (sp.nuevo ?? sp.ya));
 
   const totalVendido = ventas.reduce((s, v) => s + Number(v.total), 0);
   const nVentas = ventas.length;
@@ -183,7 +188,9 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
         <Link href="/caja/cierre" className="rounded-xl border-2 border-slate-300 px-4 py-2 font-extrabold">Cerrar caja</Link>
       </div>
 
-      <CajaPOS productos={productos} clientes={clientes} errorFactura={sp.error === "factura"} />
+      {nuevo && <p role="status" className="rounded-2xl bg-[#dff4e6] px-4 py-3 font-bold text-[#125c30]">{nuevo.nombre} {sp.nuevo ? "quedó en" : "ya estaba en"} {seccionPorId(nuevo.seccion)?.nombre}.</p>}
+
+      <CajaPOS productos={productos} clientes={clientes} errorFactura={sp.error === "factura"} seccionInicial={sp.seccion ?? ""} />
 
       <RetirosDepto destino="local" acento="#1479c4" />
 

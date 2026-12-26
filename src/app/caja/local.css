@@ -38,6 +38,12 @@
 :root[data-theme="dark"] .local-app .l-g { color: #8ccbf5; }
 .l-op { min-height: 48px; border-radius: 13px; border: 2px solid var(--l-control); background: var(--l-carta); color: var(--l-tinta); font-weight: 700; padding: 6px 12px; }
 .l-op[aria-pressed="true"] { border-color: #1479c4; background: var(--l-elegido); color: var(--l-elegido-t); }
+/* Las secciones de Vender: quedan pegadas arriba al bajar. */
+.l-secciones { background: var(--l-hoja); scrollbar-width: none; }
+.l-secciones::-webkit-scrollbar { display: none; }
+.l-sec { flex: none; min-height: 44px; border-radius: 99px; border: 2px solid var(--l-control); background: var(--l-carta); color: var(--l-tinta); font-weight: 800; padding: 6px 16px; }
+.l-sec[aria-pressed="true"] { border-color: #13293d; background: #13293d; color: #fff; }
+:root[data-theme="dark"] .local-app .l-sec[aria-pressed="true"] { border-color: #8ccbf5; background: #12324a; }
 .l-in { width: 100%; min-height: 48px; border-radius: 13px; border: 2px solid var(--l-control); background: var(--l-carta); color: var(--l-tinta); padding: 8px 14px; font-size: 16px; font-weight: 700; outline: none; }
 .l-in:focus { border-color: #1479c4; }
 .l-tag { border-radius: 99px; padding: 3px 11px; font-size: 13px; font-weight: 800; background: #ffe2bd; color: #6b3a00; }

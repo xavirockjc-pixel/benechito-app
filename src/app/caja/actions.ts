@@ -1,5 +1,7 @@
 "use server";
 
+import { normal, seccionDe, seccionPorId } from "@/lib/dominio/secciones-local";
+import { nombreCorto } from "@/lib/dominio/compras-local-datos";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -260,40 +262,53 @@ export async function contarPedidosPendientes(): Promise<number> {
  * Así aparece solo en "vender" y se descuenta del stock del local al venderlo.
  */
 export async function agregarProductoCaja(formData: FormData) {
-  const nombre = String(formData.get("nombre") ?? "").trim();
-  const linea = String(formData.get("linea") ?? "").trim();
-  if (!nombre || !linea) return;
-  const tipo = String(formData.get("tipo") ?? "") === "propio" ? "propio" : "reventa";
-  const formato = String(formData.get("formato") ?? "").trim() || null;
-  const fotoUrl = String(formData.get("fotoUrl") ?? "").trim() || null;
-  const precio = Math.max(0, Math.floor(Number(String(formData.get("precio") ?? "0").replace(/\D/g, "")) || 0));
-  const stockIni = Math.max(0, Math.floor(Number(String(formData.get("stock") ?? "0").replace(/\D/g, "")) || 0));
-  const stockMinimo = Math.max(0, Math.floor(Number(String(formData.get("stockMinimo") ?? "0").replace(/\D/g, "")) || 0));
+  const texto = (k: string) => String(formData.get(k) ?? "").trim();
+  const numero = (k: string) => Math.min(100_000_000, Number(texto(k).replace(/\D/g, "")) || 0);
+  const nombre = texto("nombre").slice(0, 80), seccion = seccionPorId(texto("seccion"));
+  const precio = numero("precio"), stockMinimo = numero("stockMinimo");
+  const contado = texto("stock") !== "", stockIni = numero("stock");
+  if (!nombre || !seccion || seccion.id === "promos" || precio <= 0) return;
+  const tipo = texto("tipo") === "propio" ? "propio" : "reventa";
 
-  const prod = await prisma.producto.create({
-    data: {
-      nombre, linea, formato, tipo,
-      seccion: tipo === "reventa" ? "distribucion" : "propio",
-      // Lo que se crea desde la caja es del LOCAL: no aparece en bodega ni en el camión.
-      soloLocal: true,
-      fotoUrl, activo: true, stockMinimo,
-    },
+  // Si ya está, no se repite: se avisa y se abre su sección.
+  const iguales = await prisma.producto.findMany({ where: { activo: true, seccion: { not: "ruta" } }, select: { id: true, nombre: true, formato: true, linea: true, categoria: true, seccion: true } });
+  const ya = iguales.find((p) => normal(nombreCorto(p.nombre, p.formato)) === normal(nombreCorto(nombre, texto("formato"))));
+  if (ya) redirect(`/caja?seccion=${seccionDe(ya)}&ya=${ya.id}`);
+
+  const id = await prisma.$transaction(async (tx) => {
+    const prod = await tx.producto.create({
+      data: {
+        nombre, tipo, stockMinimo, activo: true,
+        linea: seccion.linea, categoria: seccion.nombre,
+        formato: texto("formato").slice(0, 40) || null, fotoUrl: texto("fotoUrl") || null,
+        seccion: tipo === "reventa" ? "distribucion" : "propio",
+        // Lo que se crea desde la caja es del LOCAL: no aparece en bodega ni en el camión.
+        soloLocal: true,
+      },
+    });
+    // Precio de venta en la lista "Sala de Ventas" (para que aparezca en la Caja/POS).
+    const lista = (await tx.listaPrecio.findFirst({ where: { canal: "sala" } })) ?? (await tx.listaPrecio.findFirst({ where: { activo: true } }));
+    if (lista) await tx.precioProducto.create({ data: { productoId: prod.id, listaId: lista.id, cantidadMinima: 1, precio } });
+    // Lo que hay ahora cuenta como su primer conteo, con su movimiento auditable.
+    const sala = (await tx.ubicacion.findFirst({ where: { tipo: "sala" } })) ?? (await tx.ubicacion.findFirst());
+    if (sala && contado) {
+      await tx.stock.create({ data: { productoId: prod.id, ubicacionId: sala.id, cantidad: stockIni, contadoEn: new Date() } });
+      if (stockIni > 0) await tx.movimientoStock.create({ data: { productoId: prod.id, tipo: "ingreso", ubicacionDestinoId: sala.id, cantidad: stockIni } });
+    }
+    return prod.id;
   });
-
-  // Precio de venta en la lista "Sala de Ventas" (para que aparezca en la Caja/POS).
-  const salaLista = (await prisma.listaPrecio.findFirst({ where: { canal: "sala" } })) ?? (await prisma.listaPrecio.findFirst({ where: { activo: true } }));
-  if (salaLista && precio > 0) {
-    await prisma.precioProducto.create({ data: { productoId: prod.id, listaId: salaLista.id, cantidadMinima: 1, precio } });
-  }
-  // Stock inicial en la Sala de Ventas (inventario del local), con su movimiento auditable.
-  const salaUbic = (await prisma.ubicacion.findFirst({ where: { tipo: "sala" } })) ?? (await prisma.ubicacion.findFirst());
-  if (salaUbic && stockIni > 0) {
-    await prisma.stock.create({ data: { productoId: prod.id, ubicacionId: salaUbic.id, cantidad: stockIni } });
-    await prisma.movimientoStock.create({ data: { productoId: prod.id, tipo: "ingreso", ubicacionDestinoId: salaUbic.id, cantidad: stockIni } });
-  }
   revalidatePath("/caja");
   revalidatePath("/admin/productos");
-  redirect("/caja");
+  redirect(`/caja?seccion=${seccion.id}&nuevo=${id}`);
+}
+
+/** Cambia un producto de sección (Helados, Bebidas, Abarrotes…). Solo ordena las pantallas. */
+export async function cambiarSeccionCaja(id: string, seccionId: string) {
+  const s = seccionPorId(seccionId);
+  if (!s || s.id === "promos") return;
+  await prisma.producto.updateMany({ where: { id, seccion: { not: "promo" } }, data: { categoria: s.nombre } });
+  revalidatePath("/caja");
+  revalidatePath("/caja/inventario");
 }
 
 /** Quita un producto de la venta del local (lo desactiva). Reversible desde el admin. */

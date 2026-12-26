@@ -4,16 +4,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { TIPOS_DOCUMENTO, tipoDocumentoLabel } from "@/lib/dominio/ventas";
 import { afichePromo, fotoProducto } from "@/lib/dominio/fotos-producto";
-import ControlVoz from "../vendedor/ControlVoz";
-import type { CambioVoz } from "@/lib/dominio/voz";
+import { SECCIONES } from "@/lib/dominio/secciones-local";
+import DictarVenta from "./DictarVenta";
+import Link from "next/link";
 import { venderCaja } from "./actions";
 
 type Escalon = { desde: number; precio: number; label: string };
-type Prod = { id: string; nombre: string; formato: string | null; promo: boolean; escalera: Escalon[]; stock: number; fotoUrl?: string | null };
+type Prod = { id: string; nombre: string; formato: string | null; promo: boolean; seccion: string; escalera: Escalon[]; stock: number; fotoUrl?: string | null };
 /** En el carrito solo guardamos cantidad y (opcional) un precio forzado a mano. */
 type Item = { cantidad: number; precioManual?: number };
 type Cliente = { id: string; nombreNegocio: string; comuna: string; rut: string | null };
 
+const EN_CURSO = "ventaEnCurso";
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 /** Escalón que aplica según la cantidad (el de mayor "desde" alcanzado). */
@@ -24,8 +26,8 @@ function escalonActivo(esc: Escalon[], cantidad: number): Escalon | null {
 }
 const precioAuto = (p: Prod, cantidad: number) => escalonActivo(p.escalera, cantidad)?.precio ?? 0;
 
-export default function CajaPOS({ productos, clientes = [], errorFactura = false }: {
-  productos: Prod[]; clientes?: Cliente[]; errorFactura?: boolean;
+export default function CajaPOS({ productos, clientes = [], errorFactura = false, seccionInicial = "" }: {
+  productos: Prod[]; clientes?: Cliente[]; errorFactura?: boolean; seccionInicial?: string;
 }) {
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<Record<string, Item>>({});
@@ -36,7 +38,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   const [nuevoCliente, setNuevoCliente] = useState(false);
   const [tipoDoc, setTipoDoc] = useState("boleta");
   const [medio, setMedio] = useState("efectivo");
-  const [todos, setTodos] = useState(false);
+  const [seccion, setSeccion] = useState(seccionInicial); // vacía = todas, una debajo de la otra
   const [editando, setEditando] = useState(""); // producto cuyo precio se está cambiando
   const [abrirExtras, setAbrirExtras] = useState(errorFactura);
   const ventaRef = useRef<HTMLElement>(null);
@@ -87,15 +89,25 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   const setPrecioManual = (id: string, val: number) =>
     setCart((c) => (c[id] ? { ...c, [id]: { ...c[id], precioManual: Math.max(0, val) } } : c));
   const vaciar = () => setCart({});
+  // Si en medio de una venta se sale a crear un producto, lo que ya iba marcado vuelve solo.
+  const guardarVenta = () => { try { sessionStorage.setItem(EN_CURSO, JSON.stringify(cart)); } catch { /* sin memoria: parte de cero */ } };
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        const v = JSON.parse(sessionStorage.getItem(EN_CURSO) ?? "null") as Record<string, Item> | null;
+        sessionStorage.removeItem(EN_CURSO);
+        if (v) setCart((c) => (Object.keys(c).length ? c : Object.fromEntries(Object.entries(v).filter(([id, i]) => porId.has(id) && i.cantidad > 0))));
+      } catch { /* nada que recuperar */ }
+    }, 0);
+    return () => clearTimeout(t);
+  }, [porId]);
 
-  const aplicarVoz = (cambios: CambioVoz[]) => cambios.forEach((c) => add(c.productoId, c.delta));
-
-  const promos = productos.filter((p) => p.promo && p.escalera.length > 0);
   const resultados = query.trim()
     ? productos.filter((p) => norm(p.nombre).includes(norm(query.trim()))).slice(0, 12)
     : [];
-  // Vienen ordenados: primero lo que más se vende hoy y lo que hay en stock.
-  const conPrecio = productos.filter((p) => !p.promo && precioAuto(p, 1) > 0);
+  // Una sección por tipo de producto. Dentro vienen ordenados: primero lo que más se vende hoy.
+  const secciones = useMemo(() => SECCIONES.map((x) => ({ ...x, productos: productos.filter((p) => p.seccion === x.id && precioAuto(p, 1) > 0) })).filter((x) => x.productos.length > 0), [productos]);
+  const abierta = secciones.find((x) => x.id === seccion);
 
   // Líneas: precio unitario automático por cantidad (o el forzado a mano).
   const lineas = Object.entries(cart).map(([id, it]) => {
@@ -121,72 +133,48 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   const resumenExtras = [tipoDoc !== "boleta" ? tipoDocumentoLabel[tipoDoc] ?? tipoDoc : "", cliente?.nombreNegocio ?? "", desc > 0 ? `Descuento ${fmtCLP(desc)}` : ""].filter(Boolean).join(", ") || "Factura, cliente o descuento";
 
   const unidades = lineas.reduce((s, l) => s + l.cantidad, 0);
-  const visibles = query.trim() ? resultados : todos ? conPrecio : conPrecio.slice(0, 6);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-5">
-        <div className="flex flex-wrap gap-2">
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar producto" aria-label="Buscar producto" className="l-in min-w-0 flex-1" />
-          <ControlVoz corto productos={productos.map((p) => ({ id: p.id, nombre: p.nombre }))} onCambios={aplicarVoz} etiqueta="Agregar por voz" />
-        </div>
+        <DictarVenta productos={productos} agregar={add} alSalir={guardarVenta}>
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar" aria-label="Buscar producto" className="l-in min-w-0 flex-1" />
+        </DictarVenta>
 
-        {promos.length > 0 && !query.trim() && (
-          <section>
-            <h2 className="text-xl">Promociones</h2>
-            <div className="mt-2 flex snap-x gap-3 overflow-x-auto p-1">
-              {promos.map((p) => {
-                const afiche = afichePromo(p.nombre), precio = precioAuto(p, 1), van = cart[p.id]?.cantidad;
-                return (
-                  <button key={p.id} type="button" onClick={() => add(p.id)} aria-pressed={Boolean(van)} aria-label={`${p.nombre}, ${fmtCLP(precioAuto(p, 1))}`} className="l-promo w-[44%] max-w-[190px] flex-none snap-start">
-                    {afiche
-                      // eslint-disable-next-line @next/next/no-img-element
-                      ? <img src={afiche.src} alt="" className="block aspect-[4/5] w-full object-cover" />
-                      : <span className="grid aspect-[4/5] w-full place-items-center bg-[#f28a1e] p-3 text-center font-display text-xl font-extrabold text-white">{p.nombre}</span>}
-                    {/* El afiche ya trae el precio: abajo va solo si cambió, o si falta stock. */}
-                    {(afiche?.precio !== precio || p.stock <= 0) && (
-                      <span className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-[#13293d] px-3 py-2 text-white">
-                        <b className="l-num text-lg">{fmtCLP(precio)}</b>
-                        {p.stock <= 0 && <span className="text-sm font-bold text-[#ffc27a]">No alcanza</span>}
-                      </span>
-                    )}
-                    {van && <span className="l-van">{van}</span>}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+        {!query.trim() && secciones.length > 1 && (
+          <div role="group" aria-label="Secciones" className="l-secciones sticky top-[60px] z-[5] -mx-4 flex gap-2 overflow-x-auto px-4 py-2 lg:mx-0 lg:px-1">
+            {[{ id: "", nombre: "Todo" }, ...secciones].map((x) => (
+              <button key={x.id} type="button" aria-pressed={(abierta?.id ?? "") === x.id} onClick={() => setSeccion(x.id)} className="l-sec">{x.nombre}</button>
+            ))}
+          </div>
         )}
 
-        <section>
-          {!query.trim() && <h2 className="text-xl">Productos</h2>}
-          {visibles.length === 0 ? <p className="mt-2 text-slate-500">No encontré ese producto.</p> : (
-            <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {visibles.map((p) => {
-                const foto = fotoProducto(p.nombre, p.fotoUrl), van = cart[p.id]?.cantidad, precio = precioAuto(p, 1);
-                return (
-                  <button key={p.id} type="button" onClick={() => add(p.id)} aria-pressed={Boolean(van)} className="l-tile">
-                    <span className="grid h-24 w-full place-items-center overflow-hidden" style={{ background: foto?.fondo ?? "#d6ecfb" }}>
-                      {foto
-                        // eslint-disable-next-line @next/next/no-img-element
-                        ? <img src={foto.src} alt="" loading="lazy" className={foto.recorte ? "h-[88px] w-auto object-contain" : "h-full w-full object-cover"} />
-                        : <span className="l-num text-4xl text-[#0f5e9c]">{p.nombre.slice(0, 1)}</span>}
-                    </span>
-                    <span className="flex flex-1 flex-col justify-between gap-1 px-3 py-2.5">
-                      <span className="text-[15px] font-bold leading-tight">{p.nombre}</span>
-                      <span className="flex items-baseline justify-between gap-1">
-                        <b className="l-num text-lg text-[#0f5e9c] dark:text-[#8ccbf5]">{precio > 0 ? fmtCLP(precio) : "Sin precio"}</b>
-                        {p.stock <= 0 && <span className="text-xs font-bold text-[#8a4a00] dark:text-[#ffc27a]">No queda</span>}
-                      </span>
-                    </span>
-                    {van && <span className="l-van">{van}</span>}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          {!query.trim() && conPrecio.length > 6 && <button type="button" onClick={() => setTodos((v) => !v)} className="mt-3 w-full py-2 font-extrabold text-[#0f5f9c] underline dark:text-[#8ccbf5]">{todos ? "Ver menos" : `Ver los ${conPrecio.length} productos`}</button>}
-        </section>
+        {query.trim() ? (
+          resultados.length > 0 ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{resultados.map((p) => <Ficha key={p.id} p={p} van={cart[p.id]?.cantidad} tocar={() => add(p.id)} />)}</div> : (
+            <p className="flex items-center justify-between gap-3">
+              <span>No está <b>{query.trim()}</b></span>
+              <Link href={`/caja/nuevo-producto?nombre=${encodeURIComponent(query.trim())}`} onClick={guardarVenta} className="shrink-0 font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Agregarlo</Link>
+            </p>
+          )
+        ) : (abierta ? [abierta] : secciones).map((x) => {
+          const enFila = x.id === "promos" && !abierta;
+          const resto = !enFila && !abierta && x.productos.length > 4;
+          return (
+            <section key={x.id} aria-label={x.nombre}>
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="text-xl">{x.nombre}</h2>
+                {resto && <button type="button" onClick={() => { setSeccion(x.id); window.scrollTo({ top: 0 }); }} className="py-1 font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Ver los {x.productos.length}</button>}
+              </div>
+              <div className={enFila ? "mt-2 flex snap-x gap-3 overflow-x-auto p-1" : "mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3"}>
+                {(resto ? x.productos.slice(0, 4) : x.productos).map((p) => p.promo
+                  ? <Afiche key={p.id} p={p} van={cart[p.id]?.cantidad} tocar={() => add(p.id)} clase={enFila ? "w-[44%] max-w-[190px] flex-none snap-start" : ""} />
+                  : <Ficha key={p.id} p={p} van={cart[p.id]?.cantidad} tocar={() => add(p.id)} />)}
+                {abierta && x.id !== "promos" && <Link href={`/caja/nuevo-producto?seccion=${x.id}`} onClick={guardarVenta} className="grid min-h-[150px] place-items-center rounded-[18px] border-2 border-dashed border-slate-300 p-3 text-center font-extrabold text-[#0f5f9c] dark:text-[#8ccbf5]">+ Agregar</Link>}
+              </div>
+            </section>
+          );
+        })}
+        {!query.trim() && !abierta && <Link href="/caja/nuevo-producto" onClick={guardarVenta} className="l-g">+ Agregar un producto</Link>}
       </div>
 
       {/* La venta: aparece recién cuando hay algo que cobrar. */}
@@ -295,7 +283,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
       )}
       {/* En el computador, la columna de la venta se guarda para que nada salte al tocar el primer producto. */}
       {lineas.length === 0 && (
-        <aside className="hidden self-start rounded-3xl border-2 border-dashed border-slate-300 p-8 text-center text-slate-500 lg:sticky lg:top-20 lg:block">Toca lo que vendes</aside>
+        <aside className="hidden self-start rounded-3xl border-2 border-dashed border-slate-300 p-8 text-center text-slate-500 lg:sticky lg:top-20 lg:block">Toca o dicta lo que vendes</aside>
       )}
 
       {/* En el teléfono, la venta queda siempre a un toque. */}
@@ -307,5 +295,49 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
         </button>
       )}
     </div>
+  );
+}
+
+/** Una promo, con el mismo afiche de la página. */
+function Afiche({ p, van, tocar, clase }: { p: Prod; van?: number; tocar: () => void; clase: string }) {
+  const afiche = afichePromo(p.nombre), precio = precioAuto(p, 1);
+  return (
+    <button type="button" onClick={tocar} aria-pressed={Boolean(van)} aria-label={`${p.nombre}, ${fmtCLP(precio)}`} className={`l-promo ${clase}`}>
+      {afiche
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img src={afiche.src} alt="" className="block aspect-[4/5] w-full object-cover" />
+        : <span className="grid aspect-[4/5] w-full place-items-center bg-[#f28a1e] p-3 text-center font-display text-xl font-extrabold text-white">{p.nombre}</span>}
+      {/* El afiche ya trae el precio: abajo va solo si cambió, o si falta stock. */}
+      {(afiche?.precio !== precio || p.stock <= 0) && (
+        <span className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-[#13293d] px-3 py-2 text-white">
+          <b className="l-num text-lg">{fmtCLP(precio)}</b>
+          {p.stock <= 0 && <span className="text-sm font-bold text-[#ffc27a]">No alcanza</span>}
+        </span>
+      )}
+      {van && <span className="l-van">{van}</span>}
+    </button>
+  );
+}
+
+/** Un producto, con su foto y su precio. */
+function Ficha({ p, van, tocar }: { p: Prod; van?: number; tocar: () => void }) {
+  const foto = fotoProducto(p.nombre, p.fotoUrl), precio = precioAuto(p, 1);
+  return (
+    <button type="button" onClick={tocar} aria-pressed={Boolean(van)} className="l-tile">
+      <span className="grid h-24 w-full place-items-center overflow-hidden" style={{ background: foto?.fondo ?? "#d6ecfb" }}>
+        {foto
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={foto.src} alt="" loading="lazy" className={foto.recorte ? "h-[88px] w-auto object-contain" : "h-full w-full object-cover"} />
+          : <span className="l-num text-4xl text-[#0f5e9c]">{p.nombre.slice(0, 1)}</span>}
+      </span>
+      <span className="flex flex-1 flex-col justify-between gap-1 px-3 py-2.5">
+        <span className="text-[15px] font-bold leading-tight">{p.nombre}</span>
+        <span className="flex items-baseline justify-between gap-1">
+          <b className="l-num text-lg text-[#0f5e9c] dark:text-[#8ccbf5]">{precio > 0 ? fmtCLP(precio) : "Sin precio"}</b>
+          {p.stock <= 0 && <span className="text-xs font-bold text-[#8a4a00] dark:text-[#ffc27a]">No queda</span>}
+        </span>
+      </span>
+      {van && <span className="l-van">{van}</span>}
+    </button>
   );
 }
