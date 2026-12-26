@@ -8,6 +8,8 @@ import { promosQueAlcanzan } from "@/lib/dominio/venta-local";
 import { sesionAbierta } from "../actions";
 import { abrirCajaPOS, venderCajaPOS, cerrarCajaPOS } from "./actions";
 import NavPOS from "./NavPOS";
+import ArranquePOS from "./ArranquePOS";
+import { textoFallo } from "@/lib/dominio/venta-en-curso";
 import { POS_CSS } from "./estilos";
 import { quedoUltimoCierre, ultimaSesionCerrada } from "@/lib/dominio/caja-local";
 import { resumenCajaLocal } from "@/lib/dominio/caja-local-resumen";
@@ -52,7 +54,7 @@ type ProdPOS = {
   stock: number;
 };
 
-export default async function CajaPOSPage({ searchParams }: { searchParams?: Promise<{ error?: string; ok?: string }> }) {
+export default async function CajaPOSPage({ searchParams }: { searchParams?: Promise<{ error?: string; ok?: string; fallo?: string }> }) {
   const sp = (await searchParams) ?? {};
   const sesion = await sesionAbierta();
 
@@ -176,6 +178,8 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
       stock: p.stock,
     })),
     listaInicial: listaSalaId,
+    // Las últimas guardadas: una venta anotada en el equipo que ya está aquí no vuelve.
+    guardadas: ventas.map((v) => v.id),
   };
   const payloadJSON = JSON.stringify(payload).replace(/</g, "\\u003c");
 
@@ -203,6 +207,10 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
       {recien && recienMedio && (
         <div className="posx-hecho" id="posxHecho">✓ Venta guardada: {fmtCLP(Number(recien.total))} en {recienMedio.emoji} {recienMedio.label}</div>
       )}
+
+      {textoFallo(sp.fallo) && <p className="posx-alerta" role="alert">{textoFallo(sp.fallo)}</p>}
+      {/* La llena el script cuando quedó una venta sin confirmar. */}
+      <div id="posxVolvio" className="posx-alerta" style={{ display: "none" }} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: "" }} />
 
       {/* Navegación entre pantallas del POS */}
       <NavPOS activa="vender" />
@@ -291,6 +299,8 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
               <button type="button" data-medio="debito" className="posx-medio posx-medio-tj" disabled><i>💳</i>Tarjeta</button>
               <button type="button" data-medio="transferencia" className="posx-medio posx-medio-tr" disabled><i>📲</i>Transferencia</button>
             </div>
+            <input type="hidden" name="clave" id="posxClave" defaultValue="" />
+            <p className="posx-hint">Se guarda recién al tocar Confirmar.</p>
             <button type="submit" name="confirmado" value="si" className="posx-btn-primary posx-confirmar" id="posxConfirmar" disabled>Elige cómo paga</button>
           </form>
           <button type="button" className="posx-btn-vaciar" id="posxVaciar">Vaciar venta</button>
@@ -361,6 +371,7 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
 
       <script id="posx-data" type="application/json" dangerouslySetInnerHTML={{ __html: payloadJSON }} />
       <script dangerouslySetInnerHTML={{ __html: POS_SCRIPT }} />
+      <ArranquePOS script={POS_SCRIPT} />
     </div>
   );
 }
@@ -376,6 +387,9 @@ const POS_SCRIPT = `
 (function(){
   var dataEl = document.getElementById('posx-data');
   if(!dataEl){ return; }
+  // Una sola vez por pantalla: en un navegador nuevo ArranquePOS lo vuelve a llamar.
+  if (dataEl.posxListo){ return; }
+  dataEl.posxListo = true;
   var data;
   try { data = JSON.parse(dataEl.textContent || dataEl.innerHTML); } catch(e){ return; }
   var productos = data.productos || [];
@@ -446,7 +460,33 @@ const POS_SCRIPT = `
     for (var i=0;i<c.length;i++){ h += '<button type="button" class="posx-salto' + (l.cantidad === c[i] ? ' posx-salto-on' : '') + '" data-act="poner" data-n="' + c[i] + '" data-id="' + l.id + '">' + c[i] + '</button>'; }
     return h + '</div><label class="posx-mas">¿Cuántos más? <input type="number" min="1" step="1" class="posx-qnum" data-mas="1" data-id="' + l.id + '"></label>';
   }
-  function vaciar(){ cart = {}; renderCart(); }
+  function vaciar(){ cart = {}; clave = ''; renderCart(); }
+
+  // Lo marcado queda anotado en el equipo hasta que se guarda: si la página se recarga, vuelve.
+  var GUARDADA = 'ventaEnCursoPOS'; var clave = ''; var lista = false;
+  function nuevaClave(){ return 'v' + new Date().getTime().toString(36) + (Math.random().toString(36).slice(2, 12) + '0000000000').slice(0, 10); }
+  function anotar(){
+    if (!lista){ return; }
+    try {
+      if (cartKeys().length === 0){ localStorage.removeItem(GUARDADA); return; }
+      localStorage.setItem(GUARDADA, JSON.stringify({ cart: cart, desc: (document.getElementById('posxDesc') || {}).value || '', clave: clave, en: new Date().getTime() }));
+    } catch(e){}
+  }
+  function recuperar(){
+    lista = true;
+    if (cartKeys().length > 0){ anotar(); return; }
+    try {
+      var v = JSON.parse(localStorage.getItem(GUARDADA) || 'null');
+      if (!v || !v.cart || new Date().getTime() - v.en > 43200000 || (data.guardadas || []).indexOf(v.clave) !== -1){ localStorage.removeItem(GUARDADA); return; }
+      for (var id in v.cart){ if (byId[id] && v.cart[id].cantidad > 0){ cart[id] = v.cart[id]; } }
+      if (cartKeys().length === 0){ return; }
+      clave = v.clave || '';
+      var d = document.getElementById('posxDesc'); if (d){ d.value = v.desc || ''; }
+      precios(); renderCart();
+      var av = document.getElementById('posxVolvio');
+      if (av){ av.textContent = 'Quedó una venta sin guardar: ' + fmt(totales().total) + '. Toca Cobrar para guardarla, o Vaciar venta si no va.'; av.style.display = ''; }
+    } catch(e){}
+  }
 
   function totales(){
     var keys = cartKeys(); var sub = 0; var n = 0;
@@ -495,7 +535,8 @@ const POS_SCRIPT = `
     for (var mi=0; mi<medios.length; mi++){
       if (t.n === 0){ medios[mi].setAttribute('disabled','disabled'); } else { medios[mi].removeAttribute('disabled'); }
     }
-    if (t.n === 0){ elegirMedio(''); } else { pintarMedio(); }
+    if (t.n === 0){ elegirMedio(''); var vol = document.getElementById('posxVolvio'); if (vol){ vol.style.display = 'none'; } } else { pintarMedio(); }
+    anotar();
     var paga = document.getElementById('posxPaga');
     if (paga){ paga.textContent = t.n === 0 ? 'Toca productos para vender' : '¿Cómo paga los ' + fmt(t.total) + '?'; }
     // Burbuja con cuántos van de cada producto.
@@ -678,18 +719,28 @@ const POS_SCRIPT = `
   }
 
   // Al enviar la venta: asegurar datos actualizados en los hidden.
-  var form = document.getElementById('posxForm');
+  var form = document.getElementById('posxForm'); var enviando = false;
   if (form){
-    var enviando = false;
     form.addEventListener('submit', function(ev){
       var t = totales();
       // Sin productos, o ya se está guardando (doble toque): no se envía.
       if (t.n === 0 || enviando || document.getElementById('posxMedio').value === ''){ ev.preventDefault(); return; }
+      // Siempre se manda como un formulario normal y la página vuelve de cero. Si lo tomaba React (en un
+      // teléfono nuevo), la pantalla no se recargaba y desde la segunda venta Confirmar no hacía nada.
+      ev.stopPropagation();
       enviando = true;
+      // Misma venta, misma clave: mandada dos veces se anota una.
+      var firma = JSON.stringify(itemsParaEnviar()) + t.desc;
+      if (!clave || form.posxFirma !== firma){ if (form.posxFirma || !clave){ clave = nuevaClave(); } form.posxFirma = firma; }
+      document.getElementById('posxClave').value = clave;
+      anotar();
       document.getElementById('posxItems').value = JSON.stringify(itemsParaEnviar());
       document.getElementById('posxDescuentoHidden').value = String(t.desc);
     });
   }
+
+  // Si no había internet y se vuelve atrás, se puede confirmar de nuevo.
+  window.addEventListener('pageshow', function(ev){ if (ev.persisted){ enviando = false; } });
 
   var hecho = document.getElementById('posxHecho');
   if (hecho){
@@ -701,5 +752,6 @@ const POS_SCRIPT = `
 
   renderCart();
   filtrar();
+  setTimeout(recuperar, 700); // cuando la página ya terminó de armarse
 })();
 `;

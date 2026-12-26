@@ -12,6 +12,8 @@ import DictarVenta from "./DictarVenta";
 import { useFormStatus } from "react-dom";
 import BotonConfirmar from "./BotonConfirmar";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
+import { FALLOS_VENTA, anotarEnCurso, leerEnCurso, nuevaClave, textoFallo } from "@/lib/dominio/venta-en-curso";
 import { venderCaja } from "./actions";
 
 type Escalon = { desde: number; precio: number; label: string };
@@ -19,8 +21,6 @@ type Prod = { id: string; nombre: string; formato: string | null; promo: boolean
 /** En el carrito solo guardamos cantidad y (opcional) un precio forzado a mano. */
 type Item = { cantidad: number; precioManual?: number };
 type Cliente = { id: string; nombreNegocio: string; comuna: string; rut: string | null };
-
-const EN_CURSO = "ventaEnCurso";
 
 /** Escalón que aplica según la cantidad (el de mayor "desde" alcanzado). */
 function escalonActivo(esc: Escalon[], cantidad: number): Escalon | null {
@@ -33,6 +33,7 @@ const precioAuto = (p: Prod, cantidad: number) => escalonActivo(p.escalera, cant
 const saltos = (p: Prod) => cantidadesDe(p.escalera);
 /** La foto que identifica al producto: la que subieron o, si no, varios juntos (el surtido, de colores). */
 const fotoGrupo = (p: Prod) => { const varios = p.fotoUrl ? null : imagenCantidad(p.nombre, 10); return varios ? { ...varios, recorte: true } : fotoProducto(p.nombre, p.fotoUrl); };
+const firmaDe = (cart: Record<string, Item>, descuento: string) => JSON.stringify([cart, descuento]);
 const miles = (n: number) => n.toLocaleString("es-CL");
 /** Cuántos van de cada uno para el precio: 50 surtidos y 10 tradicionales son 60 Tú y Yo. */
 const paraElPrecio = (p: Prod, cart: Record<string, Item>, porId: Map<string, Prod>) =>
@@ -49,9 +50,12 @@ const soltarManuales = (antes: Record<string, Item>, ahora: Record<string, Item>
     return [id, a && de !== a && a.precio < i.precioManual ? { cantidad: i.cantidad } : i];
   }));
 
-export default function CajaPOS({ productos, clientes = [], errorFactura = false, seccionInicial = "", vendido = "", aviso = "" }: {
+const NINGUNA: string[] = [];
+
+export default function CajaPOS({ productos, clientes = [], errorFactura = false, seccionInicial = "", vendido = "", aviso = "", guardadas = NINGUNA }: {
   productos: Prod[]; clientes?: Cliente[]; errorFactura?: boolean; seccionInicial?: string;
   /** La venta recién guardada y lo que se dice de ella. */ vendido?: string; aviso?: string;
+  /** Las últimas ventas guardadas: si la que quedó anotada en el teléfono es una de ellas, no vuelve. */ guardadas?: string[];
 }) {
   const [query, setQuery] = useState("");
   const [dictado, setDictado] = useState<Dictado | null>(null); // lo último que se dictó: se ven solo esos productos
@@ -68,6 +72,10 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   const [producto, setProducto] = useState(""); // en una sección, de cuál se ven las cantidades
   const [editando, setEditando] = useState(""); // producto cuyo precio se está cambiando
   const [abrirExtras, setAbrirExtras] = useState(false);
+  const [sello, setSello] = useState({ firma: "", clave: "" }); // la clave de esta venta: si llega dos veces al servidor, se anota una
+  const [fallo, setFallo] = useState(""); // por qué no se guardó
+  const [volvio, setVolvio] = useState(false); // quedó sin guardar y se recuperó
+  const [leida, setLeida] = useState(false);
   const ventaRef = useRef<HTMLElement>(null);
   const [ventaALaVista, setVentaALaVista] = useState(false);
   const hayVenta = Object.keys(cart).length > 0;
@@ -76,6 +84,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   if (vendido && vendido !== ultima) {
     setUltima(vendido); setCart({}); setDescuento(""); setCliente(null); setQCliente(""); setNuevoCliente(false);
     setTipoDoc("boleta"); setMedio(""); setSeccion(""); setQuery(""); setDictado(null); setEditando(""); setAbrirExtras(false);
+    setSello({ firma: "", clave: "" }); setFallo(""); setVolvio(false);
   }
   useEffect(() => { if (ultima) window.scrollTo({ top: 0 }); }, [ultima]);
   const abrirSeccion = (id: string) => { setSeccion((s) => (s === id ? "" : id)); window.scrollTo({ top: 0 }); };
@@ -125,19 +134,31 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
     setCart((c) => (c[id] ? { ...c, [id]: { ...c[id], precioManual: Math.max(0, val) } } : c));
   /** Vuelve al precio de la lista. */
   const quitarManual = (id: string) => setCart((c) => (c[id] ? { ...c, [id]: { cantidad: c[id].cantidad } } : c));
-  const vaciar = () => setCart({});
-  // Si en medio de una venta se sale a crear un producto, lo que ya iba marcado vuelve solo.
-  const guardarVenta = () => { try { sessionStorage.setItem(EN_CURSO, JSON.stringify(cart)); } catch { /* sin memoria: parte de cero */ } };
+  const vaciar = () => { setCart({}); setDescuento(""); setVolvio(false); setFallo(""); };
+  // Lo marcado queda anotado en el teléfono hasta que se guarda: si se sale, se corta internet o se
+  // apaga la pantalla, vuelve solo. La venta recién guardada no vuelve.
   useEffect(() => {
+    if (leida) return;
     const t = setTimeout(() => {
-      try {
-        const v = JSON.parse(sessionStorage.getItem(EN_CURSO) ?? "null") as Record<string, Item> | null;
-        sessionStorage.removeItem(EN_CURSO);
-        if (v) setCart((c) => (Object.keys(c).length ? c : Object.fromEntries(Object.entries(v).filter(([id, i]) => porId.has(id) && i.cantidad > 0))));
-      } catch { /* nada que recuperar */ }
+      const v = leerEnCurso<Record<string, Item>>();
+      const sigue = v && !guardadas.includes(v.clave) ? Object.fromEntries(Object.entries(v.cart).filter(([id, i]) => porId.has(id) && i.cantidad > 0)) : {};
+      if (v && Object.keys(sigue).length > 0) { setCart((c) => (Object.keys(c).length ? c : sigue)); setDescuento((d) => d || v.descuento || ""); setSello({ firma: firmaDe(sigue, v.descuento || ""), clave: v.clave }); setVolvio(true); }
+      setLeida(true);
     }, 0);
     return () => clearTimeout(t);
-  }, [porId]);
+  }, [leida, porId, guardadas]);
+  useEffect(() => { if (leida) anotarEnCurso({ cart, descuento, clave: sello.clave }); }, [leida, cart, descuento, sello]);
+  /** Guarda la venta. Si no se pudo, lo dice ahí mismo y lo marcado sigue. */
+  const vender = async (fd: FormData) => {
+    setFallo("");
+    try {
+      const f = await venderCaja(fd);
+      if (f) setFallo(textoFallo(f));
+    } catch (e) {
+      unstable_rethrow(e); // guardada: el aviso verde lo muestra la página
+      setFallo(FALLOS_VENTA.conexion);
+    }
+  };
 
   const resultados = query.trim() ? buscarProductos(query, productos).slice(0, 12) : [];
   const buscando = Boolean(query.trim() || dictado);
@@ -187,7 +208,12 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   });
   const conFactura = tipoDoc === "factura"; // el cliente sale del RUT, en su propio bloque
   /** Elegir cómo paga abre el último paso. Si a un cliente nuevo le falta un dato, primero se pide. */
-  const pagar = (m: string) => { if (formRef.current?.reportValidity()) setMedio(m); };
+  const pagar = (m: string) => {
+    if (!formRef.current?.reportValidity()) return;
+    const firma = firmaDe(cart, descuento); // si cambió lo que llevan o el descuento, es otra venta
+    if (sello.firma !== firma) setSello({ firma, clave: nuevaClave() });
+    setMedio(m);
+  };
   const itemsVenta = lineas.map((l) => ({ productoId: l.productoId, cantidad: l.cantidad, precioUnit: l.precioUnit }));
 
   const subtotal = lineas.reduce((s, l) => s + l.precioUnit * l.cantidad, 0);
@@ -202,6 +228,13 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-5">
         {errorFactura && <p role="alert" className="rounded-2xl bg-red-50 p-3 text-sm font-bold text-red-800">No se vendió: a la factura le faltaba el RUT o a dónde mandarla.</p>}
+        {volvio && lineas.length > 0 && (
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl bg-[#ffe2bd] px-4 py-3 font-bold text-[#5a3000]">
+            <span>Esta venta de {fmtCLP(total)} quedó sin guardar.</span>
+            <button type="button" onClick={() => ventaRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })} className="shrink-0 font-extrabold underline">Cobrarla</button>
+            <button type="button" onClick={vaciar} className="shrink-0 font-extrabold underline">Borrarla</button>
+          </div>
+        )}
         <DictarVenta productos={productos} alPartir={() => { setQuery(""); setDictado(null); }} alEntender={entender}>
           <input value={query} onChange={(e) => { setQuery(e.target.value); setDictado(null); }} placeholder="Buscar" aria-label="Buscar producto" className="l-in min-w-0 flex-1" />
         </DictarVenta>
@@ -212,7 +245,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
             {secciones.map((x) => (
               <button key={x.id} type="button" aria-pressed={abierta?.id === x.id} onClick={() => abrirSeccion(x.id)} className={abierta ? "l-sec" : `l-puerta l-puerta-${x.id}`}>{x.nombre}</button>
             ))}
-            {!abierta && <Link href="/caja/inventario" onClick={guardarVenta} className="l-puerta l-puerta-mas">Productos y fotos</Link>}
+            {!abierta && <Link href="/caja/inventario" className="l-puerta l-puerta-mas">Productos y fotos</Link>}
           </div>
         )}
 
@@ -231,7 +264,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
             {(dictado?.faltan ?? (resultados.length === 0 ? [query.trim()] : [])).map((t, i) => (
               <p key={`${t}${i}`} className="flex items-center justify-between gap-3">
                 <span>No está <b>{t}</b></span>
-                <Link href={`/caja/nuevo-producto?nombre=${encodeURIComponent(t)}`} onClick={guardarVenta} className="shrink-0 font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Agregarlo</Link>
+                <Link href={`/caja/nuevo-producto?nombre=${encodeURIComponent(t)}`} className="shrink-0 font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Agregarlo</Link>
               </p>
             ))}
             {dictado && dictado.grupos.length + dictado.faltan.length === 0 && <p>No entendí. Prueba de nuevo.</p>}
@@ -250,11 +283,11 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
             {deAUno.map((p) => p.promo
               ? <Afiche key={p.id} p={p} van={cart[p.id]?.cantidad} tocar={() => add(p.id)} menos={() => add(p.id, -1)} />
               : <Ficha key={p.id} p={p} van={cart[p.id]?.cantidad} tocar={() => add(p.id)} menos={() => add(p.id, -1)} />)}
-            {abierta.id !== "promos" && <Link href={`/caja/nuevo-producto?seccion=${abierta.id}`} onClick={guardarVenta} className="grid min-h-[150px] place-items-center rounded-[18px] border-2 border-dashed border-slate-300 p-3 text-center font-extrabold text-[#0f5f9c] dark:text-[#8ccbf5]">+ Agregar</Link>}
+            {abierta.id !== "promos" && <Link href={`/caja/nuevo-producto?seccion=${abierta.id}`} className="grid min-h-[150px] place-items-center rounded-[18px] border-2 border-dashed border-slate-300 p-3 text-center font-extrabold text-[#0f5f9c] dark:text-[#8ccbf5]">+ Agregar</Link>}
             </div>
           </section>
         )}
-        {!buscando && abierta && <Link href={`/caja/inventario?seccion=${abierta.id}`} onClick={guardarVenta} className="block py-2 text-center font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">{abierta.id === "promos" ? "Quitar promos" : "Quitar productos o poner fotos"}</Link>}
+        {!buscando && abierta && <Link href={`/caja/inventario?seccion=${abierta.id}`} className="block py-2 text-center font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">{abierta.id === "promos" ? "Quitar promos" : "Quitar productos o poner fotos"}</Link>}
       </div>
 
       {/* La venta: aparece recién cuando hay algo que cobrar. */}
@@ -294,13 +327,14 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
           </ul>
 
           {/* Enter o "Ir" en un campo nunca vende: el formulario solo sale desde Confirmar. */}
-          <form ref={formRef} action={venderCaja} className="mt-4 space-y-3"
+          <form ref={formRef} action={vender} className="mt-4 space-y-3"
             onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) { e.preventDefault(); e.target.blur(); } }}
             onSubmit={(e) => { if ((e.nativeEvent as SubmitEvent).submitter?.getAttribute("name") !== "confirmado") e.preventDefault(); }}>
             <input type="hidden" name="items" value={JSON.stringify(itemsVenta)} />
             <input type="hidden" name="descuento" value={String(desc)} />
             <input type="hidden" name="negocioId" value={conFactura ? "" : cliente?.id ?? ""} />
             <input type="hidden" name="medio" value={medio} />
+            <input type="hidden" name="clave" value={sello.clave} />
 
             <label className="l-op flex cursor-pointer items-center justify-between gap-3 text-lg !font-extrabold">Pide factura
               <input type="checkbox" checked={conFactura} onChange={(e) => setTipoDoc(e.target.checked ? "factura" : "boleta")} className="h-6 w-6 shrink-0 accent-[#1479c4]" />
@@ -362,7 +396,10 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
             </div>
 
             {medio && (
-              <Confirmar volver={() => setMedio("")}>
+              <Confirmar volver={() => { setMedio(""); setFallo(""); }}>
+                {fallo
+                  ? <p role="alert" className="rounded-2xl bg-red-100 px-4 py-3 text-lg font-bold text-red-800">{fallo}</p>
+                  : <p className="rounded-2xl bg-[#ffe2bd] px-4 py-3 text-lg font-bold text-[#5a3000]">Todavía no está guardada. Toca Confirmar.</p>}
                 <ul className="max-h-[38vh] divide-y divide-slate-200 overflow-y-auto">
                   {lineas.map((l) => (
                     <li key={l.productoId} className="flex items-baseline justify-between gap-3 py-2"><span className="min-w-0"><b>{l.cantidad}</b> {l.nombre}</span><span className="shrink-0">{fmtCLP(l.precioUnit * l.cantidad)}</span></li>
@@ -404,7 +441,7 @@ function Confirmar({ volver, children }: { volver: () => void; children: React.R
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { ref.current?.focus(); }, []);
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0b1a28]/60 sm:items-center" onClick={(e) => { if (e.target === e.currentTarget && !pending) volver(); }}>
+    <div data-no-recargar className="fixed inset-0 z-50 flex items-end justify-center bg-[#0b1a28]/60 sm:items-center" onClick={(e) => { if (e.target === e.currentTarget && !pending) volver(); }}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label="Confirmar la venta" tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape" && !pending) volver(); }}
         className="l-confirmar w-full max-w-md space-y-4 rounded-t-3xl p-5 outline-none sm:rounded-3xl">
         {children}

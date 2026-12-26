@@ -13,6 +13,7 @@ import { ROLES_CAJA, ROLES_FULL } from "@/lib/dominio/permisos";
 import { MEDIOS_PAGO, documentoLegacy } from "@/lib/dominio/ventas";
 import { clienteDeFactura, leerDatosFactura } from "@/lib/dominio/facturas";
 import { descontarVenta } from "@/lib/dominio/venta-local";
+import { CLAVE_VENTA, type FalloVenta } from "@/lib/dominio/venta-en-curso";
 import { datosCierre, guardarCierreSesion, quedoUltimoCierre, cierreSinContar } from "@/lib/dominio/caja-local";
 
 const fmt = (n: number) => "$" + Math.round(n).toLocaleString("es-CL");
@@ -111,13 +112,14 @@ export async function abrirCaja(formData: FormData) {
 /**
  * Venta de mostrador: crea venta pagada, descuenta stock de la sala y la liga a la caja.
  * Solo entra si eligieron cómo paga y apretaron Confirmar: un Enter o un toque de más no vende.
+ * Si no se guarda, devuelve por qué, para que quien vende lo vea: nunca falla en silencio.
  */
-export async function venderCaja(formData: FormData) {
+export async function venderCaja(formData: FormData): Promise<FalloVenta | void> {
   const medio = String(formData.get("medio") ?? "").trim();
-  if (!(MEDIOS_PAGO as readonly string[]).includes(medio) || formData.get("confirmado") !== "si") return;
+  if (!(MEDIOS_PAGO as readonly string[]).includes(medio) || formData.get("confirmado") !== "si") return "confirmar";
 
   const sesion = await sesionAbierta();
-  if (!sesion) return; // no se vende sin caja abierta
+  if (!sesion) return "cerrada";
 
   // A dónde volver después (la caja normal o el POS TUU).
   const volverRaw = String(formData.get("volver") ?? "").trim();
@@ -127,10 +129,15 @@ export async function venderCaja(formData: FormData) {
   try {
     items = JSON.parse(String(formData.get("items") ?? "[]"));
   } catch {
-    return;
+    return "incompleta";
   }
   items = items.filter((i) => i.productoId && i.cantidad > 0 && i.precioUnit >= 0);
-  if (items.length === 0) return;
+  if (items.length === 0) return "vacia";
+
+  // La misma venta mandada otra vez (se cortó internet justo al guardar) no se anota dos veces.
+  const clave = String(formData.get("clave") ?? "");
+  const id = CLAVE_VENTA.test(clave) ? clave : undefined;
+  if (id && (await prisma.venta.findUnique({ where: { id }, select: { id: true } }))) redirect(volver === "/caja/pos" ? `/caja/pos?ok=${id}` : `/caja?vendido=${id}`);
 
   const subtotal = items.reduce((s, i) => s + i.precioUnit * i.cantidad, 0);
   const descuento = Math.max(0, Math.min(Number(String(formData.get("descuento") ?? "0")) || 0, subtotal));
@@ -171,6 +178,7 @@ export async function venderCaja(formData: FormData) {
 
   const venta = await prisma.venta.create({
     data: {
+      ...(id ? { id } : {}),
       negocioId: cliente.id,
       ubicacionId: sesion.ubicacionId,
       sesionCajaId: sesion.id,

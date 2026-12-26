@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
  * Detecta cuando se desplegó una versión nueva (consultando /api/version) y recarga
  * la pestaña para tomar la versión fresca. Así se evita el error "Failed to find
  * Server Action" por quedar con una pestaña vieja abierta tras un deploy.
- * No recarga si estás escribiendo en un campo (para no interrumpirte).
+ * No recarga si estás escribiendo en un campo, ni con una venta a punto de confirmarse.
  */
 export default function AutoActualizar() {
   const base = useRef<string | null>(null);
@@ -28,7 +28,7 @@ export default function AutoActualizar() {
         const { v } = await r.json();
         if (!v) return;
         if (base.current == null) { base.current = v; return; }
-        if (v !== base.current && !escribiendo()) {
+        if (v !== base.current && !escribiendo() && !document.querySelector("[data-no-recargar]")) {
           recargando.current = true;
           window.location.reload();
         }
