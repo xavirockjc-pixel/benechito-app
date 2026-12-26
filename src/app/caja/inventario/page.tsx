@@ -62,18 +62,18 @@ export default async function ProductosLocal({ searchParams }: { searchParams: P
                         // eslint-disable-next-line @next/next/no-img-element
                         ? <img src={afiche.src} alt="" loading="lazy" className="h-full w-full object-cover" /> : "%"}</span>
                       : <FotoProducto id={p.id} nombre={corto} foto={fotoProducto(p.nombre, fotoDeCaja(p))} />}
-                    {promo ? <span className="min-w-0 flex-1 font-bold leading-tight">{corto}{vendeLaPagina(p) && <span className="block text-sm font-normal text-slate-500">En tu página</span>}</span> : (
+                    {promo ? <span className="min-w-0 flex-1 font-bold leading-tight">{corto}{vendeLaPagina(p) && <span className="block text-sm font-normal text-slate-500">En la página</span>}</span> : (
                       // Al tocar el nombre se abre lo que casi nunca se cambia: la sección.
                       <details className="min-w-0 flex-1">
                         <summary className="cursor-pointer list-none">
                           <span className="block font-bold leading-tight">{corto}</span>
-                          <span className="text-sm text-slate-500">{stock > 0 ? `Quedan ${stock.toLocaleString("es-CL")}` : "No queda"}{precio != null && `, a ${fmtCLP(precio)}`}{vendeLaPagina(p) && <span className="block">En tu página</span>}</span>
+                          <span className="text-sm text-slate-500">{stock > 0 ? `Quedan ${stock.toLocaleString("es-CL")}` : "No queda"}{precio != null && `, a ${fmtCLP(precio)}`}{vendeLaPagina(p) && <span className="block">En la página</span>}</span>
                         </summary>
                         <div className="mt-2"><ElegirSeccion id={p.id} actual={id} /></div>
                       </details>
                     )}
                     {/* Lo que vende la página no se quita de la Caja: si no queda, se marca en Sabores. */}
-                    {vendeLaPagina(p) ? <Link href="/caja/sabores" aria-label={`No queda ${corto}: marcarlo en Sabores`} className="l-op whitespace-nowrap">No queda</Link> : (
+                    {vendeLaPagina(p) ? <Link href="/caja/sabores" aria-label={`Marcar en Sabores si no queda ${corto}`} className="l-op inline-flex items-center justify-center">Sabores</Link> : (
                       <form action={quitarProductoCaja}>
                         <input type="hidden" name="id" value={p.id} />
                         <BotonEnviar className="l-op" enviando="…">Quitar</BotonEnviar>

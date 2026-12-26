@@ -335,7 +335,7 @@ function refrescarProductos() {
 /**
  * Quita un producto de Vender porque ya no hay. Vale solo en la Caja: sigue en la tienda,
  * en la fábrica y en la ruta, y no se tocan su stock ni sus ventas. Lo que vende la página no
- * se quita de aquí: si no queda, se marca en Sabores y deja de pedirse en las dos partes.
+ * se quita de aquí: si no queda, se marca en Sabores.
  */
 export async function quitarProductoCaja(formData: FormData) {
   await ocultarEnCaja(formData, true);
