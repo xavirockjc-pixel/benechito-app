@@ -111,12 +111,12 @@ export async function abrirCaja(formData: FormData) {
 
 /**
  * Venta de mostrador: crea venta pagada, descuenta stock de la sala y la liga a la caja.
- * Solo entra si eligieron cómo paga y apretaron Confirmar: un Enter o un toque de más no vende.
+ * Se guarda al tocar cómo paga, sin otro paso. Sin medio de pago no entra.
  * Si no se guarda, devuelve por qué, para que quien vende lo vea: nunca falla en silencio.
  */
 export async function venderCaja(formData: FormData): Promise<FalloVenta | void> {
   const medio = String(formData.get("medio") ?? "").trim();
-  if (!(MEDIOS_PAGO as readonly string[]).includes(medio) || formData.get("confirmado") !== "si") return "confirmar";
+  if (!(MEDIOS_PAGO as readonly string[]).includes(medio)) return "confirmar";
 
   const sesion = await sesionAbierta();
   if (!sesion) return "cerrada";

@@ -36,9 +36,15 @@ export const AVISOS: AvisoApp[] = [
   {
     id: "caja-2026-12-faltantes-promos", app: "caja", desde: "2026-12-26", titulo: "Cambios en la Caja",
     puntos: [
-      { titulo: "La venta se guarda al tocar Confirmar", texto: "elegir Débito o Efectivo no la guarda. Tiene que salir el aviso verde." },
       { titulo: "Agregar lo que faltó", texto: "si no alcanzaste a anotar una venta, está abajo, en Vendido hoy." },
       { titulo: "Promos", texto: "las del local se crean y se apagan ahí." },
+    ],
+  },
+  {
+    id: "caja-2026-12-un-toque", app: "caja", desde: "2026-12-28", titulo: "Ahora se cobra con un toque",
+    puntos: [
+      { titulo: "Toca cómo paga", texto: "y la venta queda guardada. Ya no hay que confirmar." },
+      { titulo: "Aviso verde", texto: "sale con el monto. Si no sale, no se guardó." },
     ],
   },
 ];

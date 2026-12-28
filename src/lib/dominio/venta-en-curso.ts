@@ -1,15 +1,15 @@
 /**
- * La venta que se está armando en la Caja. Mientras no se confirma no está guardada, así que se
+ * La venta que se está armando en la Caja. Mientras no se toca cómo paga no está guardada, así que se
  * anota en el mismo teléfono: si se apaga la pantalla, se cae internet o la app se actualiza, vuelve.
  */
 
 /** Por qué no se guardó una venta. El servidor manda la clave y la pantalla muestra el texto. */
 export const FALLOS_VENTA = {
-  confirmar: "No se guardó: elige cómo paga y toca Confirmar.",
-  cerrada: "No se guardó: la caja está cerrada. Ábrela y confirma de nuevo.",
-  incompleta: "No se guardó: la venta llegó incompleta. Confirma de nuevo.",
+  confirmar: "No se guardó: toca cómo paga.",
+  cerrada: "No se guardó: la caja está cerrada. Ábrela y toca de nuevo cómo paga.",
+  incompleta: "No se guardó: la venta llegó incompleta. Toca de nuevo cómo paga.",
   vacia: "No se guardó: la venta está vacía.",
-  conexion: "No se guardó: no hay conexión. Espera un poco y confirma de nuevo.",
+  conexion: "No se guardó: no hay conexión. Espera un poco y toca de nuevo cómo paga.",
 } as const;
 export type FalloVenta = keyof typeof FALLOS_VENTA;
 export const textoFallo = (f?: string | null): string => (f && Object.hasOwn(FALLOS_VENTA, f) ? FALLOS_VENTA[f as FalloVenta] : "");

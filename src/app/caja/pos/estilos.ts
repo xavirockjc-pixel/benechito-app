@@ -178,11 +178,6 @@ export const POS_CSS = `
 .posx-medio[disabled]{opacity:.35;}
 .posx-medio-on{box-shadow:0 0 0 4px #123a5c;}
 .posx-medio-off{opacity:.45;}
-.posx-confirmar[disabled]{background:#cfd8df;color:#4d5c68;}
-.posx-radio{-webkit-flex:1;flex:1;display:-webkit-flex;display:flex;position:relative;}
-.posx-radio input{position:absolute;opacity:0;top:0;left:0;width:100%;height:100%;margin:0;}
-.posx-radio .posx-medio{display:block;text-align:center;box-sizing:border-box;}
-.posx-radio input:checked + .posx-medio{box-shadow:0 0 0 4px #123a5c;}
 .posx-medio-ef{background:#2f9e44;}
 .posx-medio-ef:active{background:#237a34;}
 .posx-medio-tj{background:#1479c4;}

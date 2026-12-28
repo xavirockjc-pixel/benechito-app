@@ -117,13 +117,13 @@ export default async function PedidosPOS({ searchParams }: { searchParams: Promi
                             </select>
                           </>
                         )}
-                        <p className="posx-paga">¿Cómo paga?</p>
+                        <p className="posx-paga">¿Cómo paga los {fmtCLP(p.total)}?</p>
+                        <p className="posx-hint">Al tocarlo queda cobrado y entregado.</p>
                         <div className="posx-medios">
-                          <label className="posx-radio"><input type="radio" name="medio" value="efectivo" required /><span className="posx-medio posx-medio-ef"><i>💵</i>Efectivo</span></label>
-                          <label className="posx-radio"><input type="radio" name="medio" value="debito" required /><span className="posx-medio posx-medio-tj"><i>💳</i>Tarjeta</span></label>
-                          <label className="posx-radio"><input type="radio" name="medio" value="transferencia" required /><span className="posx-medio posx-medio-tr"><i>📲</i>Transferencia</span></label>
+                          <button type="submit" name="medio" value="efectivo" className="posx-medio posx-medio-ef"><i>💵</i>Efectivo</button>
+                          <button type="submit" name="medio" value="debito" className="posx-medio posx-medio-tj"><i>💳</i>Tarjeta</button>
+                          <button type="submit" name="medio" value="transferencia" className="posx-medio posx-medio-tr"><i>📲</i>Transferencia</button>
                         </div>
-                        <button type="submit" name="confirmado" value="si" className="posx-btn-primary">Confirmar {fmtCLP(p.total)} y entregar</button>
                       </>
                     )}
                   </form>

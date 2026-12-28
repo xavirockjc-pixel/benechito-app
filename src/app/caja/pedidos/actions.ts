@@ -29,8 +29,6 @@ export async function cobrarYEntregar(formData: FormData) {
   const sesion = await sesionAbierta();
   if (!sesion) redirect(`${volver}?error=caja`);
 
-  // Cobrar es siempre en dos pasos: elegir cómo paga y confirmar.
-  if (formData.get("medio") && formData.get("confirmado") !== "si") redirect(volver);
   const r = await cobrarPedido({
     pedidoId: String(formData.get("pedidoId") ?? "").trim(),
     medio: String(formData.get("medio") ?? "").trim(),

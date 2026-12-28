@@ -152,7 +152,8 @@ function Ficha({ p, sesion, cuenta }: { p: PedidoLocal; sesion: Sesion; cuenta: 
                     {pagado ? <BotonEnviar className="l-b">Entregar</BotonEnviar> : (
                       <>
                         <p className="font-bold">¿Cómo paga?</p>
-                        <BotonesCobro total={p.total} />
+                        <p className="text-[15px] text-slate-500">Al tocarlo queda cobrado y entregado.</p>
+                        <BotonesCobro />
                       </>
                     )}
                   </form>

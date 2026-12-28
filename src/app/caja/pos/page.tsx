@@ -209,7 +209,7 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
       )}
 
       {textoFallo(sp.fallo) && <p className="posx-alerta" role="alert">{textoFallo(sp.fallo)}</p>}
-      {/* La llena el script cuando quedó una venta sin confirmar. */}
+      {/* La llena el script cuando quedó una venta sin guardar. */}
       <div id="posxVolvio" className="posx-alerta" style={{ display: "none" }} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: "" }} />
 
       {/* Navegación entre pantallas del POS */}
@@ -291,17 +291,16 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
             <input type="hidden" name="items" id="posxItems" defaultValue="[]" />
             <input type="hidden" name="descuento" id="posxDescuentoHidden" defaultValue="0" />
             <input type="hidden" name="volver" defaultValue="/caja/pos" />
-            {/* Se elige cómo paga y recién ahí se puede confirmar: nada viene marcado. */}
+            {/* Al tocar cómo paga se guarda, sin otro paso. */}
             <input type="hidden" name="medio" id="posxMedio" defaultValue="" />
             <p className="posx-paga" id="posxPaga">Toca productos para vender</p>
             <div className="posx-medios">
-              <button type="button" data-medio="efectivo" className="posx-medio posx-medio-ef" disabled><i>💵</i>Efectivo</button>
-              <button type="button" data-medio="debito" className="posx-medio posx-medio-tj" disabled><i>💳</i>Tarjeta</button>
-              <button type="button" data-medio="transferencia" className="posx-medio posx-medio-tr" disabled><i>📲</i>Transferencia</button>
+              <button type="submit" data-medio="efectivo" className="posx-medio posx-medio-ef" disabled><i>💵</i>Efectivo</button>
+              <button type="submit" data-medio="debito" className="posx-medio posx-medio-tj" disabled><i>💳</i>Tarjeta</button>
+              <button type="submit" data-medio="transferencia" className="posx-medio posx-medio-tr" disabled><i>📲</i>Transferencia</button>
             </div>
             <input type="hidden" name="clave" id="posxClave" defaultValue="" />
-            <p className="posx-hint">Se guarda recién al tocar Confirmar.</p>
-            <button type="submit" name="confirmado" value="si" className="posx-btn-primary posx-confirmar" id="posxConfirmar" disabled>Elige cómo paga</button>
+            <p className="posx-hint">Al tocarlo, la venta queda guardada.</p>
           </form>
           <button type="button" className="posx-btn-vaciar" id="posxVaciar">Vaciar venta</button>
         </div>
@@ -478,11 +477,13 @@ const POS_SCRIPT = `
     try {
       var v = JSON.parse(localStorage.getItem(GUARDADA) || 'null');
       if (!v || !v.cart || new Date().getTime() - v.en > 43200000 || (data.guardadas || []).indexOf(v.clave) !== -1){ localStorage.removeItem(GUARDADA); return; }
+      var yaHabia = cartKeys().length > 0;
       for (var id in v.cart){ if (byId[id] && v.cart[id].cantidad > 0){ cart[id] = v.cart[id]; } }
       if (cartKeys().length === 0){ return; }
-      clave = v.clave || '';
+      clave = yaHabia ? '' : (v.clave || '');
       var d = document.getElementById('posxDesc'); if (d){ d.value = v.desc || ''; }
       precios(); renderCart();
+      if (form){ form.posxFirma = firmaDe(); } // si le agregan algo, ya es otra venta y lleva otra clave
       var av = document.getElementById('posxVolvio');
       if (av){ av.textContent = 'Quedó una venta sin guardar: ' + fmt(totales().total) + '. Toca Cobrar para guardarla, o Vaciar venta si no va.'; av.style.display = ''; }
     } catch(e){}
@@ -549,21 +550,18 @@ const POS_SCRIPT = `
     }
   }
 
-  // Cómo paga: se marca uno y Confirmar se prende. Sin eso no se vende.
+  // Cómo paga: el que se tocó queda marcado mientras guarda.
   function pintarMedio(){
     var m = document.getElementById('posxMedio').value;
-    var bs = document.getElementsByClassName('posx-medio'); var nombre = '';
+    var bs = document.getElementsByClassName('posx-medio');
     for (var i=0;i<bs.length;i++){
       var es = m !== '' && bs[i].getAttribute('data-medio') === m;
       bs[i].className = bs[i].className.replace(/ posx-medio-on| posx-medio-off/g, '') + (es ? ' posx-medio-on' : (m !== '' ? ' posx-medio-off' : ''));
-      if (es){ nombre = m === 'efectivo' ? 'efectivo' : (m === 'debito' ? 'tarjeta' : 'transferencia'); }
     }
-    var c = document.getElementById('posxConfirmar');
-    c.textContent = nombre ? 'Confirmar ' + fmt(totales().total) + ' en ' + nombre : 'Elige cómo paga';
-    if (nombre){ c.removeAttribute('disabled'); } else { c.setAttribute('disabled','disabled'); }
   }
   function elegirMedio(m){ document.getElementById('posxMedio').value = m; pintarMedio(); }
 
+  function firmaDe(){ return JSON.stringify(itemsParaEnviar()) + totales().desc; }
   function itemsParaEnviar(){
     var keys = cartKeys(); var arr = [];
     for (var i=0;i<keys.length;i++){ var l = cart[keys[i]]; arr.push({ productoId: l.id, cantidad: l.cantidad, precioUnit: l.precioUnit }); }
@@ -598,7 +596,8 @@ const POS_SCRIPT = `
   }
 
   // --- Overlays ---
-  function abrir(id){ var el = document.getElementById(id); if(el){ el.className = 'posx-overlay posx-open'; } }
+  var abiertoEn = 0; // un doble toque en Cobrar no paga
+  function abrir(id){ abiertoEn = new Date().getTime(); var el = document.getElementById(id); if(el){ el.className = 'posx-overlay posx-open'; } }
   function cerrar(id){ var el = document.getElementById(id); if(el){ el.className = 'posx-overlay'; } }
 
   // ===== Eventos =====
@@ -714,7 +713,9 @@ const POS_SCRIPT = `
     mediosCont.addEventListener('click', function(ev){
       var t = ev.target;
       while (t && t !== mediosCont && !(t.getAttribute && t.getAttribute('data-medio'))){ t = t.parentNode; }
-      if (t && t !== mediosCont && !t.disabled){ elegirMedio(t.getAttribute('data-medio')); }
+      if (!t || t === mediosCont || t.disabled){ return; }
+      if (enviando || new Date().getTime() - abiertoEn < 600){ ev.preventDefault(); return; }
+      elegirMedio(t.getAttribute('data-medio'));
     });
   }
 
@@ -726,21 +727,25 @@ const POS_SCRIPT = `
       // Sin productos, o ya se está guardando (doble toque): no se envía.
       if (t.n === 0 || enviando || document.getElementById('posxMedio').value === ''){ ev.preventDefault(); return; }
       // Siempre se manda como un formulario normal y la página vuelve de cero. Si lo tomaba React (en un
-      // teléfono nuevo), la pantalla no se recargaba y desde la segunda venta Confirmar no hacía nada.
+      // teléfono nuevo), la pantalla no se recargaba y desde la segunda venta no se guardaba nada.
       ev.stopPropagation();
+      // Sin lo que manda el servidor no se guardaría: se recarga, y la venta vuelve sola con su aviso.
+      if (!form.querySelector('input[name^="$ACTION"]')){ ev.preventDefault(); anotar(); window.location.reload(); return; }
+      form.setAttribute('action', '/caja/pos'); // al refrescarse la pantalla, React lo deja sin destino
       enviando = true;
       // Misma venta, misma clave: mandada dos veces se anota una.
-      var firma = JSON.stringify(itemsParaEnviar()) + t.desc;
+      var firma = firmaDe();
       if (!clave || form.posxFirma !== firma){ if (form.posxFirma || !clave){ clave = nuevaClave(); } form.posxFirma = firma; }
       document.getElementById('posxClave').value = clave;
       anotar();
+      var paga = document.getElementById('posxPaga'); if (paga){ paga.textContent = 'Guardando\u2026'; }
       document.getElementById('posxItems').value = JSON.stringify(itemsParaEnviar());
       document.getElementById('posxDescuentoHidden').value = String(t.desc);
     });
   }
 
-  // Si no había internet y se vuelve atrás, se puede confirmar de nuevo.
-  window.addEventListener('pageshow', function(ev){ if (ev.persisted){ enviando = false; } });
+  // Si no había internet y se vuelve atrás, se puede tocar de nuevo.
+  window.addEventListener('pageshow', function(ev){ if (ev.persisted){ enviando = false; elegirMedio(''); renderCart(); } });
 
   var hecho = document.getElementById('posxHecho');
   if (hecho){
@@ -752,6 +757,8 @@ const POS_SCRIPT = `
 
   renderCart();
   filtrar();
+  // La recién guardada se borra del teléfono al tiro, sin esperar.
+  try { var g0 = JSON.parse(localStorage.getItem(GUARDADA) || 'null'); if (g0 && (data.guardadas || []).indexOf(g0.clave) !== -1){ localStorage.removeItem(GUARDADA); } } catch(e){}
   setTimeout(recuperar, 700); // cuando la página ya terminó de armarse
 })();
 `;
