@@ -281,7 +281,7 @@ export default function Tienda({
           {p.pronto && <span className="mt-1 inline-block w-fit rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700">⏳ Pronto</span>}
           {!p.pronto && p.disponible && <span className={`mt-1 inline-block w-fit rounded-full px-2 py-0.5 text-[11px] font-bold ${ETIQUETA_DISP[p.disponible].clase}`}>{ETIQUETA_DISP[p.disponible].txt}</span>}
           {(p.descripcion || p.formato) && <p className="mt-0.5 line-clamp-2 text-xs text-choco-2">{p.descripcion || p.formato}</p>}
-          {p.sabores.length > 0 && <p className="mt-0.5 text-[11px] font-semibold text-naranja">{hayDisp === p.sabores.length ? `${p.sabores.length} sabores` : `${hayDisp} de ${p.sabores.length} sabores hoy`}</p>}
+          {p.sabores.length > 0 && <p className="mt-0.5 text-[11px] font-semibold text-naranja">{hayDisp === p.sabores.length ? `${p.sabores.length} ${p.sabores.length === 1 ? "sabor" : "sabores"}` : `${hayDisp} de ${p.sabores.length} sabores hoy`}</p>}
           {!privada && packDe(p) > 1 && <p className="mt-0.5 text-[11px] font-semibold text-choco-2">Pack de {packDe(p)} und · {fmtCLP(precioDe(p))} c/u</p>}
           {!privada && tramosDe(p).length > 1 && <p className="mt-0.5 text-[11px] font-bold text-green-600">💰 Por mayor desde {fmtCLP(tramosDe(p)[tramosDe(p).length - 1].precio)} c/u</p>}
           {pistaNegocio(p) != null && (
