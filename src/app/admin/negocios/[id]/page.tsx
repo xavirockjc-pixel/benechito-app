@@ -10,7 +10,7 @@ import {
   actualizarClasificacion,
 } from "../actions";
 import { registrarDeuda, abonarCuenta, registrarVentaSimple, registrarCobro } from "@/app/vendedor/actions";
-import { generarLinkPortal, generarCodigoDistribuidor, apagarCodigoDistribuidor } from "../actions";
+import { generarLinkPortal, generarCodigoDistribuidor, apagarCodigoDistribuidor, cambiarRedNegocio, cambiarPuntoDistribucion } from "../actions";
 import { MEDIOS_PAGO, medioPagoLabel } from "@/lib/dominio/ventas";
 import { TIPOS_CLIENTE, tipoClienteLabel, canalLabel, COMPRA_TIPOS, compraLabel } from "@/lib/dominio/precios";
 import { fmtCLP } from "@/lib/dominio/pedidos";
@@ -512,6 +512,53 @@ export default async function FichaNegocio({
                 <button className="rounded-full bg-azul px-4 py-2 text-sm font-bold text-white active:scale-95">🔗 Crear link del portal</button>
               </form>
             )}
+          </Card>
+
+          <Card titulo="Red de negocios Benechito">
+            <form action={cambiarRedNegocio} className="space-y-2">
+              <input type="hidden" name="id" value={negocio.id} />
+              {negocio.mostrarEnRed ? (
+                <>
+                  <p className="text-sm text-choco-2">
+                    {negocio.estado === "nuevo" || negocio.estado === "inactivo"
+                      ? "Aceptó aparecer. Se mostrará en benechito.com/red cuando lo saques de Nuevo."
+                      : "✅ Aparece en benechito.com/red (nombre, comuna y dirección)."}
+                  </p>
+                  <button name="mostrar" value="no" className="rounded-full bg-slate-200 px-4 py-2 text-sm font-bold text-slate-700 active:scale-95">Quitar de la Red</button>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm text-choco-2">No aparece en la Red. Actívalo solo si el cliente aceptó salir publicado.</p>
+                  <button name="mostrar" value="si" className="rounded-full bg-azul px-4 py-2 text-sm font-bold text-white active:scale-95">🗺️ Mostrar en la Red</button>
+                </>
+              )}
+            </form>
+          </Card>
+
+          <Card titulo="📦 Punto de distribución">
+            <form action={cambiarPuntoDistribucion} className="space-y-2">
+              <input type="hidden" name="id" value={negocio.id} />
+              {negocio.puntoDistribucion ? (
+                <>
+                  <p className="text-sm text-choco-2">
+                    {!negocio.mostrarEnRed
+                      ? "Está marcado como punto, pero todavía no aceptó aparecer en la Red. Puede aceptarlo en su portal, o márcalo arriba en «Mostrar en la Red» si te dio el permiso a ti."
+                      : negocio.estado === "nuevo" || negocio.estado === "inactivo"
+                        ? "Es punto y aceptó aparecer. Saldrá en la Red cuando lo saques de Nuevo."
+                        : "✅ Sale en benechito.com/red como Punto de distribución, con su WhatsApp. Los negocios que compran poco lo ven en su portal."}
+                  </p>
+                  <button name="punto" value="no" className="rounded-full bg-slate-200 px-4 py-2 text-sm font-bold text-slate-700 active:scale-95">Dejar de ser punto</button>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm text-choco-2">
+                    Un punto de distribución le vende a los negocios que llevan menos de 50 unidades en la ruta (o menos de 500 fuera de ella).
+                    {negocio.tipoCliente !== "distribuidor" && negocio.tipoCliente !== "revendedor" ? " Normalmente es un distribuidor o revendedor." : ""}
+                  </p>
+                  <button name="punto" value="si" className="rounded-full bg-azul px-4 py-2 text-sm font-bold text-white active:scale-95">📦 Marcar como punto de distribución</button>
+                </>
+              )}
+            </form>
           </Card>
 
           <Card titulo="Agregar nota">

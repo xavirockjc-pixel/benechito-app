@@ -94,3 +94,24 @@ export async function guardarDatosFactura(formData: FormData) {
   revalidatePath(`/portal/cliente/${token}`);
   redirect(`/portal/cliente/${token}?factura=ok#factura`);
 }
+
+/** El socio decide si aparece en la Red de negocios Benechito (página pública). */
+export async function cambiarRed(formData: FormData) {
+  const token = txt(formData, "token", 80);
+  const n = await negocioDe(token);
+  if (!n) return;
+  const si = formData.get("mostrar") === "si";
+  await prisma.negocio.update({ where: { id: n.id }, data: { mostrarEnRed: si } });
+  await prisma.actividad.create({ data: { negocioId: n.id, tipo: "datos", descripcion: si ? "Aceptó aparecer en la Red de negocios" : "Pidió no aparecer en la Red de negocios" } }).catch(() => {});
+  if (si) {
+    const punto = await prisma.negocio.findUnique({ where: { id: n.id }, select: { puntoDistribucion: true } });
+    await notificarTelegram(
+      punto?.puntoDistribucion
+        ? `📦 *${n.nombreNegocio}* aceptó aparecer como Punto de distribución en la Red (${n.comuna}).`
+        : `🗺️ *${n.nombreNegocio}* quiere aparecer en la Red de negocios Benechito (${n.comuna}).`,
+    ).catch(() => {});
+  }
+  revalidatePath(`/portal/cliente/${token}`);
+  revalidatePath("/red");
+  redirect(`/portal/cliente/${token}#red`);
+}

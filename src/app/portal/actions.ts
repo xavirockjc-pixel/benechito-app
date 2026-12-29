@@ -52,6 +52,8 @@ export async function registrarNegocioPortal(formData: FormData) {
   const razonSocial = String(formData.get("razonSocial") ?? "").trim().slice(0, 120);
   const giro = String(formData.get("giro") ?? "").trim().slice(0, 120);
   const emailFacturacion = String(formData.get("emailFacturacion") ?? "").trim().slice(0, 120);
+  // Permiso para aparecer en la Red (solo al inscribirse por primera vez; después lo cambia en su portal).
+  const mostrarEnRed = formData.get("mostrarEnRed") === "on";
   const lat = Number(String(formData.get("lat") ?? "").trim());
   const lng = Number(String(formData.get("lng") ?? "").trim());
   const tieneUbic = Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0;
@@ -81,6 +83,7 @@ export async function registrarNegocioPortal(formData: FormData) {
     ...(razonSocial ? { razonSocial } : {}),
     ...(giro ? { giro } : {}),
     ...(emailFacturacion ? { emailFacturacion } : {}),
+    ...(mostrarEnRed ? { mostrarEnRed: true } : {}),
   };
 
   let negocioId: string;

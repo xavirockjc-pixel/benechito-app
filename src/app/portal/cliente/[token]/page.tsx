@@ -7,8 +7,9 @@ import { tarifaDeCliente } from "@/lib/dominio/portal";
 import { imagenDefault } from "@/app/tienda/page";
 import { rutaDeComuna } from "@/lib/dominio/sectores";
 import { fechasVisita, diasDeRuta } from "@/lib/dominio/visitas";
-import { agendarVisita, cancelarVisita, guardarDatosFactura } from "./actions";
+import { agendarVisita, cancelarVisita, guardarDatosFactura, cambiarRed } from "./actions";
 import { preciosRutaDe } from "@/lib/dominio/precios";
+import { minimoDirecto, puntosDistribucionCerca, MIN_DIRECTO_RUTA, MIN_DIRECTO_FUERA } from "@/lib/dominio/puntos-red";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +70,12 @@ export default async function PortalCliente({
   const ccTotal = negocio.ventas.reduce((s, v) => s + Number(v.total), 0);
   const ccPagado = negocio.ventas.reduce((s, v) => s + v.pagos.reduce((a, p) => a + Number(p.monto), 0), 0);
   const ccSaldo = ccTotal - ccPagado;
+
+  // Puntos de distribución: el que es punto ve su invitación; el negocio que compra poco ve los puntos cercanos.
+  const esPunto = negocio.puntoDistribucion;
+  const verCuanto = !esPunto && negocio.tipoCliente !== "distribuidor";
+  const regla = minimoDirecto(negocio.sector || negocio.comuna);
+  const puntosCerca = verCuanto ? await puntosDistribucionCerca(negocio) : [];
 
   const linkPedir = `/tienda?t=${tarifa.codigo}&c=${token}`;
   const waBenechito = whatsappLink(`¡Hola ${marca}! Soy ${negocio.nombreNegocio}. `);
@@ -294,6 +301,39 @@ export default async function PortalCliente({
           </section>
         )}
 
+        {/* Regla por cantidad: poco → punto de distribución cercano; harto → directo a Benechito */}
+        {verCuanto && (
+          <section id="cuanto" className="scroll-mt-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-crema-2">
+            <h2 className="font-display text-lg font-extrabold text-tinta">📦 ¿Cuánto vas a llevar?</h2>
+            <p className="mt-1 text-sm text-choco-2">
+              Te vendemos directo desde <b>{regla.minimo.toLocaleString("es-CL")} unidades</b>
+              {regla.enRuta ? " en tu día de ruta." : " en un día agendado para tu zona."}
+            </p>
+            <p className="mt-1 text-[11px] text-choco-2">
+              En la ruta (San Pedro, Coronel y Lota), desde {MIN_DIRECTO_RUTA}. Fuera de la ruta, desde {MIN_DIRECTO_FUERA.toLocaleString("es-CL")}.
+            </p>
+            <p className="mt-3 text-sm font-bold text-tinta">¿Necesitas menos? Compra en el punto de distribución más cercano:</p>
+            {puntosCerca.length === 0 ? (
+              <p className="mt-1 text-sm text-choco-2">Todavía no hay un punto de distribución en tu zona. Escríbenos y vemos cómo te llega.</p>
+            ) : (
+              <div className="mt-2 space-y-2">
+                {puntosCerca.map((d) => (
+                  <div key={d.id} className="flex items-center justify-between gap-3 rounded-xl bg-azul/5 p-2.5 ring-1 ring-azul/20">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold leading-tight text-tinta">📦 {d.nombre}</p>
+                      <p className="text-[11px] text-choco-2">{d.lugar}{d.km != null ? ` · a ${d.km < 1 ? `${Math.round(d.km * 1000)} m` : `${d.km.toFixed(1)} km`}` : ""}</p>
+                    </div>
+                    {d.whatsapp && (
+                      <a href={`https://wa.me/${d.whatsapp}`} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-full bg-[#25D366] px-3 py-1.5 text-xs font-bold text-white">WhatsApp</a>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            <a href="/red?ver=puntos" className="mt-2 inline-block text-xs font-bold text-azul underline">Ver todos los puntos en la Red Benechito</a>
+          </section>
+        )}
+
         {/* Repetir / pedir de nuevo */}
         <Link href={linkPedir} className="block rounded-2xl border-2 border-dashed border-azul/40 bg-white p-4 text-center text-azul active:scale-[0.98]">
           <p className="font-extrabold">🔁 Volver a pedir</p>
@@ -321,6 +361,37 @@ export default async function PortalCliente({
               <button className="w-full rounded-xl bg-azul py-2.5 text-sm font-extrabold text-white active:scale-95">Guardar datos</button>
             </form>
           </details>
+        </section>
+
+        {/* Red de negocios Benechito */}
+        <section id="red" className="scroll-mt-4 rounded-2xl bg-gradient-to-br from-azul to-[#0f5e9c] p-4 text-white shadow-sm">
+          {esPunto ? (
+            <>
+              <h2 className="font-display text-lg font-extrabold">📦 Eres Punto de distribución Benechito</h2>
+              <p className="mt-0.5 text-xs text-white/85">
+                Si aceptas, te mostramos en benechito.com/red con tu nombre, tu dirección y un botón a tu WhatsApp. Así te encuentran los negocios que compran poco y te piden a ti. No mostramos precios: el precio lo pones tú.
+              </p>
+            </>
+          ) : (
+            <>
+              <h2 className="font-display text-lg font-extrabold">🗺️ Red de negocios Benechito</h2>
+              <p className="mt-0.5 text-xs text-white/85">
+                Te mostramos en benechito.com/red para que los clientes de tu barrio sepan que en tu negocio hay helados Benechito.
+              </p>
+            </>
+          )}
+          <form action={cambiarRed} className="mt-3">
+            <input type="hidden" name="token" value={token} />
+            {negocio.mostrarEnRed ? (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-bold">{["nuevo", "inactivo"].includes(negocio.estado) ? "⏳ Apareces cuando te confirmemos como socio" : "✅ Apareces en la Red"}</span>
+                <button name="mostrar" value="no" className="rounded-full bg-white/20 px-3 py-1.5 text-xs font-bold">No mostrarme</button>
+              </div>
+            ) : (
+              <button name="mostrar" value="si" className="w-full rounded-xl bg-white py-2.5 text-sm font-extrabold text-azul active:scale-95">{esPunto ? "Acepto aparecer como punto" : "Quiero aparecer en la Red"}</button>
+            )}
+          </form>
+          <a href="/red" className="mt-2 block text-center text-xs font-bold text-white/90 underline">Ver la Red de negocios</a>
         </section>
 
         {/* Contacto */}
