@@ -538,20 +538,22 @@ function Cantidades({ p, linea, sumar, poner }: { p: Prod; linea?: { cantidad: n
           </>
         ) : <p className="text-[15px] text-slate-500">Toca cuántos lleva. Después puedes agregar más.</p>}
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        {saltos(p).map((n) => {
+      {/* Las cuatro primeras van en una fila (1, 10, 25 y 50): el 50 se ve sin bajar y no queda bajo la barra de Cobrar. */}
+      <div className="grid grid-cols-12 gap-2">
+        {saltos(p).map((n, i, todas) => {
+          const chica = i < 4 && todas.length > 3;
           const dibujo = imagenCantidad(p.nombre, n), foto = dibujo ? { ...dibujo, recorte: true } : fotoProducto(p.nombre, p.fotoUrl), cada = precioAuto(p, n);
           return (
-            <button key={n} type="button" onClick={() => (n === 1 ? sumar(1) : poner(n))} aria-pressed={linea?.cantidad === n} aria-label={`${miles(n)} ${p.nombre}, ${fmtCLP(cada * n)}`} className="l-cant">
+            <button key={n} type="button" onClick={() => (n === 1 ? sumar(1) : poner(n))} aria-pressed={linea?.cantidad === n} aria-label={`${miles(n)} ${p.nombre}, ${fmtCLP(cada * n)}`} className={`l-cant ${chica ? "col-span-3" : "col-span-4"}`}>
               <span className="grid h-[84px] w-full place-items-center overflow-hidden" style={{ background: foto?.fondo ?? "#d6ecfb" }}>
                 {foto
                   // eslint-disable-next-line @next/next/no-img-element
                   ? <img src={foto.src} alt="" className={foto.recorte ? "h-20 w-full object-contain" : "h-full w-full object-cover"} />
                   : <span className="l-num text-3xl text-[#0f5e9c]">{p.nombre.slice(0, 1)}</span>}
               </span>
-              <span className="px-2 pb-2 pt-1.5 leading-tight">
+              <span className={`pb-2 pt-1.5 leading-tight ${chica ? "px-1.5" : "px-2"}`}>
                 <b className="l-num block text-2xl leading-none">{miles(n)}</b>
-                <b className="l-num mt-1 block text-[17px] text-[#0f5e9c] dark:text-[#8ccbf5]">{fmtCLP(cada * n)}</b>
+                <b className={`l-num mt-1 block ${chica ? "text-[15px]" : "text-[17px]"} text-[#0f5e9c] dark:text-[#8ccbf5]`}>{fmtCLP(cada * n)}</b>
                 {n > 1 && <span className="text-[13px] text-slate-500">a {fmtCLP(cada)}</span>}
               </span>
             </button>

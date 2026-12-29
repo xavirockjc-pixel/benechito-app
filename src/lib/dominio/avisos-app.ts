@@ -56,6 +56,12 @@ export const AVISOS: AvisoApp[] = [
     ],
   },
   {
+    id: "caja-2026-12-bolsa-50", app: "caja", desde: "2026-12-29", titulo: "El 50 ahora está arriba",
+    puntos: [
+      { titulo: "Tú y Yo y paletas", texto: "toca 1, 10, 25 o 50 sin bajar la pantalla." },
+    ],
+  },
+  {
     id: "caja-2026-12-tuyyo-agua", app: "caja", desde: "2026-12-29", titulo: "Llegó el Tú y Yo de agua",
     puntos: [
       { titulo: "Es aparte", texto: "es de limón manzana y tiene su propio precio." },

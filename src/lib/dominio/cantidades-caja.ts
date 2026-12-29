@@ -6,11 +6,11 @@ import { normal } from "./secciones-local";
  * (1, 10, 25, 50, 100… 1.000) y cada cantidad con su propia imagen, no la misma repetida.
  */
 
-/** Las cantidades que se ofrecen, de menor a mayor: donde baja el precio y, en lo que se vende por mayor, hasta 1.000. */
+/** Las cantidades que se ofrecen, de menor a mayor: donde baja el precio, siempre la bolsa de 50 y, en lo que se vende por mayor, hasta 1.000. */
 export function cantidadesDe(escalera: Pick<Escalon, "desde">[]): number[] {
   const tramos = escalera.map((e) => e.desde), tope = Math.max(0, ...tramos);
   if (tope <= 1) return [];
-  return [...new Set([1, ...tramos, ...(tope >= 200 ? [300, 500, 1000] : [])])].sort((a, b) => a - b);
+  return [...new Set([1, ...tramos, ...(tope >= 25 ? [50] : []), ...(tope >= 200 ? [300, 500, 1000] : [])])].sort((a, b) => a - b);
 }
 
 // Las imágenes de /public/cantidades: qué producto es, qué cantidades tienen dibujo y el color de fondo.
