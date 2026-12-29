@@ -8,7 +8,8 @@ import { ROLES_CAJA, ROLES_FULL } from "@/lib/dominio/permisos";
 import { CATALOGO_LOCAL, escalerasCaja } from "@/lib/dominio/catalogo-caja";
 import { nombreCorto } from "@/lib/dominio/compras-local-datos";
 import { crearDocumentoVenta } from "@/lib/facturacion";
-import { descontarVenta, salidasDeStock } from "@/lib/dominio/venta-local";
+import { descontarVenta, repartirTuyYo, salidasDeStock } from "@/lib/dominio/venta-local";
+import { SKUS_TUYYO, TUYYO } from "@/lib/dominio/tuyyo-caja";
 import { CLAVE_VENTA } from "@/lib/dominio/venta-en-curso";
 import { cajasParaAgregar } from "./cajas";
 
@@ -63,7 +64,7 @@ export async function agregarFaltante(_antes: string, formData: FormData): Promi
   const escaleraDe = escalerasCaja(precios);
   const lineas = pedidas.map(({ productoId, cantidad }) => {
     const p = prods.find((x) => x.id === productoId)!, escalera = escaleraDe(p), n = cantidad || 1;
-    return { productoId, cantidad, nombre: p.seccion === "promo" ? p.nombre : nombreCorto(p.nombre, p.formato), peso: ((escalera.filter((e) => n >= e.desde).at(-1) ?? escalera[0])?.precio ?? 0) * n };
+    return { productoId, cantidad, nombre: SKUS_TUYYO.includes(p.sku ?? "") ? TUYYO : p.seccion === "promo" ? p.nombre : nombreCorto(p.nombre, p.formato), peso: ((escalera.filter((e) => n >= e.desde).at(-1) ?? escalera[0])?.precio ?? 0) * n };
   });
   const partes = repartir(monto, lineas.map((l) => l.peso));
   const nombre = lineas.length > 0 ? lineas.map((l) => l.nombre).join(", ") : motivo;
@@ -85,7 +86,7 @@ export async function agregarFaltante(_antes: string, formData: FormData): Promi
     const contadas = lineas.filter((l) => l.cantidad > 0);
     if (contadas.length > 0) {
       // Lo que se contó después de esa venta ya la trae descontada: no se baja dos veces.
-      const salen = await salidasDeStock(tx, contadas.map((l) => ({ productoId: l.productoId, cantidad: l.cantidad })));
+      const salen = await salidasDeStock(tx, await repartirTuyYo(tx, caja.ubicacionId, contadas.map((l) => ({ productoId: l.productoId, cantidad: l.cantidad }))));
       const contados = await tx.stock.findMany({ where: { ubicacionId: caja.ubicacionId, productoId: { in: salen.map((s) => s.productoId) }, contadoEn: { gt: fecha } }, select: { productoId: true } });
       const bajan = salen.filter((s) => !contados.some((c) => c.productoId === s.productoId));
       if (bajan.length > 0) await descontarVenta(tx, { ventaId: v.id, ubicacionId: caja.ubicacionId, lineas: bajan, fecha });

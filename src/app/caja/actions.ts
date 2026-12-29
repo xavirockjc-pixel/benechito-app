@@ -12,7 +12,8 @@ import { borrarCookieSesion, usuarioActual } from "@/lib/auth";
 import { ROLES_CAJA, ROLES_FULL } from "@/lib/dominio/permisos";
 import { MEDIOS_PAGO, documentoLegacy } from "@/lib/dominio/ventas";
 import { clienteDeFactura, leerDatosFactura } from "@/lib/dominio/facturas";
-import { descontarVenta } from "@/lib/dominio/venta-local";
+import { descontarVenta, repartirTuyYo } from "@/lib/dominio/venta-local";
+import { SKUS_TUYYO, TUYYO, esTuyYo, grupoTuyYo } from "@/lib/dominio/tuyyo-caja";
 import { CLAVE_VENTA, type FalloVenta } from "@/lib/dominio/venta-en-curso";
 import { datosCierre, guardarCierreSesion, quedoUltimoCierre, cierreSinContar } from "@/lib/dominio/caja-local";
 
@@ -194,9 +195,12 @@ export async function venderCaja(formData: FormData): Promise<FalloVenta | void>
   });
 
   // Una promo descuenta lo que trae (30 Tú y Yo), no "1 promo".
-  await descontarVenta(prisma, { ventaId: venta.id, ubicacionId: sesion.ubicacionId, lineas: items });
+  await descontarVenta(prisma, { ventaId: venta.id, ubicacionId: sesion.ubicacionId, lineas: await repartirTuyYo(prisma, sesion.ubicacionId, items) });
 
-  await crearDocumentoVenta({ ventaId: venta.id, negocioId: cliente.id, tipo: tipoDoc, total, items, ...(factura ? { factura: { ...factura, pedidaPor: (await usuarioActual())?.nombre } } : {}) });
+  // El Tú y Yo se anota sin decir de qué tipo era: no se sabe, y así no cuenta como surtido.
+  const unTuyYo = grupoTuyYo(await prisma.producto.findMany({ where: { sku: { in: SKUS_TUYYO }, activo: true }, select: { id: true, nombre: true, sku: true, seccion: true } }))?.base.id;
+  const conNombre = items.map((i) => (i.productoId === unTuyYo ? { ...i, nombre: TUYYO } : i));
+  await crearDocumentoVenta({ ventaId: venta.id, negocioId: cliente.id, tipo: tipoDoc, total, items: conNombre, ...(factura ? { factura: { ...factura, pedidaPor: (await usuarioActual())?.nombre } } : {}) });
 
   revalidatePath("/caja");
   // El POS de la máquina del local vuelve directo a vender, con el aviso verde de
@@ -290,7 +294,8 @@ export async function agregarProductoCaja(formData: FormData) {
 
   // Si ya está, no se repite: se avisa y se abre su sección.
   const iguales = await prisma.producto.findMany({ where: CATALOGO_LOCAL, select: { id: true, nombre: true, formato: true, linea: true, categoria: true, seccion: true, seccionCaja: true, ocultoCaja: true, publicarTienda: true, tiendaPronto: true } });
-  const ya = iguales.find((p) => normal(nombreCorto(p.nombre, p.formato)) === normal(nombreCorto(nombre, texto("formato"))));
+  const ya = iguales.find((p) => normal(nombreCorto(p.nombre, p.formato)) === normal(nombreCorto(nombre, texto("formato"))) && !esTuyYo(p.nombre))
+    ?? (esTuyYo(nombre) ? iguales.find((p) => vendeLaPagina(p) && esTuyYo(p.nombre)) : undefined);
   if (ya?.ocultoCaja && !vendeLaPagina(ya)) {
     await prisma.producto.update({ where: { id: ya.id }, data: { ocultoCaja: false } });
     refrescarProductos();

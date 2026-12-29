@@ -12,6 +12,8 @@ export type AvisoApp = {
   app: AppConAviso;
   /** Día en que empieza a salir (AAAA-MM-DD). Deja de salir solo a los 60 días. */
   desde: string;
+  /** Código de un producto: el aviso espera hasta que ese producto esté en venta. */
+  cuandoHaya?: string;
   titulo: string;
   puntos: { titulo: string; texto: string }[];
 };
@@ -56,16 +58,18 @@ export const AVISOS: AvisoApp[] = [
     ],
   },
   {
-    id: "caja-2026-12-bolsa-50", app: "caja", desde: "2026-12-29", titulo: "El 50 ahora está arriba",
+    id: "caja-2026-12-un-tuyyo", app: "caja", desde: "2026-12-29", titulo: "Ahora hay un solo Tú y Yo",
     puntos: [
-      { titulo: "Tú y Yo y paletas", texto: "toca 1, 10, 25 o 50 sin bajar la pantalla." },
+      { titulo: "Surtido o tradicional", texto: "es el mismo botón y el mismo precio." },
+      { titulo: "Toca el producto", texto: "se abren 1, 10, 25, 50 y más. Al lado sumas los que falten." },
+      { titulo: "Marca todo lo que llevan", texto: "el precio baja solo: 60 salen al precio de 50." },
     ],
   },
   {
-    id: "caja-2026-12-tuyyo-agua", app: "caja", desde: "2026-12-29", titulo: "Llegó el Tú y Yo de agua",
+    id: "caja-2026-12-tuyyo-agua", app: "caja", desde: "2026-12-29", cuandoHaya: "HEL-tu-y-yo-agua", titulo: "Llegó el Tú y Yo de agua",
     puntos: [
       { titulo: "Es aparte", texto: "es de limón manzana y tiene su propio precio." },
-      { titulo: "Al dictar", texto: "di tú y yo de agua. Si dices solo tú y yo, eliges cuál es." },
+      { titulo: "Al dictar", texto: "di tú y yo de agua. Solo tú y yo es el de siempre." },
     ],
   },
 ];

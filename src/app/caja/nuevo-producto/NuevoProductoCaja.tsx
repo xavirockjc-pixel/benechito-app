@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import BotonEnviar from "@/app/_shared/BotonEnviar";
 import { comoSeOye, leerProducto } from "@/lib/dominio/voz-local";
 import { SECCIONES_PRODUCTO, normal, seccionPorNombre } from "@/lib/dominio/secciones-local";
+import { esTuyYo } from "@/lib/dominio/tuyyo-caja";
 import { agregarProductoCaja } from "../actions";
 import { useDictado } from "../useDictado";
 import { Microfono } from "../DictarVenta";
@@ -20,7 +21,7 @@ export default function NuevoProductoCaja({ inicial, existentes, quitados }: { i
   const camRef = useRef<HTMLInputElement>(null), galRef = useRef<HTMLInputElement>(null);
   const seccion = elegida || seccionPorNombre(nombre) || "";
   // "Tuyo" es Tú y Yo: ya está, con su precio por cantidad. Creado aparte se cobraría siempre a un solo precio.
-  const repetido = existentes.includes(normal(nombre)) || existentes.includes(comoSeOye(normal(nombre))) || (comoSeOye(normal(nombre)) === "tu y yo" && existentes.some((x) => x.startsWith("tu y yo")));
+  const repetido = existentes.includes(normal(nombre)) || existentes.includes(comoSeOye(normal(nombre))) || (esTuyYo(nombre) && existentes.some(esTuyYo));
   const vuelve = quitados.includes(normal(nombre)); // ya existía y lo habían quitado: se devuelve tal como estaba
   const falta = vuelve ? "" : !nombre.trim() ? "Falta el nombre" : repetido ? "Ese producto ya está" : !Number(precio) ? "Falta el precio" : !seccion ? "Falta la sección" : "";
 

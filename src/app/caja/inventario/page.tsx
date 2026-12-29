@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { CATALOGO_LOCAL, vendeLaPagina } from "@/lib/dominio/catalogo-caja";
+import { TUYYO, grupoTuyYo } from "@/lib/dominio/tuyyo-caja";
 import { nombreCorto } from "@/lib/dominio/compras-local-datos";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { afichePromo, fotoDeCaja, fotoProducto } from "@/lib/dominio/fotos-producto";
@@ -27,6 +28,8 @@ export default async function ProductosLocal({ searchParams }: { searchParams: P
   const stockDe = new Map(stockSala.map((s) => [s.productoId, s.cantidad]));
   const precioDe = new Map(precios.map((p) => [p.productoId, Number(p.precio)]));
   const quitados = productos.filter((p) => p.ocultoCaja && !vendeLaPagina(p)), visibles = productos.filter((p) => !quitados.includes(p));
+
+  const tuyyo = grupoTuyYo(visibles), seJunta = (id: string) => Boolean(tuyyo && tuyyo.otros.length > 0 && [tuyyo.base, ...tuyyo.otros].some((p) => p.id === id));
 
   // En las mismas secciones que se ven al vender.
   const secciones = SECCIONES.map((s) => ({ ...s, items: visibles.filter((p) => seccionDe(p) === s.id) })).filter((s) => s.items.length > 0);
@@ -64,7 +67,7 @@ export default async function ProductosLocal({ searchParams }: { searchParams: P
                     {promo ? <span className="min-w-0 flex-1 font-bold leading-tight">{corto}{vendeLaPagina(p) && <span className="block text-sm font-normal text-slate-500">En la página</span>}</span> : (
                       <div className="min-w-0 flex-1">
                         <span className="block font-bold leading-tight">{corto}</span>
-                        <span className="text-sm text-slate-500">{stock > 0 ? `Quedan ${stock.toLocaleString("es-CL")}` : "No queda"}{precio != null && `, a ${fmtCLP(precio)}`}{vendeLaPagina(p) && <span className="block">En la página</span>}</span>
+                        <span className="text-sm text-slate-500">{stock > 0 ? `Quedan ${stock.toLocaleString("es-CL")}` : "No queda"}{precio != null && `, a ${fmtCLP(precio)}`}{vendeLaPagina(p) && <span className="block">En la página</span>}{seJunta(p.id) && <span className="block">Al vender sale como {TUYYO}</span>}</span>
                         <Link href={`/caja/inventario/${p.id}`} aria-label={`Cambiar ${corto}`} className="block w-fit py-1.5 font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Cambiar</Link>
                       </div>
                     )}

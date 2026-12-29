@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { PRODUCTOS_LOCAL, SE_VE_EN_CAJA, escalerasCaja } from "@/lib/dominio/catalogo-caja";
 import { ES_PROMO_LOCAL } from "@/lib/dominio/promos-local";
+import { juntarTuyYo } from "@/lib/dominio/tuyyo-caja";
 import { nombreCorto } from "@/lib/dominio/compras-local-datos";
 import { promosQueAlcanzan } from "@/lib/dominio/venta-local";
 import { leerComponentes } from "@/lib/sabores-eleccion";
@@ -28,8 +29,10 @@ export default async function PromosPage({ searchParams }: { searchParams: Promi
   const escaleraDe = escalerasCaja(precios), stockDe = new Map(stock.map((s) => [s.productoId, s.cantidad]));
   const todos = await prisma.producto.findMany({ where: PRODUCTOS_LOCAL, select: { id: true, sku: true } });
   const idDe = new Map(todos.flatMap((p) => (p.sku ? [[p.sku, p.id] as const] : []))), porSku = new Map(todos.flatMap((p) => (p.sku ? [[p.sku, stockDe.get(p.id) ?? 0] as const] : [])));
-  const productos = prods.map((p) => ({ id: p.id, nombre: nombreCorto(p.nombre, p.formato), seccion: seccionDe(p), precio: escaleraDe(p)[0]?.precio ?? 0 }));
-  const enCambio = promos.find((p) => p.id === sp.cambiar);
+  // Un solo Tú y Yo para elegir. Si la promo que se cambia trae otro, ese sigue a la vista.
+  const enCambio = promos.find((p) => p.id === sp.cambiar), suyos = leerComponentes(enCambio?.componentesPromo ?? null).map((c) => c.sku);
+  const unTuyYo = juntarTuyYo(prods, stockDe).prods, ofrece = [...unTuyYo, ...prods.filter((p) => p.sku && suyos.includes(p.sku) && !unTuyYo.some((x) => x.id === p.id))];
+  const productos = ofrece.map((p) => ({ id: p.id, nombre: nombreCorto(p.nombre, p.formato), seccion: seccionDe(p), precio: escaleraDe(p)[0]?.precio ?? 0 }));
 
   return (
     <div className="mx-auto max-w-md space-y-4">

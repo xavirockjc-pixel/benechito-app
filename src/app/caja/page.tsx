@@ -13,6 +13,7 @@ import AbrirCajaVecinaForm from "./vecina/AbrirCajaVecinaForm";
 import { pagoDelTurno } from "@/lib/dominio/caja-turno";
 import BotonEnviar from "@/app/_shared/BotonEnviar";
 import { SE_VE_EN_CAJA, escalerasCaja } from "@/lib/dominio/catalogo-caja";
+import { TUYYO, juntarTuyYo } from "@/lib/dominio/tuyyo-caja";
 import { promosQueAlcanzan } from "@/lib/dominio/venta-local";
 import { leerComponentes } from "@/lib/sabores-eleccion";
 import { fotoDeCaja, fotoProducto } from "@/lib/dominio/fotos-producto";
@@ -89,7 +90,9 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
   const stockDe = new Map(stockSala.map((s) => [s.productoId, s.cantidad]));
   const stockPorSku = new Map(prods.flatMap((p) => (p.sku ? [[p.sku, stockDe.get(p.id) ?? 0] as const] : [])));
 
-  const productos = prods.map((p) => {
+  // Un solo Tú y Yo, con lo que queda de todos. Las promos siguen mirando el stock de cada uno.
+  const venta = juntarTuyYo(prods, stockDe);
+  const productos = venta.prods.map((p) => {
     const promo = p.seccion === "promo";
     return {
       id: p.id,
@@ -99,7 +102,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
       seccion: seccionDe(p),
       escalera: escaleraDe(p),
       // De una promo se muestra cuántas alcanzan con lo que trae.
-      stock: promosQueAlcanzan(p.componentesPromo, stockPorSku) ?? stockDe.get(p.id) ?? 0,
+      stock: promosQueAlcanzan(p.componentesPromo, stockPorSku) ?? venta.stockDe.get(p.id) ?? 0,
       fotoUrl: fotoDeCaja(p),
       // Una promo del local no tiene afiche: muestra lo que trae.
       trae: promo ? leerComponentes(p.componentesPromo)[0]?.nombre : undefined,
@@ -134,8 +137,8 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
   const porProducto = new Map<string, ProdVendido>();
   for (const v of ventas) {
     for (const it of v.items) {
-      const key = it.productoId ?? it.nombre;
-      const nombreLimpio = it.producto?.nombre ?? it.nombre;
+      const junto = it.nombre === TUYYO, key = junto ? TUYYO : it.productoId ?? it.nombre;
+      const nombreLimpio = junto ? TUYYO : it.producto?.nombre ?? it.nombre;
       const row = porProducto.get(key) ?? { nombre: nombreLimpio, fotoUrl: it.producto ? fotoDeCaja(it.producto) : null, cantidad: 0, total: 0, precios: new Set<number>() };
       row.cantidad += it.cantidad;
       row.total += it.cantidad * Number(it.precioUnit);
@@ -221,7 +224,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
                           {v.items.map((it) => (
                             <li key={it.id} className="flex items-center gap-2">
                               <ProdFoto fotoUrl={it.producto ? fotoDeCaja(it.producto) : null} nombre={it.producto?.nombre ?? it.nombre} small />
-                              <span className="min-w-0 flex-1 truncate">{it.producto?.nombre ?? it.nombre}</span>
+                              <span className="min-w-0 flex-1 truncate">{it.nombre === TUYYO ? TUYYO : it.producto?.nombre ?? it.nombre}</span>
                               <span className="shrink-0 text-sm text-slate-500">{it.cantidad} × {fmtCLP(Number(it.precioUnit))}</span>
                             </li>
                           ))}

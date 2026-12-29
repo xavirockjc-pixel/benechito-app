@@ -1,5 +1,6 @@
 import { cantidadesDe, familiaDe, ordenCaja } from "@/lib/dominio/cantidades-caja";
 import { SE_VE_EN_CAJA, escalerasCaja, CANAL_CAJA } from "@/lib/dominio/catalogo-caja";
+import { TUYYO, juntarTuyYo } from "@/lib/dominio/tuyyo-caja";
 import { SECCIONES, seccionDe, seccionPorId } from "@/lib/dominio/secciones-local";
 import { prisma } from "@/lib/prisma";
 import { fmtCLP } from "@/lib/dominio/pedidos";
@@ -142,7 +143,9 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
     const local = escaleraDe(p).map((e): [number, number] => [e.desde, e.precio]);
     return Object.fromEntries(listas.map((l) => [l.id, l.id === listaSalaId ? local : deLista.get(`${p.id} ${l.id}`) ?? local]));
   };
-  const productos: ProdPOS[] = prods.map((p) => {
+  // Un solo Tú y Yo, igual que en la Caja.
+  const venta = juntarTuyYo(prods, stockDe);
+  const productos: ProdPOS[] = venta.prods.map((p) => {
     const promo = p.seccion === "promo";
     return {
       id: p.id,
@@ -152,7 +155,7 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
       precios: preciosDe(p),
       cantidades: promo ? [] : cantidadesDe(escaleraDe(p)),
       // De una promo se muestra cuántas alcanzan con lo que trae.
-      stock: promosQueAlcanzan(p.componentesPromo, stockPorSku) ?? stockDe.get(p.id) ?? 0,
+      stock: promosQueAlcanzan(p.componentesPromo, stockPorSku) ?? venta.stockDe.get(p.id) ?? 0,
     };
   }).sort((a, b) => Number(b.linea === PROMOS) - Number(a.linea === PROMOS) || ordenCaja(a, b));
 
@@ -243,7 +246,7 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
             className="posx-pbtn"
             data-id={p.id}
             data-linea={p.linea}
-            data-buscar={p.nombre.toLowerCase() + (/t[uú] y yo/i.test(p.nombre) ? (/agua/i.test(p.nombre) ? " tuyo limón manzana" : " tuyo") : "")}
+            data-buscar={p.nombre.toLowerCase() + (/t[uú] y yo/i.test(p.nombre) ? (p.nombre === TUYYO ? " tuyo surtido tradicional" : /agua/i.test(p.nombre) ? " tuyo limón manzana" : " tuyo") : "")}
             data-precio={precioInicial(p)}
           >
             <span className="posx-pcant">0</span>

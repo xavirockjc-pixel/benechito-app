@@ -91,6 +91,11 @@ export const comoSeOye = (s: string) => s.replace(/\b(?:tuyos?|tu (?:(?:y|i|e|ll
 const SINONIMOS: Record<string, string> = { bote: "bacha", balde: "bacha", tarro: "bacha", gaseosa: "bebida", refresco: "bebida", oferta: "promo", promocion: "promo", promocione: "promo" };
 /** El Tú y Yo de agua también se pide por su sabor: "un tú y yo de limón manzana". A secas, "limón" puede ser una paleta. */
 const SABOR_TUYYO_AGUA = new Set(["limon", "manzana", "centella"]);
+/** En la Caja hay un solo Tú y Yo: "surtido", "tradicional" o "de leche" es el mismo. */
+const TIPO_TUYYO = new Set(["surtido", "tradicional", "leche", "vainilla", "chocolate", "sabor", "sabore", "color", "colore"]);
+const SOLO_TIPO = new Set(["surtido", "tradicional"]); // "diez surtidos" también es él, si nada más se llama así
+const sinTipo = (pal: string[], uno: boolean, otro: (w: string) => boolean) => uno && pal.length > 0 && pal.every((w) => SOLO_TIPO.has(raiz(w)) && !otro(w)) ? ["tuyyo"]
+  : uno && pal.some((w) => raiz(w) === "tuyyo") && !pal.includes("agua") && !pal.some((w) => SABOR_TUYYO_AGUA.has(raiz(w))) ? pal.filter((w) => !TIPO_TUYYO.has(raiz(w))) : pal;
 const conSabor = (pal: string[], hayDeAgua: boolean) =>
   hayDeAgua && pal.some((w) => raiz(w) === "tuyyo") && pal.some((w) => SABOR_TUYYO_AGUA.has(raiz(w))) ? [...pal.filter((w) => !SABOR_TUYYO_AGUA.has(raiz(w)) && w !== "agua"), "agua"] : pal;
 const paresDe = (nombre: string) => normal(nombre).match(/\b[a-z]+ y [a-z]+\b/g) ?? [];
@@ -128,8 +133,9 @@ export function interpretarVenta(texto: string, productos: ProdDictado[]): Dicta
 
   const r: Dictado = { grupos: [], lineas: [], dudas: [], faltan: [] };
   const deAgua = (p: { pal: string[] }) => p.pal.includes("tuyyo") && p.pal.includes("agua"), hayDeAgua = prods.some(deAgua);
+  const unTuyYo = prods.some((p) => p.pal.join() === "tuyyo");
   for (const { n, pal: dichas0, resta } of ordenes) {
-    const pal = conSabor(dichas0, hayDeAgua);
+    const pal = sinTipo(conSabor(dichas0, hayDeAgua), unTuyYo, conocida);
     const cuantos = Math.min(Math.max(n ?? 1, 0), 100_000) * (resta ? -1 : 1);
     if (cuantos === 0) continue;
     const puntos = prods.map((p) => {
@@ -172,7 +178,7 @@ export function buscarProductos<T extends ProdDictado>(texto: string, productos:
   if (!q) return [];
   const pares = new Set(productos.flatMap((p) => paresDe(p.nombre)));
   const de = (p: T) => pegar(normal(p.nombre), pares).split(" ");
-  const pal = conSabor(pegar(q, pares).split(" ").filter((w, i, todas) => w && (todas.length === 1 || !RELLENO.has(w))), productos.some((p) => de(p).includes("tuyyo") && de(p).includes("agua")));
+  const pal = sinTipo(conSabor(pegar(q, pares).split(" ").filter((w, i, todas) => w && (todas.length === 1 || !RELLENO.has(w))), productos.some((p) => de(p).includes("tuyyo") && de(p).includes("agua"))), productos.some((p) => de(p).join() === "tuyyo"), (w) => productos.some((p) => de(p).some((x) => calza(w, x))));
   const directos = productos.filter((p) => normal(p.nombre).includes(q) || (pal.length > 0 && pal.every((w) => de(p).some((x) => x.startsWith(w) || calza(w, x)))));
   if (directos.length > 0) return directos;
   const seccion = SECCIONES.find((x) => raiz(normal(x.nombre)) === raiz(q));

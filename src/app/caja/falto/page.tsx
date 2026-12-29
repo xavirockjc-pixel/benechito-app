@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { medioPagoLabel } from "@/lib/dominio/ventas";
 import { SE_VE_EN_CAJA, escalerasCaja } from "@/lib/dominio/catalogo-caja";
+import { juntarTuyYo } from "@/lib/dominio/tuyyo-caja";
 import { nombreCorto } from "@/lib/dominio/compras-local-datos";
 import { seccionDe } from "@/lib/dominio/secciones-local";
 import { resumenCajaLocal } from "@/lib/dominio/caja-local-resumen";
@@ -33,7 +34,7 @@ export default async function FaltoPage({ searchParams }: { searchParams: Promis
   ]);
   const escaleraDe = escalerasCaja(precios), r = resumenCajaLocal(caja.sesion, ventas, movimientos);
   const agregadas = ventas.filter((v) => v.etiqueta === "faltaba"), lista = agregadas.find((v) => v.id === sp.listo);
-  const productos = prods.map((p) => ({ id: p.id, nombre: p.seccion === "promo" ? p.nombre : nombreCorto(p.nombre, p.formato), seccion: seccionDe(p), escalera: escaleraDe(p).map((e) => ({ desde: e.desde, precio: e.precio })) }));
+  const productos = juntarTuyYo(prods, new Map()).prods.map((p) => ({ id: p.id, nombre: p.seccion === "promo" ? p.nombre : nombreCorto(p.nombre, p.formato), seccion: seccionDe(p), escalera: escaleraDe(p).map((e) => ({ desde: e.desde, precio: e.precio })) }));
 
   return (
     <div className="mx-auto max-w-md space-y-4">

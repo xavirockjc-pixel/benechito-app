@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { TIPOS_DOCUMENTO, tipoDocumentoLabel } from "@/lib/dominio/ventas";
 import DatosFactura from "@/app/_shared/facturas/DatosFactura";
@@ -85,7 +85,7 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   const [ultima, setUltima] = useState(vendido);
   if (vendido && vendido !== ultima) {
     setUltima(vendido); setCart({}); setDescuento(""); setMotivoDesc(""); setCliente(null); setQCliente(""); setNuevoCliente(false);
-    setTipoDoc("boleta"); setSeccion(""); setQuery(""); setYaEligio(false); setDictado(null); setEditando(""); setAbrirExtras(false);
+    setTipoDoc("boleta"); setSeccion(""); setProducto(""); setQuery(""); setYaEligio(false); setDictado(null); setEditando(""); setAbrirExtras(false);
     setSello({ firma: "", clave: "" }); setFallo(""); setVolvio(false);
   }
   useEffect(() => { if (ultima) window.scrollTo({ top: 0 }); }, [ultima]);
@@ -202,7 +202,9 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   // Lo que se vende por cantidad muestra sus cantidades; lo demás, como siempre, de a uno.
   const porCantidad = (abierta?.productos ?? []).filter((p) => !p.promo && saltos(p).length > 1);
   const deAUno = (abierta?.productos ?? []).filter((p) => !porCantidad.includes(p));
-  const elegido = porCantidad.find((p) => p.id === producto) ?? porCantidad[0];
+  // Un recuadro por producto: al tocarlo se abren sus cantidades justo debajo, y al tocarlo de nuevo se cierran.
+  const abierto = porCantidad.findIndex((p) => p.id === producto), elegido = porCantidad[abierto];
+  const finFila = Math.min(porCantidad.length - 1, Math.floor(abierto / 3) * 3 + 2);
 
   // Líneas: precio unitario automático por cantidad (o el forzado a mano).
   const lineas = Object.entries(cart).filter(([id]) => porId.has(id)).map(([id, it]) => {
@@ -289,12 +291,20 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
         ) : abierta && (
           <section aria-label={abierta.nombre} className="space-y-4">
             <h2 className="sr-only">{abierta.nombre}</h2>
-            {porCantidad.length > 1 && (
+            {porCantidad.length > 0 && (
               <div role="group" aria-label="Productos" className="grid grid-cols-3 gap-2">
-                {porCantidad.map((p) => <Elegir key={p.id} p={p} van={cart[p.id]?.cantidad} activo={p.id === elegido?.id} tocar={() => setProducto(p.id)} />)}
+                {porCantidad.map((p, i) => (
+                  <Fragment key={p.id}>
+                    <Elegir p={p} van={cart[p.id]?.cantidad} activo={p.id === elegido?.id} tocar={() => setProducto((x) => (x === p.id ? "" : p.id))} />
+                    {elegido && i === finFila && (
+                      <div className="col-span-3 rounded-[20px] border-2 border-[#1479c4] p-3">
+                        <Cantidades key={elegido.id} p={elegido} linea={lineas.find((l) => l.productoId === elegido.id)} sumar={(n) => add(elegido.id, n)} poner={(n) => (cart[elegido.id] ? setCantidad(elegido.id, n) : add(elegido.id, n))} />
+                      </div>
+                    )}
+                  </Fragment>
+                ))}
               </div>
             )}
-            {elegido && <Cantidades key={elegido.id} p={elegido} linea={lineas.find((l) => l.productoId === elegido.id)} sumar={(n) => add(elegido.id, n)} poner={(n) => (cart[elegido.id] ? setCantidad(elegido.id, n) : add(elegido.id, n))} />}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {deAUno.map((p) => p.promo
               ? <Afiche key={p.id} p={p} van={cart[p.id]?.cantidad} tocar={() => add(p.id)} menos={() => add(p.id, -1)} />
@@ -496,9 +506,11 @@ function Afiche({ p, van, tocar, menos }: { p: Prod; van?: number; tocar: () => 
 
 /** Un producto que se vende por cantidad, en chico: al tocarlo se ven sus cantidades. */
 function Elegir({ p, van, activo, tocar }: { p: Prod; van?: number; activo: boolean; tocar: () => void }) {
-  const foto = fotoGrupo(p);
+  const foto = fotoGrupo(p), ref = useRef<HTMLButtonElement>(null);
+  // Al abrirlo sube hasta arriba: así sus cantidades se ven completas y no quedan bajo la barra de Cobrar.
+  useEffect(() => { if (activo) ref.current?.scrollIntoView({ block: "start", behavior: "smooth" }); }, [activo]);
   return (
-    <button type="button" onClick={tocar} aria-pressed={activo} className="l-elegir">
+    <button ref={ref} type="button" onClick={tocar} aria-pressed={activo} aria-expanded={activo} className="l-elegir scroll-mt-[124px]">
       <span className="grid h-12 w-full place-items-center overflow-hidden rounded-xl" style={{ background: foto?.fondo ?? "#d6ecfb" }}>
         {foto
           // eslint-disable-next-line @next/next/no-img-element
@@ -545,10 +557,10 @@ function Cantidades({ p, linea, sumar, poner }: { p: Prod; linea?: { cantidad: n
           const dibujo = imagenCantidad(p.nombre, n), foto = dibujo ? { ...dibujo, recorte: true } : fotoProducto(p.nombre, p.fotoUrl), cada = precioAuto(p, n);
           return (
             <button key={n} type="button" onClick={() => (n === 1 ? sumar(1) : poner(n))} aria-pressed={linea?.cantidad === n} aria-label={`${miles(n)} ${p.nombre}, ${fmtCLP(cada * n)}`} className={`l-cant ${chica ? "col-span-3" : "col-span-4"}`}>
-              <span className="grid h-[84px] w-full place-items-center overflow-hidden" style={{ background: foto?.fondo ?? "#d6ecfb" }}>
+              <span className="grid h-[72px] w-full place-items-center overflow-hidden" style={{ background: foto?.fondo ?? "#d6ecfb" }}>
                 {foto
                   // eslint-disable-next-line @next/next/no-img-element
-                  ? <img src={foto.src} alt="" className={foto.recorte ? "h-20 w-full object-contain" : "h-full w-full object-cover"} />
+                  ? <img src={foto.src} alt="" className={foto.recorte ? "h-[68px] w-full object-contain" : "h-full w-full object-cover"} />
                   : <span className="l-num text-3xl text-[#0f5e9c]">{p.nombre.slice(0, 1)}</span>}
               </span>
               <span className={`pb-2 pt-1.5 leading-tight ${chica ? "px-1.5" : "px-2"}`}>

@@ -4,6 +4,8 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { leerComponentes } from "@/lib/sabores-eleccion";
 import { leerAjuste } from "./pedidosya-datos";
+import { CATALOGO_LOCAL } from "./catalogo-caja";
+import { SKUS_TUYYO, grupoTuyYo, repartirSalida } from "./tuyyo-caja";
 
 type Cliente = Prisma.TransactionClient | typeof prisma;
 type Linea = { productoId: string; cantidad: number };
@@ -32,6 +34,20 @@ export async function salidasDeStock(db: Cliente, lineas: Linea[]): Promise<Line
     else trae.forEach((c, i) => sumar(ids[i]!, c.und * l.cantidad));
   }
   return [...sale].map(([productoId, cantidad]) => ({ productoId, cantidad }));
+}
+
+/**
+ * En la Caja se vende un solo Tú y Yo, pero el stock sigue contado por surtido y tradicional: al vender sale del
+ * surtido y, si no alcanza, del otro. Así el total siempre calza y ninguno queda bajo cero mientras haya del otro.
+ */
+export async function repartirTuyYo(db: Cliente, ubicacionId: string, lineas: Linea[]): Promise<Linea[]> {
+  const bases = await db.producto.findMany({ where: { sku: { in: SKUS_TUYYO }, id: { in: lineas.map((l) => l.productoId) } }, select: { id: true } });
+  if (bases.length === 0) return lineas;
+  const g = grupoTuyYo(await db.producto.findMany({ where: CATALOGO_LOCAL, select: { id: true, nombre: true, sku: true, formato: true, seccion: true }, orderBy: { nombre: "asc" } }));
+  if (!g || !bases.some((b) => b.id === g.base.id)) return lineas;
+  const stock = await db.stock.findMany({ where: { ubicacionId, productoId: { in: g.sueltos.map((p) => p.id) } }, select: { productoId: true, cantidad: true } });
+  const hay = g.sueltos.map((p) => ({ id: p.id, cantidad: stock.find((s) => s.productoId === p.id)?.cantidad ?? 0 }));
+  return lineas.flatMap((l) => (l.productoId === g.base.id ? repartirSalida(hay, l.cantidad) : [l]));
 }
 
 /** Descuenta del stock lo vendido y deja el movimiento con la venta (así, al anular, vuelve). */
