@@ -1,13 +1,22 @@
 "use client";
 
+import { useEffect } from "react";
 import { interpretarVenta, type Dictado, type ProdDictado } from "@/lib/dominio/voz-local";
 import { useDictado } from "./useDictado";
 
-/** El botón de dictar y lo que va oyendo. Lo que entendió lo muestra la Caja, con las fotos de los productos. */
-export default function DictarVenta({ productos, alPartir, alEntender, children }: {
-  productos: ProdDictado[]; alPartir: () => void; alEntender: (d: Dictado) => void; children: React.ReactNode;
+/**
+ * El botón de dictar y lo que va oyendo. Se dictan varios seguidos, con pausas, hasta tocar Listo o Cobrar.
+ * Lo que entendió lo muestra la Caja, con las fotos de los productos.
+ */
+export default function DictarVenta({ productos, alPartir, alEntender, van, cobrando, children }: {
+  productos: ProdDictado[]; alPartir: () => void; alEntender: (d: Dictado) => void; /** Ya hay algo en la venta. */ van: boolean; /** Sube cada vez que pasan a cobrar: ahí se deja de escuchar. */ cobrando: number; children: React.ReactNode;
 }) {
-  const { disponible, oyendo, oido, error, dictar } = useDictado((texto) => alEntender(interpretarVenta(texto, productos)));
+  const { disponible, oyendo, oido, error, dictar, parar } = useDictado((texto) => {
+    const d = interpretarVenta(texto, productos);
+    alEntender(d);
+    return d.grupos.length > 0; // si no entendió ningún producto, están hablando de otra cosa
+  });
+  useEffect(() => { if (cobrando) parar(); }, [cobrando, parar]);
   return (
     <div>
       <div className="flex gap-2">
@@ -19,7 +28,7 @@ export default function DictarVenta({ productos, alPartir, alEntender, children 
         )}
       </div>
       <div role="status">
-        {oyendo && <p className="mt-3 rounded-2xl bg-[#e2f1fc] px-4 py-3 text-lg font-bold text-[#13293d]">{oido || "Di, por ejemplo: dos paletas de leche y una bebida"}</p>}
+        {oyendo && <p className="mt-3 rounded-2xl bg-[#e2f1fc] px-4 py-3 text-lg font-bold text-[#13293d]">{oido || (van ? "Di otro producto, o toca Listo" : "Di, por ejemplo: dos paletas de leche y una bebida")}</p>}
         {error && !oyendo && <p className="mt-3 rounded-2xl bg-[#ffe2bd] px-4 py-3 font-bold text-[#5a3000]">{error}</p>}
       </div>
     </div>

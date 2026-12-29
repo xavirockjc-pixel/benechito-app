@@ -275,6 +275,7 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
           <div className="posx-lineas" id="posxLineas">
             <p className="posx-vacio">Toca productos para agregarlos.</p>
           </div>
+          <button type="button" className="posx-btn-sec" id="posxOtro">+ Agregar otro producto</button>
           <div className="posx-desc">
             <label htmlFor="posxDesc">Descuento</label>
             <div className="posx-money posx-money-sm">
@@ -608,7 +609,7 @@ const POS_SCRIPT = `
       var t = ev.target;
       var n = t && t.getAttribute && t.getAttribute('data-menos') ? -1 : 1;
       while (t && t !== prodsCont && (!t.className || String(t.className).indexOf('posx-pbtn') === -1)){ t = t.parentNode; }
-      if (t && t.getAttribute){ var id = t.getAttribute('data-id'); if(id){ addItem(id, n); } }
+      if (t && t.getAttribute){ var id = t.getAttribute('data-id'); if(id){ addItem(id, n); if (buscar && buscar.value){ yaEligio = true; } } }
     });
   }
 
@@ -630,8 +631,11 @@ const POS_SCRIPT = `
     });
   }
 
-  // Buscar
+  // Buscar. Si de lo buscado ya se tocó algo, al volver al campo se parte de cero, con otro producto.
+  var yaEligio = false;
   var buscar = document.getElementById('posxBuscar');
+  var otraBusqueda = function(){ if (yaEligio){ yaEligio = false; buscar.value = ''; filtrar(); } };
+  if (buscar){ buscar.addEventListener('focus', otraBusqueda); buscar.addEventListener('click', otraBusqueda); buscar.addEventListener('input', function(){ yaEligio = false; }); }
   if (buscar){ buscar.addEventListener('input', filtrar); buscar.addEventListener('keyup', filtrar); }
 
   // Lista de precios
@@ -672,6 +676,13 @@ const POS_SCRIPT = `
   if (barra){ barra.addEventListener('click', function(ev){ if (ev.target === barra || (ev.target && String(ev.target.className).indexOf('posx-barra-info')!==-1) || (ev.target && ev.target.parentNode===barra)) { abrir('posxCarrito'); } }); }
   var cerrarCarrito = document.getElementById('posxCerrarCarrito');
   if (cerrarCarrito){ cerrarCarrito.addEventListener('click', function(){ cerrar('posxCarrito'); elegirMedio(''); }); }
+  // Seguir agregando: lo marcado queda, y se vuelve a las secciones y al buscador.
+  var otroBtn = document.getElementById('posxOtro');
+  if (otroBtn){ otroBtn.addEventListener('click', function(){
+    cerrar('posxCarrito'); elegirMedio(''); yaEligio = false; if (buscar){ buscar.value = ''; }
+    var on = document.querySelector('.posx-cat-on'); if (on){ on.className = 'posx-cat'; }
+    filtrar();
+  }); }
   var vaciarBtn = document.getElementById('posxVaciar');
   if (vaciarBtn){ vaciarBtn.addEventListener('click', vaciar); }
 

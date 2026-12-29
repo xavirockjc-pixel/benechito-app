@@ -13,6 +13,8 @@ export const dynamic = "force-dynamic";
 
 const dia = (d: Date) => d.toLocaleDateString("es-CL", { timeZone: "America/Santiago", weekday: "long", day: "numeric" });
 
+const queLleva = (items: { nombre: string; cantidad: number }[]) => items.map((i) => `${i.cantidad > 1 ? `${i.cantidad} ` : ""}${i.nombre}`).join(", ");
+
 /** Agregar lo que faltó: ventas que se cobraron y no se alcanzaron a pasar por la Caja. */
 export default async function FaltoPage({ searchParams }: { searchParams: Promise<{ caja?: string; listo?: string }> }) {
   const sp = await searchParams;
@@ -45,7 +47,7 @@ export default async function FaltoPage({ searchParams }: { searchParams: Promis
         </nav>
       ) : caja.cierre && <p className="rounded-2xl bg-[#ffe2bd] px-4 py-3 font-bold text-[#5a3000]">Se agrega a la caja del {dia(caja.apertura)}, que ya está cerrada.</p>}
 
-      {lista && <p role="status" className="rounded-2xl bg-[#dff4e6] px-4 py-3 text-lg font-bold text-[#125c30]">✓ Agregado: {fmtCLP(Number(lista.total))}, {lista.items[0]?.nombre}</p>}
+      {lista && <p role="status" className="rounded-2xl bg-[#dff4e6] px-4 py-3 text-lg font-bold text-[#125c30]">✓ Agregado: {fmtCLP(Number(lista.total))}, {queLleva(lista.items)}</p>}
 
       <FaltoForm key={`${caja.id}${sp.listo ?? ""}`} caja={caja.id} productos={productos} />
 
@@ -64,7 +66,7 @@ export default async function FaltoPage({ searchParams }: { searchParams: Promis
           <ul className="mt-2 divide-y divide-slate-200">
             {agregadas.map((v) => (
               <li key={v.id} className="flex items-baseline justify-between gap-3 py-2">
-                <span className="min-w-0"><b>{v.items[0]?.cantidad > 1 ? `${v.items[0].cantidad} ` : ""}{v.items[0]?.nombre}</b> <span className="text-sm text-slate-500">{medioPagoLabel[v.pagos[0]?.medio ?? ""]}</span></span>
+                <span className="min-w-0"><b>{queLleva(v.items)}</b> <span className="text-sm text-slate-500">{medioPagoLabel[v.pagos[0]?.medio ?? ""]}</span></span>
                 <b className="l-num shrink-0">{fmtCLP(Number(v.total))}</b>
               </li>
             ))}

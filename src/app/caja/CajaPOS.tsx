@@ -60,6 +60,8 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   const [query, setQuery] = useState("");
   const [dictado, setDictado] = useState<Dictado | null>(null); // lo último que se dictó: se ven solo esos productos
   const [cart, setCart] = useState<Record<string, Item>>({});
+  const buscarRef = useRef<HTMLInputElement>(null);
+  const [yaEligio, setYaEligio] = useState(false); // de lo que buscó ya tocó algo: lo próximo que escriba es otro producto
   const [descuento, setDescuento] = useState(""), [motivoDesc, setMotivoDesc] = useState("");
   // Cliente y documento tributario de la venta.
   const [cliente, setCliente] = useState<Cliente | null>(null);
@@ -76,23 +78,24 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   const [volvio, setVolvio] = useState(false); // quedó sin guardar y se recuperó
   const [leida, setLeida] = useState(false);
   const ventaRef = useRef<HTMLElement>(null);
-  const [ventaALaVista, setVentaALaVista] = useState(false);
+  const pagoRef = useRef<HTMLDivElement>(null);
+  const [pagoALaVista, setPagoALaVista] = useState(false), [cobrando, setCobrando] = useState(0);
   const hayVenta = Object.keys(cart).length > 0;
   // Tras cobrar se vuelve a esta misma pantalla: la venta anterior se limpia y queda lista para otra.
   const [ultima, setUltima] = useState(vendido);
   if (vendido && vendido !== ultima) {
     setUltima(vendido); setCart({}); setDescuento(""); setMotivoDesc(""); setCliente(null); setQCliente(""); setNuevoCliente(false);
-    setTipoDoc("boleta"); setSeccion(""); setQuery(""); setDictado(null); setEditando(""); setAbrirExtras(false);
+    setTipoDoc("boleta"); setSeccion(""); setQuery(""); setYaEligio(false); setDictado(null); setEditando(""); setAbrirExtras(false);
     setSello({ firma: "", clave: "" }); setFallo(""); setVolvio(false);
   }
   useEffect(() => { if (ultima) window.scrollTo({ top: 0 }); }, [ultima]);
   const abrirSeccion = (id: string) => { setSeccion((s) => (s === id ? "" : id)); window.scrollTo({ top: 0 }); };
   useEffect(() => {
-    const el = ventaRef.current;
+    const el = pagoRef.current;
     if (!el) return;
-    const o = new IntersectionObserver(([e]) => setVentaALaVista(e.isIntersecting), { rootMargin: "0px 0px -140px 0px" });
+    const o = new IntersectionObserver(([e]) => setPagoALaVista(e.isIntersecting), { rootMargin: "0px 0px -140px 0px" });
     o.observe(el);
-    return () => { o.disconnect(); setVentaALaVista(false); };
+    return () => { o.disconnect(); setPagoALaVista(false); };
   }, [hayVenta]);
 
   const clientesFiltrados = useMemo(() => {
@@ -166,9 +169,16 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   const buscando = Boolean(query.trim() || dictado);
   const [elegidos, setElegidos] = useState<string[]>([]); // lo que se tocó desde el último dictado: ahí ya no se pregunta cuál
   // Lo que se entendió sin dudas entra solo; lo demás espera que lo toquen.
+  // Lo que quedó sin elegir de antes ("¿cuál?") sigue ahí aunque se dicte o se busque otra cosa.
+  const sinElegir = () => (dictado?.grupos ?? []).filter((g) => !g.id && !g.opciones.some((o) => elegidos.includes(o.id)));
+  const soloSinElegir = (): Dictado | null => { const grupos = sinElegir(); return grupos.length ? { grupos, lineas: [], dudas: [], faltan: [] } : null; };
+  /** Lo elegido ya está en la venta: se limpia la búsqueda y se sigue con el próximo. */
+  const buscarOtro = () => { setQuery(""); setYaEligio(false); setDictado(soloSinElegir()); setElegidos([]); setEditando(""); setSeccion(""); window.scrollTo({ top: 0 }); buscarRef.current?.focus({ preventScroll: true }); };
+  const alBuscar = () => { if (yaEligio) { setQuery(""); setYaEligio(false); } };
+  const escribir = (t: string) => { setQuery(yaEligio && t.startsWith(query) ? t.slice(query.length) : t); setYaEligio(false); if (dictado) { setDictado(soloSinElegir()); setElegidos([]); } };
   const entender = (d: Dictado) => {
     d.lineas.forEach((l) => add(l.id, l.n));
-    setDictado(d);
+    setDictado({ ...d, grupos: [...d.grupos, ...sinElegir()] });
     setElegidos([]);
     window.scrollTo({ top: 0 });
   };
@@ -176,14 +186,16 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   const vistos = new Set<string>();
   const sinRepetir = <T extends { id: string }>(xs: T[]) => xs.filter((x) => !vistos.has(x.id) && vistos.add(x.id));
   const grupos = dictado?.grupos ?? [];
-  const bloques = (dictado
+  const bloques = [
+    ...(query.trim() ? [{ texto: query.trim(), titulo: "", n: 1, opciones: sinRepetir(resultados) }] : []),
+    ...(dictado
     ? [
         ...grupos.filter((g) => g.id).map((g) => ({ texto: g.texto, titulo: "", n: g.n, opciones: sinRepetir(g.opciones.slice(0, 1)) })),
         ...grupos.filter((g) => !g.id).map((g) => ({ texto: g.texto, titulo: `${Math.abs(g.n) === 1 ? "" : `${Math.abs(g.n)} `}${g.texto}: ¿cuál?`, n: g.n, opciones: sinRepetir(g.opciones) })),
         ...grupos.filter((g) => g.id).map((g) => ({ texto: `Más ${g.texto}`, titulo: "", n: 1, opciones: sinRepetir(g.opciones.slice(1)) })),
       ]
-    : [{ texto: query.trim(), titulo: "", n: 1, opciones: resultados }]
-  ).filter((g) => g.opciones.length > 0);
+    : []),
+  ].filter((g) => g.opciones.length > 0);
   // Una sección por tipo de producto. Dentro vienen siempre en el mismo orden.
   const secciones = useMemo(() => SECCIONES.map((x) => ({ ...x, productos: productos.filter((p) => p.seccion === x.id && precioAuto(p, 1) > 0) })).filter((x) => x.productos.length > 0), [productos]);
   const abierta = secciones.find((x) => x.id === seccion);
@@ -215,9 +227,10 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
     const clave = sello.clave && sello.firma === firma ? sello.clave : nuevaClave();
     claveRef.current = clave;
     guardando.current = true;
+    setCobrando((n) => n + 1);
     setSello({ firma, clave });
   };
-  const irACobrar = () => { fueACobrar.current = Date.now(); ventaRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); };
+  const irACobrar = () => { fueACobrar.current = Date.now(); setCobrando((n) => n + 1); ventaRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); };
   const itemsVenta = lineas.map((l) => ({ productoId: l.productoId, cantidad: l.cantidad, precioUnit: l.precioUnit }));
 
   const subtotal = lineas.reduce((s, l) => s + l.precioUnit * l.cantidad, 0);
@@ -226,7 +239,6 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
   // Lo elegido se ve aunque la sección esté cerrada.
   const resumenExtras = [tipoDoc === "sin_documento" ? tipoDocumentoLabel[tipoDoc] : "", conFactura ? "" : cliente?.nombreNegocio ?? "", desc > 0 ? `Descuento ${fmtCLP(desc)}` : ""].filter(Boolean).join(", ") || (conFactura ? "Descuento" : "Cliente o descuento");
 
-  const unidades = lineas.reduce((s, l) => s + l.cantidad, 0);
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -239,8 +251,8 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
             <button type="button" onClick={vaciar} className="shrink-0 font-extrabold underline">Borrarla</button>
           </div>
         )}
-        <DictarVenta productos={productos} alPartir={() => { setQuery(""); setDictado(null); }} alEntender={entender}>
-          <input value={query} onChange={(e) => { setQuery(e.target.value); setDictado(null); }} placeholder="Buscar" aria-label="Buscar producto" className="l-in min-w-0 flex-1" />
+        <DictarVenta productos={productos} alPartir={() => { setQuery(""); setYaEligio(false); }} alEntender={entender} van={hayVenta} cobrando={cobrando}>
+          <input ref={buscarRef} value={query} onFocus={alBuscar} onClick={alBuscar} onChange={(e) => escribir(e.target.value)} placeholder={hayVenta ? "Buscar otro" : "Buscar"} aria-label="Buscar producto" className="l-in min-w-0 flex-1" />
         </DictarVenta>
 
         {/* Se parte por las secciones, sin fotos. Al abrir una pasan a una fila y abajo van solo sus productos. */}
@@ -259,20 +271,20 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
               <section key={`${g.texto}${i}`} aria-label={g.texto} className="space-y-3">
                 {g.titulo && !g.opciones.some((o) => elegidos.includes(o.id)) && <h2 className="text-lg first-letter:uppercase">{g.titulo}</h2>}
                 {g.opciones.map((o) => porId.get(o.id)).filter((p) => p != null).map((p) => (
-                  <Encontrado key={p.id} p={p} linea={lineas.find((l) => l.productoId === p.id)} tocar={() => { setElegidos((xs) => [...xs, p.id]); add(p.id, cart[p.id] && g.n > 0 ? 1 : g.n); if (g.n > 0 && precioAuto(p, 1) <= 0) setEditando(`arriba ${p.id}`); }}
+                  <Encontrado key={p.id} p={p} linea={lineas.find((l) => l.productoId === p.id)} tocar={() => { setElegidos((xs) => [...xs, p.id]); setYaEligio(Boolean(query.trim())); add(p.id, cart[p.id] && g.n > 0 ? 1 : g.n); if (g.n > 0 && precioAuto(p, 1) <= 0) setEditando(`arriba ${p.id}`); }}
                     mover={(n) => add(p.id, n)} cantidad={(n) => setCantidad(p.id, n)} quitar={() => setCantidad(p.id, 0)}
                     editando={editando === `arriba ${p.id}`} editar={(si) => setEditando(si ? `arriba ${p.id}` : "")} precio={(n) => setPrecioManual(p.id, n)} aLista={() => quitarManual(p.id)} />
                 ))}
               </section>
             ))}
-            {(dictado?.faltan ?? (resultados.length === 0 ? [query.trim()] : [])).map((t, i) => (
+            {[...(query.trim() && resultados.length === 0 ? [query.trim()] : []), ...(dictado?.faltan ?? [])].map((t, i) => (
               <p key={`${t}${i}`} className="flex items-center justify-between gap-3">
                 <span>No está <b>{t}</b></span>
                 <Link href={`/caja/nuevo-producto?nombre=${encodeURIComponent(t)}`} className="shrink-0 font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Agregarlo</Link>
               </p>
             ))}
-            {dictado && dictado.grupos.length + dictado.faltan.length === 0 && <p>No entendí. Prueba de nuevo.</p>}
-            <button type="button" onClick={() => { setDictado(null); setQuery(""); setEditando(""); }} className="block w-full py-2 text-center font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Ver las secciones</button>
+            {dictado && !query.trim() && dictado.grupos.length + dictado.faltan.length === 0 && <p>No entendí. Prueba de nuevo.</p>}
+            <button type="button" onClick={() => { setDictado(null); setQuery(""); setYaEligio(false); setEditando(""); }} className="block w-full py-2 text-center font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]">Ver las secciones</button>
           </div>
         ) : abierta && (
           <section aria-label={abierta.nombre} className="space-y-4">
@@ -394,9 +406,11 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
             </details>
 
             {/* Primero el total y después cómo paga: con ese toque queda guardada. */}
+            <div ref={pagoRef} className="space-y-3">
             <p className="flex items-baseline justify-between border-t-2 border-[#13293d] pt-3 dark:border-slate-500"><span className="text-xl font-bold">Total</span><b className="l-num text-4xl">{fmtCLP(total)}</b></p>
             {fallo && <p role="alert" className="rounded-2xl bg-red-100 px-4 py-3 text-lg font-bold text-red-800">{fallo}</p>}
             <ComoPaga />
+            </div>
           </form>
         </section>
       )}
@@ -406,12 +420,15 @@ export default function CajaPOS({ productos, clientes = [], errorFactura = false
       )}
 
       {/* En el teléfono, la venta queda siempre a un toque. */}
-      {lineas.length > 0 && !ventaALaVista && (
-        <button type="button" onClick={irACobrar}
-          className="fixed inset-x-3 bottom-3 z-40 mx-auto flex max-w-[calc(48rem-1.5rem)] items-center justify-between rounded-2xl bg-[#13293d] px-5 py-3.5 text-white shadow-xl lg:hidden">
-          <span className="font-bold">{unidades} {unidades === 1 ? "producto" : "productos"}</span>
-          <span className="l-num text-xl">Cobrar {fmtCLP(total)}</span>
-        </button>
+      {lineas.length > 0 && !pagoALaVista && (
+        <div className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-[calc(48rem-1.5rem)] rounded-2xl bg-[#13293d] p-2 text-white shadow-xl lg:hidden">
+          {/* Lo que ya va, con lo último primero: se ve crecer mientras se busca o se dicta. */}
+          <p role="status" aria-label="Van en la venta" className="truncate px-3 pb-2 pt-1 text-[15px] font-bold">{[...lineas].reverse().map((l) => `${miles(l.cantidad)} ${l.nombre}`).join(", ")}</p>
+          <div className="flex gap-2">
+            {buscando && <button type="button" onClick={buscarOtro} className="min-h-[52px] flex-1 rounded-xl border-2 border-white/40 px-2 font-extrabold">+ Otro producto</button>}
+            <button type="button" onClick={irACobrar} className="flex min-h-[52px] flex-[1.3] items-center justify-center gap-2 rounded-xl bg-[#f7a348] px-3 text-[#13293d]"><span className="font-extrabold">Cobrar</span><span className="l-num text-xl">{fmtCLP(total)}</span></button>
+          </div>
+        </div>
       )}
       {aviso && <Guardada key={vendido} texto={aviso} />}
     </div>

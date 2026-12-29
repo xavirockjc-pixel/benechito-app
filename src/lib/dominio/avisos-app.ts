@@ -47,6 +47,14 @@ export const AVISOS: AvisoApp[] = [
       { titulo: "Aviso verde", texto: "sale con el monto. Si no sale, no se guardó." },
     ],
   },
+  {
+    id: "caja-2026-12-varios", app: "caja", desde: "2026-12-29", titulo: "Varios productos en una venta",
+    puntos: [
+      { titulo: "Dicta seguido", texto: "un producto, una pausa y el que sigue. Al final toca Listo." },
+      { titulo: "Busca otro", texto: "lo que ya elegiste queda, y abajo se va sumando." },
+      { titulo: "Cobrar", texto: "cuando esté todo, y tocas cómo paga." },
+    ],
+  },
 ];
 
 export const APPS_AVISO: Record<AppConAviso, { nombre: string; roles: string[] }> = {
