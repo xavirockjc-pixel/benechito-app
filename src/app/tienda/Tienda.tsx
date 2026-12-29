@@ -59,8 +59,8 @@ const VITRINA: { src: string; alt: string; w: number; h: number; s: Var }[] = [
     s: { right: "2%", top: "44%", width: "22%", "--z": "90px", "--r": "15deg", "--t": "5.6s", "--dl": "-3s" } },
   { src: "/flotantes/postres.webp", alt: "Postres helados Benechito de 500 ml", w: 435, h: 319,
     s: { right: "10%", bottom: "0%", width: "46%", "--z": "150px", "--r": "4deg", "--t": "6.8s", "--dl": "-4s" } },
-  { src: "/flotantes/tuyyo-agua.webp", alt: "Tú y Yo de agua Benechito, limón manzana", w: 268, h: 520,
-    s: { left: "25%", bottom: "2%", width: "22%", "--z": "70px", "--r": "-12deg", "--t": "6.2s", "--dl": "-5s" } },
+  { src: "/flotantes/tuyyo-agua.webp", alt: "Tú y Yo de agua Benechito, limón manzana", w: 269, h: 520,
+    s: { left: "31%", bottom: "7%", width: "20%", "--z": "70px", "--r": "-12deg", "--t": "6.2s", "--dl": "-5s" } },
 ];
 
 // Tú y Yo: los 12 sabores con su foto realista y sus ingredientes a los lados.
