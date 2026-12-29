@@ -50,7 +50,7 @@ export default function LlegoProduccion({ filas }: { filas: Pendiente[] }) {
           return (
             <li key={f.key} className="l-carta">
               <div className="flex items-start gap-3">
-                <Foto nombre={f.fotoNombre} />
+                <Foto nombre={f.fotoNombre} url={f.fotoUrl ?? null} />
                 <span className="min-w-0 flex-1 leading-tight">
                   <b className="text-lg">{f.nombre}</b><br />
                   <span className="text-sm text-slate-500">Producción anotó {n0(f.unidades)}{deBolsas(f) ? ` helados, ${enTexto(f.unidades)}` : f.clase === "postre" ? `, ${n0(Math.floor(f.unidades / PACK_POSTRE))} packs${f.unidades % PACK_POSTRE ? ` y ${f.unidades % PACK_POSTRE} sueltos` : ""}` : ""}</span>

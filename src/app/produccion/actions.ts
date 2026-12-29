@@ -8,7 +8,7 @@ import { borrarCookieSesion, usuarioActual } from "@/lib/auth";
 import { marcarAsistenciaAuto } from "@/lib/asistencia";
 import { rendimientoAprendido, resumenTurnoProduccion } from "@/lib/dominio/fabricacion";
 import { inicioDelDia } from "@/lib/dominio/empresa";
-import { tarifaDeLinea } from "@/lib/dominio/pago-produccion";
+import { tarifaDeLinea, tarifasVigentes } from "@/lib/dominio/pago-produccion";
 import { ubicacionProduccionId } from "@/lib/dominio/ubicaciones";
 import { normalizaTexto, detectaTipoNota, detectaPrioridadNota, detectaAccionNota, detectaCantidad } from "@/lib/dominio/notas";
 
@@ -352,9 +352,7 @@ export async function registrarProduccion(formData: FormData) {
   revalidatePath("/produccion/pagos");
   revalidatePath("/admin/pago-produccion");
   // Lo que ganó el turno con este registro (se muestra al guardar).
-  const tarifas = (await prisma.tarifaTrato.findMany({ where: { activo: true }, select: { nombre: true, valorUnit: true } }))
-    .map((t) => ({ nombre: t.nombre, valorUnit: Number(t.valorUnit) }));
-  const precio = tarifaDeLinea(linea, tarifas)?.valorUnit ?? 0;
+  const precio = tarifaDeLinea(linea, await tarifasVigentes())?.valorUnit ?? 0;
   const nPers = Math.max(1, nombresLibres.length || trabajadores.length || 1);
   redirect(`/produccion?ok=1&u=${total}&g=${Math.round(total * precio)}&n=${nPers}`);
 }

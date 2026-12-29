@@ -9,10 +9,11 @@ type Fila = { key: number; nombre: string; cantidad: string };
 
 /**
  * El Tú y Yo y las paletas se anotan por el total del turno: al fabricar no se sabe cuántos salen de cada
- * sabor, eso se ve en bodega al sellar. Aquí se marca solo qué sabores se hicieron.
+ * sabor, eso se ve en bodega al sellar. Aquí se marca solo qué sabores se hicieron. Con `unSabor` no hay nada que marcar.
  */
-const POR_TOTAL: Record<string, { id: string; label: string; nombre: string }[]> = {
-  tuyyo: [{ id: "sabores", label: "De sabores", nombre: "Sin separar" }, { id: "tradicional", label: "Tradicional", nombre: "Tradicional" }],
+const POR_TOTAL: Record<string, { id: string; label: string; nombre: string; unSabor?: boolean }[]> = {
+  tuyyo: [{ id: "sabores", label: "De sabores", nombre: "Sin separar" }, { id: "tradicional", label: "Tradicional", nombre: "Tradicional", unSabor: true }],
+  tuyyo_agua: [{ id: "limon-manzana", label: "Limón manzana", nombre: "Limón manzana", unSabor: true }],
   paletas: [{ id: "leche", label: "De leche", nombre: "Sin separar, de leche" }, { id: "agua", label: "De agua", nombre: "Sin separar, de agua" }],
 };
 
@@ -66,11 +67,12 @@ const MAQUINAS = [
  * (cada uno su ventana con su color), luego quién lo hizo, cuántos y de qué (por voz).
  * Botón ← Volver para que entre el siguiente. Cada reporte queda con el nombre.
  */
-export default function ProduccionForm({ saboresPorLinea = {}, equipo = [], recomendaciones = {}, pines = {} }: {
+export default function ProduccionForm({ saboresPorLinea = {}, equipo = [], recomendaciones = {}, pines = {}, ocultas = [] }: {
   saboresPorLinea?: Record<string, string[]>;
   equipo?: { id: string; nombre: string }[];
   recomendaciones?: Record<string, string[]>;
   pines?: Record<string, string>; // {linea: pin} — si el producto tiene pin, pide código para abrir
+  ocultas?: string[]; // líneas cuyo producto todavía no existe: no se ofrecen
 }) {
   const [turno, setTurno] = useState("1");
   const [maquina, setMaquina] = useState("yobilo");
@@ -138,7 +140,7 @@ export default function ProduccionForm({ saboresPorLinea = {}, equipo = [], reco
   const [soportado, setSoportado] = useState(true);
   const [escuchando, setEscuchando] = useState(false);
 
-  const lineasOrdenadas = [...ORDEN_LINEAS.filter((l) => (LINEAS_PRODUCCION as readonly string[]).includes(l)), ...LINEAS_PRODUCCION.filter((l) => !ORDEN_LINEAS.includes(l))];
+  const lineasOrdenadas = [...ORDEN_LINEAS.filter((l) => (LINEAS_PRODUCCION as readonly string[]).includes(l)), ...LINEAS_PRODUCCION.filter((l) => !ORDEN_LINEAS.includes(l))].filter((l) => !ocultas.includes(l));
 
   useEffect(() => {
     const w = window as unknown as { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec };
@@ -177,11 +179,11 @@ export default function ProduccionForm({ saboresPorLinea = {}, equipo = [], reco
   };
 
   const tipos = POR_TOTAL[linea], porTotal = !!tipos && !porSabor;
-  const tipo = tipos?.find((t) => t.id === tipoTotal) ?? (linea === "tuyyo" ? tipos?.[0] : undefined);
+  const tipo = tipos?.find((t) => t.id === tipoTotal) ?? (linea === "tuyyo" || tipos?.length === 1 ? tipos?.[0] : undefined);
   const soloNumero = (v: string) => Number(v.replace(/[^0-9]/g, "")) || 0;
   const elegibles = [...new Set([...saboresTipo, ...hechos])].filter((s) => !/surtid|mixt|tradicional|vainilla (y )?chocolate|sin separar/i.test(s));
   const items: { nombre: string; cantidad: number; sabores?: string[] }[] = porTotal
-    ? (tipo ? [{ nombre: tipo.nombre, cantidad: soloNumero(bolsas) * 50 + soloNumero(sueltos), sabores: tipo.id === "tradicional" ? [] : hechos }] : []).filter((i) => i.cantidad > 0)
+    ? (tipo ? [{ nombre: tipo.nombre, cantidad: soloNumero(bolsas) * 50 + soloNumero(sueltos), sabores: tipo.unSabor ? [] : hechos }] : []).filter((i) => i.cantidad > 0)
     : filas
       .map((f) => ({ nombre: f.nombre.trim(), cantidad: soloNumero(f.cantidad) }))
       .filter((i) => i.nombre && i.cantidad > 0);
@@ -353,7 +355,7 @@ export default function ProduccionForm({ saboresPorLinea = {}, equipo = [], reco
                 <input value={sueltos} onChange={(e) => setSueltos(e.target.value)} inputMode="numeric" placeholder="0" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-lg font-bold" /></label>
               <p className="flex-1 pb-3 text-center text-lg font-extrabold" style={{ color: accent }}>{total.toLocaleString("es-CL")} u.</p>
             </div>
-            {tipo && tipo.id !== "tradicional" && (
+            {tipo && !tipo.unSabor && (
               <div>
                 <p className="mb-1.5 text-sm font-bold text-slate-700">¿Qué sabores hicieron? <span className="font-semibold text-slate-500">Solo márcalos</span></p>
                 <div className="flex flex-wrap gap-2">
@@ -368,7 +370,7 @@ export default function ProduccionForm({ saboresPorLinea = {}, equipo = [], reco
                 </div>
               </div>
             )}
-            <button type="button" onClick={() => setPorSabor(true)} className="text-sm font-semibold text-slate-500 underline">Ya sé cuántos salieron de cada sabor</button>
+            {tipos.length > 1 && <button type="button" onClick={() => setPorSabor(true)} className="text-sm font-semibold text-slate-500 underline">Ya sé cuántos salieron de cada sabor</button>}
           </div>
         )}
 

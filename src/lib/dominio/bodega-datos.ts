@@ -6,8 +6,8 @@ import { POSTRE_LINEAS } from "./produccion";
 import { pagoPorTurno } from "./pago-produccion";
 import { fotoCorta } from "./fotos-producto";
 import {
-  BOLSA, FAMILIAS, LINEA_PALETAS, PACK_POSTRE, POR_ORDENAR, RESERVA, clasificar, cuadrar, familiaPorId, familiaPorLinea, norm, seccionBodega, SECCIONES_BODEGA,
-  type FamiliaId, type Listas, type Tramos,
+  BOLSA, FAMILIAS, LINEA_PALETAS, LINEA_TUYYO_AGUA, PACK_POSTRE, POR_ORDENAR, RESERVA, UNICOS, clasificar, cuadrar, familiaPorId, familiaPorLinea, norm, seccionBodega, SECCIONES_BODEGA,
+  type FamiliaId, type Listas, type Tramos, type UnicoId,
 } from "./bodega-familias";
 
 /* Los stocks de Bodega son solo de la fábrica: nada de esto toca el local ni lo que muestra la página. */
@@ -15,10 +15,12 @@ import {
 /** Medianoche de hoy: el registro de Bodega parte solo cada día. */
 export function hoyDesde() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
 
-const SKUS = FAMILIAS.flatMap((f) => [f.skuSurtido, ...(f.skuUnico ? [f.skuUnico] : [])]);
+const SKUS = FAMILIAS.map((f) => f.skuSurtido);
 const NOMBRE_PACK = "Pack postres x16", NOMBRE_SUELTOS = "Postres sueltos", SKU_POSTRE = "HEL-postre-500-ml";
 /** Los mismos helados con otro nombre (los de la lista de ruta): se muestran solo si alguien les anotó stock. */
 const REPETIDOS = new Set(["prod_ruta_tuyyo", "prod_ruta_pal_leche", "prod_ruta_pal_agua", "prod_ruta_postre16"]);
+/** El Tú y Yo de agua de la lista de ruta también es el mismo helado que el de fábrica. */
+const repetido = (p: { id: string; nombre: string; seccion: string }) => REPETIDOS.has(p.id) || (p.seccion === "ruta" && /\btu y yo\b.*\bagua\b/.test(norm(p.nombre)));
 
 const ORDEN: string[] = SECCIONES_BODEGA.map((s) => s.id);
 
@@ -48,7 +50,7 @@ export async function productosBodega(bodegaId: string): Promise<ItemBodega[]> {
   const suma = (id: string, tipos: string[]) => movs.filter((m) => m.refId === id && tipos.includes(m.tipo)).reduce((s, m) => s + Math.abs(m.cantidad), 0);
   const hayPack = ps.some((p) => p.nombre === NOMBRE_PACK);
   return ps
-    .filter((p) => (de.get(p.id) ?? 0) !== 0 || !(REPETIDOS.has(p.id) || (hayPack && p.sku === SKU_POSTRE)))
+    .filter((p) => (de.get(p.id) ?? 0) !== 0 || !(repetido(p) || (hayPack && p.sku === SKU_POSTRE)))
     .map((p) => ({
       id: p.id, nombre: p.nombre === NOMBRE_PACK ? "Postres, pack de 16" : p.nombre, porPack: p.unidadesPack || null, cantidad: de.get(p.id) ?? 0, minimo: p.stockMinimo,
       seccion: seccionBodega(p.nombre, p.linea), fotoUrl: fotoCorta(p.id, p.fotoUrl), entro: suma(p.id, ["entrada", "mixto"]), salio: suma(p.id, ["salida", "merma"]),
@@ -99,6 +101,7 @@ export async function saboresBodega(bodegaId: string) {
  */
 export type Pendiente = {
   key: string; clase: "fam" | "unico" | "sab" | "prod" | "postre"; ids: string[]; nombre: string; unidades: number; familia: FamiliaId | null; sabores: string[]; fotoNombre: string;
+  /** Los de un solo sabor: a qué producto entran. */ unico?: UnicoId; fotoUrl?: string | null;
 };
 const uno = (n: string) => n.replace("Paletas", "Paleta");
 
@@ -120,10 +123,15 @@ export async function pendientesDeProduccion(db: Db = prisma): Promise<Pendiente
     if (POSTRE_LINEAS.includes(linea)) { juntar("postre", s.cantidad, s.saborId, { clase: "postre", nombre: "Postres", familia: null, sabores: [], fotoNombre: "Postre" }); continue; }
     const c = clasificar(s.sabor, listas), f = c.familia ? familiaPorId(c.familia)! : null;
     if (c.destino === "otro") juntar(`sab:${s.saborId}`, s.cantidad, s.saborId, { clase: "sab", nombre, familia: null, sabores: [], fotoNombre: nombre });
-    else if (c.destino === "unico") juntar("unico", s.cantidad, s.saborId, { clase: "unico", nombre: "Tú y Yo tradicional", familia: "tuyyo", sabores: [], fotoNombre: "Tú y Yo" });
+    else if (c.destino === "unico") { const u = c.unico!; juntar(`unico:${u}`, s.cantidad, s.saborId, { clase: "unico", nombre: UNICOS[u].nombre, familia: "tuyyo", sabores: [], fotoNombre: UNICOS[u].nombre, unico: u }); }
     else juntar(`fam:${f?.id ?? "?"}`, s.cantidad, s.saborId, { clase: "fam", nombre: f?.nombre ?? "Paletas", familia: f?.id ?? null, sabores: [], fotoNombre: f ? uno(f.nombre) : "Paleta de leche" });
   }
   for (const s of prod) juntar(`prod:${s.productoId}`, s.cantidad, s.productoId, { clase: "prod", nombre: s.producto.nombre, familia: null, sabores: [], fotoNombre: s.producto.nombre });
+  const unicos = [...filas.values()].filter((f) => f.unico);
+  if (unicos.length) {
+    const fotos = await db.producto.findMany({ where: { sku: { in: unicos.map((f) => UNICOS[f.unico!].sku) } }, select: { id: true, sku: true, fotoUrl: true } });
+    for (const f of unicos) { const p = fotos.find((x) => x.sku === UNICOS[f.unico!].sku); f.fotoUrl = p ? fotoCorta(p.id, p.fotoUrl) : null; }
+  }
   for (const f of filas.values()) if (f.clase === "fam") f.sabores = await saboresHechos(db, prodUb, f.ids, f.unidades);
   const orden = ["fam", "unico", "postre", "sab", "prod"];
   return [...filas.values()].sort((a, b) => orden.indexOf(a.clase) - orden.indexOf(b.clase) || a.nombre.localeCompare(b.nombre, "es"));
@@ -190,12 +198,12 @@ async function cuentaReserva(tx: Prisma.TransactionClient, s: { id: string; nomb
   const c = (await tx.sabor.findFirst({ where: { nombre, linea }, select: { id: true } })) ?? (await tx.sabor.create({ data: { nombre, linea, seccion: "helado", activo: false }, select: { id: true } }));
   return { id: c.id, nombre: `${s.nombre}, de reserva`, linea };
 }
-async function productoDeFamilia(tx: Prisma.TransactionClient, familia: FamiliaId, unico = false) {
-  const f = familiaPorId(familia)!, sku = unico && f.skuUnico ? f.skuUnico : f.skuSurtido;
+async function productoPorSku(tx: Prisma.TransactionClient, sku: string, nombre: string) {
   const p = await tx.producto.findUnique({ where: { sku }, select: { id: true, nombre: true } });
-  if (!p) throw new AvisoBodega(`Falta crear el producto de ${f.nombre} en el panel.`);
+  if (!p) throw new AvisoBodega(`Falta crear el producto de ${nombre} en el panel.`);
   return p;
 }
+const productoDeFamilia = (tx: Prisma.TransactionClient, familia: FamiliaId) => { const f = familiaPorId(familia)!; return productoPorSku(tx, f.skuSurtido, f.nombre); };
 /** Los postres se guardan en bodega en packs de 16 y sueltos. Si no están, se crean. */
 export async function productosDePostre(db: Db = prisma) {
   const de = async (nombre: string, unidadesPack: number | null) =>
@@ -261,7 +269,7 @@ export async function recibirProduccion(items: Llegada[], quien: Quien): Promise
         cuenta = { clase: "sabor", id: c.id, nombre, u: 1 };
       } else if (p.clase === "unico") {
         if (it.unidades % BOLSA) throw new AvisoBodega(`${p.nombre}: se recibe en bolsas de ${BOLSA}.`);
-        const d = await productoDeFamilia(tx, "tuyyo", true);
+        const x = UNICOS[p.unico!], d = await productoPorSku(tx, x.sku, x.nombre);
         if (it.unidades) { await sumarProducto(tx, d.id, bod, it.unidades / BOLSA); await anotar("producto", d.id, d.nombre, it.unidades / BOLSA); }
         cuenta = { clase: "producto", id: d.id, nombre: d.nombre, u: BOLSA };
       } else if (p.clase === "postre") {
@@ -485,7 +493,7 @@ async function mapaControl(db: Db) {
   const sab = new Map(sabs.map((s) => [s.id, { g: grupoDeLinea(s.linea), monton: s.nombre === POR_ORDENAR ? ("porOrdenar" as const) : s.nombre.startsWith(RESERVA) ? ("reserva" as const) : ("selladas" as const) }]));
   return { prod, sab };
 }
-const grupoDeLinea = (linea: string) => (linea === "tuyyo" ? "tuyyo" : linea === LINEA_PALETAS || familiaPorLinea(linea) ? "paletas" : POSTRE_LINEAS.includes(linea) ? "postres" : "");
+const grupoDeLinea = (linea: string) => (linea === "tuyyo" || linea === LINEA_TUYYO_AGUA ? "tuyyo" : linea === LINEA_PALETAS || familiaPorLinea(linea) ? "paletas" : POSTRE_LINEAS.includes(linea) ? "postres" : "");
 
 async function existencias(db: Db = prisma, mapa?: Awaited<ReturnType<typeof mapaControl>>): Promise<Foto> {
   const m = mapa ?? (await mapaControl(db)), [bod, prodUb] = [await ubicacionBodegaId(), await ubicacionProduccionId()];

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { LINEA_TUYYO_AGUA, UNICOS } from "./bodega-familias";
 
 // Pago por producción (trato): cada turno registra lo que fabricó en la app de
 // Producción y aquí se calcula lo que ganó cada persona, día a día, con la suma
@@ -15,6 +16,7 @@ const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
 /** Nombres de tarifa que corresponden a cada tipo de producción (ya normalizados). */
 const ALIAS_LINEA: Record<string, string[]> = {
   tuyyo: ["tuyyo", "tuyoyo", "tuyo", "tuyyos"],
+  tuyyo_agua: ["tuyyodeagua", "tuyyoagua", "tuyoyodeagua", "tuyodeagua"],
   paletas: ["paleta", "paletas", "paletadeagua", "paletasdeagua", "paletaagua"],
   paletas_agua: ["paletadeagua", "paletasdeagua", "paletaagua", "paleta", "paletas"],
   paletas_premium: ["paletapremium", "paletaspremium"],
@@ -38,6 +40,20 @@ export function tarifaDeLinea(linea: string, tarifas: TarifaSimple[]): TarifaSim
     if (t) return t;
   }
   return null;
+}
+
+/**
+ * Las tarifas vigentes. El Tú y Yo de agua que no tiene tarifa propia usa el "precio de pago" de su
+ * producto (Producción > Pagos), para que el valor se escriba una sola vez. Nunca toma la del Tú y Yo.
+ */
+export async function tarifasVigentes(): Promise<TarifaSimple[]> {
+  const [filas, agua] = await Promise.all([
+    prisma.tarifaTrato.findMany({ where: { activo: true }, select: { nombre: true, valorUnit: true } }),
+    prisma.producto.findUnique({ where: { sku: UNICOS.agua.sku }, select: { precioTrato: true } }),
+  ]);
+  const tarifas = filas.map((t) => ({ nombre: t.nombre, valorUnit: Number(t.valorUnit) })), valor = Number(agua?.precioTrato ?? 0);
+  if (valor > 0 && !tarifaDeLinea(LINEA_TUYYO_AGUA, tarifas)) tarifas.push({ nombre: UNICOS.agua.nombre, valorUnit: valor });
+  return tarifas;
 }
 
 /** Semana de pago (sábado 00:00 → sábado siguiente 00:00) que contiene la fecha. */
@@ -83,12 +99,11 @@ export type LineaGanancia = {
 async function preciosDe(regs: RegistroPago[]) {
   const prodIds = [...new Set(regs.filter((r) => r.clase === "producto").map((r) => r.refId))];
   const saborIds = [...new Set(regs.filter((r) => r.clase === "sabor").map((r) => r.refId))];
-  const [productos, sabores, tarifasRaw] = await Promise.all([
+  const [productos, sabores, tarifas] = await Promise.all([
     prodIds.length ? prisma.producto.findMany({ where: { id: { in: prodIds } }, select: { id: true, precioTrato: true } }) : Promise.resolve([]),
     saborIds.length ? prisma.sabor.findMany({ where: { id: { in: saborIds } }, select: { id: true, linea: true } }) : Promise.resolve([]),
-    prisma.tarifaTrato.findMany({ where: { activo: true }, select: { nombre: true, valorUnit: true } }),
+    tarifasVigentes(),
   ]);
-  const tarifas = tarifasRaw.map((t) => ({ nombre: t.nombre, valorUnit: Number(t.valorUnit) }));
   const precioProd = new Map(productos.map((p) => [p.id, Number(p.precioTrato ?? 0)]));
   const lineaSabor = new Map(sabores.map((s) => [s.id, s.linea]));
   return (r: RegistroPago): number => {

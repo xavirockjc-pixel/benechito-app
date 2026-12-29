@@ -36,6 +36,22 @@ export const AVISOS: AvisoApp[] = [
     ],
   },
   {
+    id: "produccion-2026-12-tuyyo-agua", app: "produccion", desde: "2026-12-29", titulo: "Llegó el Tú y Yo de agua",
+    puntos: [
+      { titulo: "Tú y Yo de agua", texto: "tiene su propio botón, en verde. No lo anotes en Tú y Yo." },
+      { titulo: "Cómo se anota", texto: "bolsas de 50 y sueltos. Es solo limón manzana." },
+      { titulo: "Paletas de agua", texto: "siguen igual: entra a Paletas y toca De agua." },
+    ],
+  },
+  {
+    id: "bodega-2026-12-tuyyo-agua", app: "bodega", desde: "2026-12-29", titulo: "Llegó el Tú y Yo de agua",
+    puntos: [
+      { titulo: "Llegó", texto: "aparece solo cuando Producción lo anota. Cuenta las bolsas." },
+      { titulo: "Un solo sabor", texto: "no hay que ordenarlo. Queda listo en Tú y Yo de agua." },
+      { titulo: "Paletas de agua", texto: "siguen igual, y se ordenan en Por sabor." },
+    ],
+  },
+  {
     id: "caja-2026-12-faltantes-promos", app: "caja", desde: "2026-12-26", titulo: "Cambios en la Caja",
     puntos: [
       { titulo: "Agregar lo que faltó", texto: "si no alcanzaste a anotar una venta, está abajo, en Vendido hoy." },

@@ -6,6 +6,7 @@
  *   1. por ordenar: las bolsas del turno, sin sabor todavía;
  *   2. aparte, por sabor: selladas de a 50, o guardadas sin sellar (la reserva, que es aproximada);
  *   3. surtidas: todas las demás. El Tú y Yo tradicional es de un sabor y entra directo a sus bolsas.
+ * El Tú y Yo de agua también es de un sabor (limón manzana) y tiene sus propias bolsas.
  * Ordenar mueve bolsas de la primera cuenta a las otras dos. Una bolsa apartada puede volver a surtirse.
  */
 import { packInfo } from "./empaque";
@@ -14,15 +15,22 @@ export const BOLSA = 50;
 export const PACK_POSTRE = 16;
 
 export type FamiliaId = "tuyyo" | "leche" | "agua";
-export type Familia = { id: FamiliaId; nombre: string; linea: string; skuSurtido: string; skuUnico?: string };
+export type Familia = { id: FamiliaId; nombre: string; linea: string; skuSurtido: string };
 
 export const FAMILIAS: Familia[] = [
-  { id: "tuyyo", nombre: "Tú y Yo", linea: "tuyyo", skuSurtido: "HEL-tu-y-yo-surtido", skuUnico: "HEL-tu-y-yo" },
+  { id: "tuyyo", nombre: "Tú y Yo", linea: "tuyyo", skuSurtido: "HEL-tu-y-yo-surtido" },
   { id: "leche", nombre: "Paletas de leche", linea: "paletas_leche", skuSurtido: "HEL-paleta-de-leche" },
   { id: "agua", nombre: "Paletas de agua", linea: "paletas_agua", skuSurtido: "HEL-paleta-de-agua" },
 ];
 export const familiaPorId = (id: string) => FAMILIAS.find((f) => f.id === id);
 export const familiaPorLinea = (linea: string) => FAMILIAS.find((f) => f.linea === linea);
+/** Los Tú y Yo de un solo sabor: van directo a las bolsas de su producto, sin pasar por ordenar. */
+export type UnicoId = "tradicional" | "agua";
+export const UNICOS: Record<UnicoId, { nombre: string; sku: string }> = {
+  tradicional: { nombre: "Tú y Yo tradicional", sku: "HEL-tu-y-yo" },
+  agua: { nombre: "Tú y Yo de agua", sku: "HEL-tu-y-yo-agua" },
+};
+export const LINEA_TUYYO_AGUA = "tuyyo_agua";
 /** Producción anota las paletas de leche y de agua en una sola línea. */
 export const LINEA_PALETAS = "paletas";
 /** La cuenta de bolsas sin ordenar de cada familia. Va como un sabor apagado: no sale en ninguna lista. */
@@ -42,12 +50,14 @@ export type Listas = Record<FamiliaId, string[]>;
 export type Destino = "sabor" | "surtido" | "unico" | "elegir" | "otro";
 
 /** Qué es algo que anotó Producción: un sabor, una bolsa ya surtida, el tradicional, o hay que preguntar. */
-export function clasificar(s: { nombre: string; linea: string }, listas: Listas): { familia: FamiliaId | null; destino: Destino } {
+export function clasificar(s: { nombre: string; linea: string }, listas: Listas): { familia: FamiliaId | null; destino: Destino; unico?: UnicoId } {
   const n = norm(s.nombre), surtido = /\b(surtid[oa]s?|mixt[oa]s?)\b/.test(n);
+  if (s.linea === LINEA_TUYYO_AGUA) return { familia: "tuyyo", destino: "unico", unico: "agua" };
   const directa = familiaPorLinea(s.linea);
   if (directa?.id === "tuyyo") {
+    if (/\bagua\b/.test(n)) return { familia: "tuyyo", destino: "unico", unico: "agua" };
     if (surtido) return { familia: "tuyyo", destino: "surtido" };
-    if (/\btradicional(es)?\b/.test(n) || n === "vainilla chocolate" || n === "vainilla y chocolate") return { familia: "tuyyo", destino: "unico" };
+    if (/\btradicional(es)?\b/.test(n) || n === "vainilla chocolate" || n === "vainilla y chocolate") return { familia: "tuyyo", destino: "unico", unico: "tradicional" };
     return { familia: "tuyyo", destino: "sabor" };
   }
   if (directa) return { familia: directa.id, destino: surtido ? "surtido" : "sabor" };

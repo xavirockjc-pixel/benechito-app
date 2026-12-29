@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import ProduccionForm from "./ProduccionForm";
 import HeladosProducidos from "./HeladosProducidos";
 import { crearNotaProduccion } from "./actions";
+import { LINEA_TUYYO_AGUA, UNICOS } from "@/lib/dominio/bodega-familias";
 import { inicioDelDia } from "@/lib/dominio/empresa";
 import { gananciasProduccion, resumenPorPersona, semanaDePago, pagoPorTurno, CLP, fmtU, NOMBRE_TURNO } from "@/lib/dominio/pago-produccion";
 import TarjetaTurnoPago from "@/app/_shared/TarjetaTurnoPago";
@@ -49,7 +50,7 @@ export default async function ProduccionHome({ searchParams }: { searchParams: P
   const saboresPorLinea: Record<string, string[]> = {};
   for (const s of saboresAll) (saboresPorLinea[s.linea] ??= []).push(s.nombre);
   const saboresProd: Record<string, string[]> = {};
-  for (const l of ["tuyyo", "paletas", "cremas", "paletas_premium", "postres_500", "cassatas", "trufas", "cuchufli"]) {
+  for (const l of ["tuyyo", "tuyyo_agua", "paletas", "cremas", "paletas_premium", "postres_500", "cassatas", "trufas", "cuchufli"]) {
     const alias = l === "trufas" ? ["trufas", "trufa"] : [l];
     saboresProd[l] = [...new Set(alias.flatMap((a) => saboresPorLinea[a] ?? []))];
   }
@@ -64,6 +65,8 @@ export default async function ProduccionHome({ searchParams }: { searchParams: P
     where: { activo: true, tipo: "propio", soloLocal: false, OR: [{ categoria: "Helados" }, { linea: "helado" }] },
     orderBy: { nombre: "asc" }, select: { id: true, nombre: true },
   });
+  // El Tú y Yo de agua se anota solo cuando su producto existe: si no, Bodega no tendría dónde recibirlo.
+  const hayTuyyoAgua = await prisma.producto.findFirst({ where: { sku: UNICOS.agua.sku, activo: true }, select: { id: true } });
   // Nota obligatoria de lunes a viernes: ¿ya anotaron lo del día?
   const diaSemana = new Date().getDay(); // 0 dom … 6 sáb
   const notaHoy = await prisma.nota.findFirst({ where: { area: "produccion", createdAt: { gte: hoy } }, select: { id: true } });
@@ -163,7 +166,7 @@ export default async function ProduccionHome({ searchParams }: { searchParams: P
       )}
 
       {/* Reporte por producto (elige → ventana del producto → guarda → ← Volver) */}
-      <ProduccionForm saboresPorLinea={saboresProd} equipo={equipoTrato} recomendaciones={recomendaciones} pines={pines} />
+      <ProduccionForm saboresPorLinea={saboresProd} equipo={equipoTrato} recomendaciones={recomendaciones} pines={pines} ocultas={hayTuyyoAgua ? [] : [LINEA_TUYYO_AGUA]} />
 
       {/* Helados producidos (para el pago por producción) */}
       {heladosProd.length > 0 && (

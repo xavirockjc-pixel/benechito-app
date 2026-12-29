@@ -21,10 +21,11 @@ export function esEstadoOP(v: string): v is EstadoOP {
 }
 
 // Tipos/líneas de producción, para la receta base y los agregados.
-export const LINEAS_PRODUCCION = ["tuyyo", "paletas", "cremas", "paletas_premium", "postres_500", "cassatas", "trufas", "cuchufli"] as const;
+export const LINEAS_PRODUCCION = ["tuyyo", "tuyyo_agua", "paletas", "cremas", "paletas_premium", "postres_500", "cassatas", "trufas", "cuchufli"] as const;
 
 export const lineaLabel: Record<string, string> = {
   tuyyo: "Tú y yo",
+  tuyyo_agua: "Tú y yo de agua",
   paletas: "Paletas",
   cremas: "Cremas (helado batido)",
   paletas_premium: "Paletas premium",
@@ -48,6 +49,7 @@ export const lineaLabel: Record<string, string> = {
 export type PerfilLinea = { icono: string; color: string; litros: boolean; overrun: boolean; calc?: boolean; hint?: string };
 export const PERFIL_LINEA: Record<string, PerfilLinea> = {
   tuyyo:          { icono: "🍦", color: "#1479c4", litros: true,  overrun: false, calc: true,  hint: "Moldeo: pon los litros de mezcla; el sistema estima las unidades." },
+  tuyyo_agua:     { icono: "🍏", color: "#16a34a", litros: true,  overrun: false, hint: "Limón manzana. Moldeo por litros de mezcla." },
   paletas:        { icono: "🧊", color: "#0ea5e9", litros: true,  overrun: false, calc: true,  hint: "Agua o leche. Moldeo por litros de mezcla." },
   paletas_premium:{ icono: "⭐", color: "#a855f7", litros: true,  overrun: false, hint: "Moldeo por litros de mezcla." },
   cremas:         { icono: "🍨", color: "#ec4899", litros: true,  overrun: true,  hint: "Pasteurizado + maduración + overrun (batido)." },
@@ -57,7 +59,7 @@ export const PERFIL_LINEA: Record<string, PerfilLinea> = {
   cuchufli:       { icono: "🥖", color: "#d97706", litros: false, overrun: false, hint: "Dulce: por unidad, por sabor/relleno." },
 };
 /** Orden en que se muestran los productos (helados primero, dulces al final). */
-export const ORDEN_LINEAS = ["tuyyo", "paletas", "paletas_premium", "cremas", "cassatas", "postres_500", "trufas", "cuchufli"];
+export const ORDEN_LINEAS = ["tuyyo", "tuyyo_agua", "paletas", "paletas_premium", "cremas", "cassatas", "postres_500", "trufas", "cuchufli"];
 
 /** Líneas que son "postre": en bodega NO se llevan por sabor (solo unidades / packs). */
 export const POSTRE_LINEAS = ["postres_500", "postres", "postre"];
