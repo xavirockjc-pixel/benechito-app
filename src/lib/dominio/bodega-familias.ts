@@ -44,6 +44,9 @@ export const APARTAR = 1;
 
 export const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 
+/** El Tú y Yo de agua de la lista de ruta es el mismo helado que el de fábrica: no se cuenta ni se paga aparte. */
+export const esAguaDeRuta = (p: { nombre: string; seccion: string }) => p.seccion === "ruta" && /\btu y yo\b.*\bagua\b/.test(norm(p.nombre));
+
 /** Los sabores que cada familia ofrece en la página: sirven para saber si una paleta es de leche o de agua. */
 export type Listas = Record<FamiliaId, string[]>;
 

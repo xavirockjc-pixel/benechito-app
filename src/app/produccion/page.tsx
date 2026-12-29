@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import ProduccionForm from "./ProduccionForm";
 import HeladosProducidos from "./HeladosProducidos";
 import { crearNotaProduccion } from "./actions";
-import { LINEA_TUYYO_AGUA, UNICOS } from "@/lib/dominio/bodega-familias";
+import { LINEA_TUYYO_AGUA, UNICOS, esAguaDeRuta } from "@/lib/dominio/bodega-familias";
 import { inicioDelDia } from "@/lib/dominio/empresa";
 import { gananciasProduccion, resumenPorPersona, semanaDePago, pagoPorTurno, CLP, fmtU, NOMBRE_TURNO } from "@/lib/dominio/pago-produccion";
 import TarjetaTurnoPago from "@/app/_shared/TarjetaTurnoPago";
@@ -61,10 +61,10 @@ export default async function ProduccionHome({ searchParams }: { searchParams: P
   const totalHoy = registroHoy.reduce((s, m) => s + m.cantidad, 0);
 
   // Helados que fabrica producción (sin reventa ni "solo local"), para registrar producción + pago.
-  const heladosProd = await prisma.producto.findMany({
+  const heladosProd = (await prisma.producto.findMany({
     where: { activo: true, tipo: "propio", soloLocal: false, OR: [{ categoria: "Helados" }, { linea: "helado" }] },
-    orderBy: { nombre: "asc" }, select: { id: true, nombre: true },
-  });
+    orderBy: { nombre: "asc" }, select: { id: true, nombre: true, seccion: true },
+  })).filter((p) => !esAguaDeRuta(p));
   // El Tú y Yo de agua se anota solo cuando su producto existe: si no, Bodega no tendría dónde recibirlo.
   const hayTuyyoAgua = await prisma.producto.findFirst({ where: { sku: UNICOS.agua.sku, activo: true }, select: { id: true } });
   // Nota obligatoria de lunes a viernes: ¿ya anotaron lo del día?

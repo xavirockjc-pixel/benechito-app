@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { esAguaDeRuta } from "@/lib/dominio/bodega-familias";
 import { prisma } from "@/lib/prisma";
 import { setPrecioTrato } from "../actions";
 import PagoSemanalProduccion from "@/app/_shared/PagoSemanalProduccion";
@@ -28,7 +29,7 @@ export default async function PagosProduccionPage({ searchParams }: { searchPara
 
   const [turnos, productos] = await Promise.all([
     pagoPorTurno(desde, hasta),
-    prisma.producto.findMany({ where: { activo: true, tipo: "propio", soloLocal: false, OR: [{ categoria: "Helados" }, { linea: "helado" }] }, orderBy: { nombre: "asc" }, select: { id: true, nombre: true, precioTrato: true } }),
+    prisma.producto.findMany({ where: { activo: true, tipo: "propio", soloLocal: false, OR: [{ categoria: "Helados" }, { linea: "helado" }] }, orderBy: { nombre: "asc" }, select: { id: true, nombre: true, precioTrato: true, seccion: true } }).then((l) => l.filter((p) => !esAguaDeRuta(p))),
   ]);
   const totalDia = turnos.reduce((s, t) => s + t.monto, 0);
   const unidadesDia = turnos.reduce((s, t) => s + t.unidades, 0);

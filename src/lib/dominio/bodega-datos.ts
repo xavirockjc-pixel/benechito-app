@@ -6,7 +6,7 @@ import { POSTRE_LINEAS } from "./produccion";
 import { pagoPorTurno } from "./pago-produccion";
 import { fotoCorta } from "./fotos-producto";
 import {
-  BOLSA, FAMILIAS, LINEA_PALETAS, LINEA_TUYYO_AGUA, PACK_POSTRE, POR_ORDENAR, RESERVA, UNICOS, clasificar, cuadrar, familiaPorId, familiaPorLinea, norm, seccionBodega, SECCIONES_BODEGA,
+  BOLSA, FAMILIAS, LINEA_PALETAS, LINEA_TUYYO_AGUA, PACK_POSTRE, POR_ORDENAR, RESERVA, UNICOS, clasificar, cuadrar, esAguaDeRuta, familiaPorId, familiaPorLinea, norm, seccionBodega, SECCIONES_BODEGA,
   type FamiliaId, type Listas, type Tramos, type UnicoId,
 } from "./bodega-familias";
 
@@ -19,8 +19,7 @@ const SKUS = FAMILIAS.map((f) => f.skuSurtido);
 const NOMBRE_PACK = "Pack postres x16", NOMBRE_SUELTOS = "Postres sueltos", SKU_POSTRE = "HEL-postre-500-ml";
 /** Los mismos helados con otro nombre (los de la lista de ruta): se muestran solo si alguien les anotó stock. */
 const REPETIDOS = new Set(["prod_ruta_tuyyo", "prod_ruta_pal_leche", "prod_ruta_pal_agua", "prod_ruta_postre16"]);
-/** El Tú y Yo de agua de la lista de ruta también es el mismo helado que el de fábrica. */
-const repetido = (p: { id: string; nombre: string; seccion: string }) => REPETIDOS.has(p.id) || (p.seccion === "ruta" && /\btu y yo\b.*\bagua\b/.test(norm(p.nombre)));
+const repetido = (p: { id: string; nombre: string; seccion: string }) => REPETIDOS.has(p.id) || esAguaDeRuta(p);
 
 const ORDEN: string[] = SECCIONES_BODEGA.map((s) => s.id);
 
