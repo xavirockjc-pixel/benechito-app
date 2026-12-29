@@ -70,6 +70,8 @@ export default async function CajaLayout({ children }: { children: React.ReactNo
       </header>
       <nav className="l-cab flex gap-2 overflow-x-auto px-4 pb-3 pt-1 text-[15px]">
         <Pildora href="/caja" exact>Vender</Pildora>
+        <Pildora href="/caja/apuntar">Mucha gente</Pildora>
+        <Pildora href="/caja/cuadrar">Cuadrar</Pildora>
         <AvisoPedidos />
         <Pildora href="/caja/promos">Promos</Pildora>
         <Pildora href="/caja/llego">Llegó</Pildora>

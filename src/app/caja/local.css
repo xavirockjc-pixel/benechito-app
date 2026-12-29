@@ -92,3 +92,24 @@ body:has(.local-app) .theme-fab { position: static; display: flex; margin: 0 aut
 body:has(.local-app) .theme-fab__tx { display: none; }
 body:has(.local-app) { background: var(--l-pie, #fdf8ef); }
 :root[data-theme="dark"] body:has(.local-app) { background: var(--bg); }
+
+/* Cuadrar el día y apuntar con mucha gente. */
+.l-av { border-radius: 18px; padding: 15px; background: #ffe2bd; color: #5a3000; }
+.l-ok { border-radius: 18px; padding: 15px; background: #dff4e6; color: #125c30; }
+.l-av .l-carta { color: var(--l-tinta); }
+.l-camino { display: flex; align-items: center; gap: 14px; min-height: 84px; border-radius: 20px; padding: 14px 16px; color: #13293d; }
+.l-camino:active { transform: scale(.98); }
+.l-camino b { display: block; font-size: 20px; line-height: 1.15; font-weight: 800; }
+.l-camino svg { flex: none; width: 34px; height: 34px; }
+.l-dlg { width: min(460px, calc(100vw - 20px)); max-height: 94dvh; margin: auto; overflow: auto; border-radius: 22px; padding: 18px; background: var(--l-hoja); color: var(--l-tinta); }
+.l-dlg::backdrop { background: #0b2a45b3; }
+.l-noche { position: fixed; inset: 0; z-index: 70; overflow-y: auto; background: #05080b; color: #f2f6f9; }
+.l-noche h1 { color: #f2f6f9; }
+.l-tacha { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-height: 124px; border-radius: 20px; border: 2px solid #2b3945; background: #121a21; padding: 11px; text-align: left; color: #f2f6f9; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.l-tacha:active { background: #22323f; border-color: #ffd34d; }
+.l-noche .l-in { background: #05080b; border-color: #3b4c5a; color: #f2f6f9; }
+.l-caja-n { border-radius: 20px; background: #121a21; padding: 14px; }
+.l-mic { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 99px; background: #22323f; color: #a9d8f8; }
+.l-mic[data-oye] { background: #ffd34d; color: #13293d; animation: l-late 1.4s infinite; }
+@keyframes l-late { 50% { box-shadow: 0 0 0 9px #ffd34d33; } }
+@media (prefers-reduced-motion: reduce) { .l-mic[data-oye] { animation: none; } }

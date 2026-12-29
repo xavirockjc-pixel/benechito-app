@@ -32,6 +32,7 @@ function palabras(texto: string): Pal[] {
     .replace(/(\d)[.,](\d)/g, "$1p$2") // 1,5 → 1p5
     .replace(/\blitro y medio\b/gi, "1p5 litros")
     .replace(/\bmedio litro\b/gi, "500 ml")
+    .replace(/(\p{L})-(?=\p{L})/gu, "$1 ") // "Coca-Cola" se dice y se oye "coca cola"
     .replace(/\$\s*(\d+)/g, "$1 pesos")
     .replace(/(\d)(ml|cc|lt|l|gr|g|kg)\b/gi, "$1 $2")
     .split(/[\s,;:¿?¡!()"“”]+/).map((t) => ({ t: t.replace(/\.+$/, ""), w: normal(t).replace(/ /g, "") })).filter((x) => x.w);

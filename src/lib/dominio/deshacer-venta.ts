@@ -39,6 +39,9 @@ export async function deshacerVentaEntera(o: { ventaId: string; accion: "elimina
       }
       await tx.movimientoStock.deleteMany({ where: { referencia: ventaId } });
       await tx.documentoVenta.deleteMany({ where: { ventaId } });
+      // Lo que se había apuntado y quedó en esta venta vuelve a estar pendiente.
+      await tx.apunteCaja.updateMany({ where: { ventaId }, data: { estado: "pendiente", ventaId: null, resueltoEn: null } });
+      await tx.cambioPago.deleteMany({ where: { ventaId } });
       await tx.auditoria.create({
         data: { accion: o.accion, entidad: "Venta", entidadId: ventaId, detalle: JSON.stringify({ total: Number(venta.total), lineasRepuestas: movs.length, por: o.por ?? "?" }) },
       });

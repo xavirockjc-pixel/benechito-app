@@ -6,6 +6,7 @@ import { resumenCajaLocal } from "@/lib/dominio/caja-local-resumen";
 import { movimientoCaja, sesionAbierta } from "../actions";
 import CierreCajaForm from "./CierreCajaForm";
 import { CUADRE_ACTIVO } from "@/lib/dominio/cuadre-caja";
+import { apuntesPendientes } from "@/lib/dominio/cuadrar-dia-datos";
 
 export const dynamic = "force-dynamic";
 
@@ -22,11 +23,13 @@ export default async function CierreCajaPage({ searchParams }: { searchParams?: 
     );
   }
 
-  const [ventas, movimientos, turnoCV] = await Promise.all([
+  const [ventas, movimientos, turnoCV, pend] = await Promise.all([
     prisma.venta.findMany({ where: { sesionCajaId: sesion.id }, include: { pagos: true } }),
     prisma.movimientoCaja.findMany({ where: { sesionCajaId: sesion.id }, orderBy: { fecha: "desc" } }),
     turnoCajaVecinaHoy(),
+    apuntesPendientes().catch(() => null),
   ]);
+  const apuntados = pend?.de.get(sesion.id)?.length ?? 0, porConfirmar = await prisma.cambioPago.count({ where: { ventaId: { in: ventas.map((v) => v.id) } } }).catch(() => 0);
 
   // Caja Vecina: su turno actual (desde la última apertura), para mostrarla junto al cierre.
   const cvAbierta = Boolean(turnoCV.apertura);
@@ -55,8 +58,13 @@ export default async function CierreCajaPage({ searchParams }: { searchParams?: 
         {otrosVentas > 0 && <p className="mt-2 text-center text-xs text-slate-500">+ otros medios: <b className="text-slate-700">{fmtCLP(otrosVentas)}</b></p>}
       </section>
 
-      <Link href="/caja/falto" className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#1479c4]/30 bg-[#1479c4]/5 px-4 py-3 text-sm font-bold text-[#1479c4]">
-        <span>¿Faltó anotar una venta? Agrégala antes de cerrar</span><span>→</span>
+      {(apuntados > 0 || porConfirmar > 0) && (
+        <Link href={apuntados > 0 ? "/caja/cuadrar?v=pasar" : "/caja/cuadrar"} className="l-av mt-3 flex items-center justify-between gap-2 font-bold">
+          <span>{[apuntados > 0 ? `Falta agregar a las ventas ${apuntados === 1 ? "1 cosa apuntada" : `${apuntados} cosas apuntadas`}` : "", porConfirmar > 0 ? `${porConfirmar === 1 ? "1 pago espera" : `${porConfirmar} pagos esperan`} la clave del dueño` : ""].filter(Boolean).join(". ")}</span><span>→</span>
+        </Link>
+      )}
+      <Link href="/caja/cuadrar" className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#1479c4]/30 bg-[#1479c4]/5 px-4 py-3 text-sm font-bold text-[#1479c4]">
+        <span>¿No calza? Cuadra el día antes de cerrar</span><span>→</span>
       </Link>
 
       <Link href="/caja/stock?contar=hoy" className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#1479c4]/30 bg-[#1479c4]/5 px-4 py-3 text-sm font-bold text-[#1479c4]">

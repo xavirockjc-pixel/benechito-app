@@ -1911,3 +1911,35 @@ model DescuentoLocal {
   activo    Boolean  @default(true)
   createdAt DateTime @default(now())
 }
+
+/// Lo que se vendió rápido y se apuntó para pasarlo después a las ventas: una raya (un producto) o una nota
+/// (escrita o por voz). No es una venta: no suma plata ni baja stock hasta que alguien la agrega.
+model ApunteCaja {
+  id         String    @id
+  tipo       String // raya | nota
+  productoId String?
+  texto      String?
+  hora       DateTime
+  estado     String    @default("pendiente") // pendiente | agregado | repetido | borrado
+  // La venta que se hizo con él, o la que ya estaba y era la misma.
+  ventaId    String?
+  // Ventas o notas (ids, separados por coma) que alguien dijo que NO eran esta: no se vuelve a preguntar.
+  noEs       String    @default("")
+  usuarioId  String?
+  nombre     String    @default("")
+  createdAt  DateTime  @default(now())
+  resueltoEn DateTime?
+
+  @@index([estado, hora])
+  @@index([ventaId])
+}
+
+/// Un pago mal puesto que quien atiende dejó marcado. La venta no cambia hasta que se confirma con la clave del dueño.
+model CambioPago {
+  id        String   @id @default(cuid())
+  ventaId   String   @unique
+  medio     String
+  usuarioId String?
+  nombre    String   @default("")
+  createdAt DateTime @default(now())
+}

@@ -72,6 +72,14 @@ export const AVISOS: AvisoApp[] = [
       { titulo: "Al dictar", texto: "di tú y yo de agua. Solo tú y yo es el de siempre." },
     ],
   },
+  {
+    id: "caja-2026-12-cuadrar", app: "caja", desde: "2026-12-29", titulo: "Ahora la Caja te ayuda a cuadrar",
+    puntos: [
+      { titulo: "Mucha gente", texto: "tacha o dicta lo que vendes, y después lo agregas a las ventas." },
+      { titulo: "Cuadrar", texto: "cuenta la plata o un producto, y te dice qué puede faltar." },
+      { titulo: "Pago equivocado", texto: "déjalo marcado ahí. Se confirma con la clave del dueño." },
+    ],
+  },
 ];
 
 export const APPS_AVISO: Record<AppConAviso, { nombre: string; roles: string[] }> = {

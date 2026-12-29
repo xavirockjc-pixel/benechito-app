@@ -21,6 +21,10 @@ import CajaPOS from "./CajaPOS";
 import AbrirCajaEfectivo from "./AbrirCajaEfectivo";
 import MovCajaLocalForm from "./MovCajaLocalForm";
 import RetirosDepto from "@/app/_shared/RetirosDepto";
+import { cruces } from "@/lib/dominio/cuadrar-dia";
+import { apuntesPendientes, productosCuadre, ventasDelDia } from "@/lib/dominio/cuadrar-dia-datos";
+import { EsLaMisma } from "./cuadrar/Pasar";
+import { leerNota } from "./cuadrar/piezas";
 
 export const dynamic = "force-dynamic";
 
@@ -115,6 +119,16 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
   const recien = sp.vendido ? ventas.find((v) => v.id === sp.vendido) : undefined;
   const nuevo = productos.find((p) => p.id === (sp.nuevo ?? sp.ya));
 
+  // Lo apuntado con apuro que falta agregar. Si la venta recién hecha parece ser eso mismo, se pregunta, para no sumarla dos veces.
+  // Si esto falla, se vende igual: es una ayuda y no puede frenar la Caja.
+  const pend = await (async () => {
+    const apuntes = (await apuntesPendientes()).de.get(sesion.id) ?? [];
+    if (apuntes.length === 0 || !recien) return { apuntes, repetido: null };
+    const base = await productosCuadre(), dia = await ventasDelDia(sesion.id, base.canon);
+    const c = cruces(apuntes, dia.dia.filter((v) => v.id === recien.id), dia.usadas, leerNota(base.productos)).find((x) => x.ventaId);
+    return { apuntes, repetido: c ? { c, ventas: dia.dia.filter((v) => v.id === recien.id), productos: base.productos } : null };
+  })().catch((e: unknown) => { console.error("[apuntes en Vender]", e instanceof Error ? e.message : "error"); return { apuntes: [], repetido: null }; });
+
   const totalVendido = ventas.reduce((s, v) => s + Number(v.total), 0);
   const nVentas = ventas.length;
 
@@ -164,6 +178,13 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
 
       <h1 className="sr-only">Nueva venta</h1>
 
+      {pend.repetido && <EsLaMisma key={`${pend.repetido.c.apuntes[0].id}${pend.repetido.c.ventaId}`} c={pend.repetido.c} ventas={pend.repetido.ventas} notas={pend.apuntes} productos={pend.repetido.productos} />}
+      {pend.apuntes.length > 0 && !pend.repetido && (
+        <Link href="/caja/cuadrar?v=pasar" className="l-av flex items-center justify-between gap-3 font-bold">
+          <span>Falta agregar a las ventas {pend.apuntes.length === 1 ? "1 cosa que apuntaste" : `${pend.apuntes.length} cosas que apuntaste`}</span><span className="shrink-0 font-extrabold underline">Ver</span>
+        </Link>
+      )}
+
       {nuevo && <p role="status" className="rounded-2xl bg-[#dff4e6] px-4 py-3 font-bold text-[#125c30]">{nuevo.nombre} {sp.nuevo ? "quedó en" : "ya estaba en"} {seccionPorId(nuevo.seccion)?.nombre}.</p>}
 
       <CajaPOS descuentos={descuentos} productos={productos} clientes={clientes} errorFactura={sp.error === "factura"} seccionInicial={sp.seccion ?? ""}
@@ -187,7 +208,7 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
         </dl>
         {totOtros > 0 && <p className="mt-1 text-sm text-slate-500">Otros medios {fmtCLP(totOtros)}</p>}
 
-        <Link href="/caja/falto" className="l-g mt-3">Agregar lo que faltó</Link>
+        <div className="mt-3 grid grid-cols-2 gap-2"><Link href="/caja/cuadrar" className="l-g">Cuadrar el día</Link><Link href="/caja/falto" className="l-g">Agregar lo que faltó</Link></div>
 
         {productosVendidos.length > 0 && (
           <details className="l-mas mt-3 border-t border-slate-200 pt-3">
