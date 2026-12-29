@@ -87,19 +87,33 @@ function compactarNumeros(tokens: string[]): string[] {
   return out;
 }
 
+/** "Tú y yo" llega del micrófono de muchas formas: tuyo, tú yo, tu i yo, tú y yos. */
+const comoSeOye = (s: string) => s.replace(/\b(?:tuyos?|tu (?:(?:y|i|e|ll?o y) )?(?:yos?|llos?))\b/g, "tu y yo");
+
+/** Pega los pares con "y" de los nombres ("tu y yo" → "tuyyo") en cualquier parte de la frase,
+ *  aunque el producto se llame más largo ("Tú y Yo Surtido"). Así la "y" no parte la orden. */
+function pegarPares(s: string, pares: string[]): string {
+  let r = ` ${s} `;
+  for (const p of pares) r = r.split(` ${p} `).join(` ${p.replaceAll(" ", "")} `);
+  return r.trim();
+}
+
 /** Interpreta una frase completa y devuelve los cambios al carrito/stock. */
 export function interpretarComandoVenta(texto: string, productos: ProdVoz[]): CambioVoz[] {
+  // Pares con "y" adentro de los nombres ("tu y yo"): se pegan en los nombres y en lo dicho.
+  const pares = [...new Set(productos.flatMap((p) => norm(p.nombre).match(/\b[a-z]+ y [a-z]+\b/g) ?? []))];
+  const oir = (s: string) => pegarPares(pares.includes("tu y yo") ? comoSeOye(s) : s, pares);
   // Productos: tokens para comparar. Los que llevan un conector adentro (ej. "tú y yo")
   // reciben un alias pegado para no romperse al separar por "y".
   const prods = productos.map((p) => {
-    const raw = norm(p.nombre).split(" ").filter(Boolean);
+    const raw = oir(norm(p.nombre)).split(" ").filter(Boolean);
     const tieneSep = raw.some((w) => SEPARADORES.has(w));
     const alias = tieneSep ? raw.join("") : null; // "tu y yo" → "tuyyo"
     const tokens = raw.filter((w) => !RELLENO.has(w));
     return { ...p, raw, alias, tokens: alias ? [...tokens, alias] : tokens };
   });
 
-  let tokens = norm(texto).split(" ").filter(Boolean);
+  let tokens = oir(norm(texto)).split(" ").filter(Boolean);
 
   // "media docena" = 6 (antes de compactar, para que "docena" no cuente como 12 suelto).
   tokens = pegarSubsecuencia(tokens, ["media", "docena"], "6");
@@ -143,6 +157,8 @@ export function interpretarComandoVenta(texto: string, productos: ProdVoz[]): Ca
         // La palabra que distingue la variante pesa más que las genéricas ("paleta").
         if (segTokens.some((st) => coincide(st, pt))) score += DISCRIMINADORES.has(pt) ? 2 : 1;
       }
+      // El de agua hay que nombrarlo: "tú y yo" a secas nunca es el Tú y Yo de agua.
+      if (!segDisc.has("agua") && prodDisc.includes("agua")) score = Math.min(score, 0.5);
       if (score > 0 && (!mejor || score > mejor.score)) mejor = { p, score };
     }
     if (!mejor) continue;
