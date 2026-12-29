@@ -89,6 +89,10 @@ const pegar = (s: string, pares: Set<string>) => [...pares].reduce((r, p) => r.r
 export const comoSeOye = (s: string) => s.replace(/\b(?:tuyos?|tu (?:(?:y|i|e|ll?o y) )?(?:yos?|llos?))\b/g, "tu y yo");
 /** Otras palabras para lo mismo. Valen solo si ningún producto se llama así. */
 const SINONIMOS: Record<string, string> = { bote: "bacha", balde: "bacha", tarro: "bacha", gaseosa: "bebida", refresco: "bebida", oferta: "promo", promocion: "promo", promocione: "promo" };
+/** El Tú y Yo de agua también se pide por su sabor: "un tú y yo de limón manzana". A secas, "limón" puede ser una paleta. */
+const SABOR_TUYYO_AGUA = new Set(["limon", "manzana", "centella"]);
+const conSabor = (pal: string[], hayDeAgua: boolean) =>
+  hayDeAgua && pal.some((w) => raiz(w) === "tuyyo") && pal.some((w) => SABOR_TUYYO_AGUA.has(raiz(w))) ? [...pal.filter((w) => !SABOR_TUYYO_AGUA.has(raiz(w)) && w !== "agua"), "agua"] : pal;
 const paresDe = (nombre: string) => normal(nombre).match(/\b[a-z]+ y [a-z]+\b/g) ?? [];
 
 export function interpretarVenta(texto: string, productos: ProdDictado[]): Dictado {
@@ -123,14 +127,16 @@ export function interpretarVenta(texto: string, productos: ProdDictado[]): Dicta
   cerrar();
 
   const r: Dictado = { grupos: [], lineas: [], dudas: [], faltan: [] };
-  for (const { n, pal, resta } of ordenes) {
+  const deAgua = (p: { pal: string[] }) => p.pal.includes("tuyyo") && p.pal.includes("agua"), hayDeAgua = prods.some(deAgua);
+  for (const { n, pal: dichas0, resta } of ordenes) {
+    const pal = conSabor(dichas0, hayDeAgua);
     const cuantos = Math.min(Math.max(n ?? 1, 0), 100_000) * (resta ? -1 : 1);
     if (cuantos === 0) continue;
     const puntos = prods.map((p) => {
       const dichas = pal.filter((w) => p.pal.some((x) => calza(w, x))).length;
       return { p, dichas: dichas / pal.length, nombre: p.pal.filter((x) => pal.some((w) => calza(w, x))).length / (p.pal.length || 1) };
     });
-    const todas = puntos.filter((x) => x.dichas === 1).sort((a, b) => b.nombre - a.nombre);
+    const todas = puntos.filter((x) => x.dichas === 1).sort((a, b) => b.nombre - a.nombre || Number(deAgua(a.p)) - Number(deAgua(b.p))); // "tú y yo" a secas: el de agua, al final
     const corto = ({ id, nombre }: ProdDictado): ProdDictado => ({ id, nombre });
     const varias = (x: { p: ProdDictado }[]) => x.slice(0, 12).map((y) => corto(y.p));
     const exactas = todas.filter((x) => x.nombre === 1);
@@ -165,8 +171,8 @@ export function buscarProductos<T extends ProdDictado>(texto: string, productos:
   const q = normal(texto);
   if (!q) return [];
   const pares = new Set(productos.flatMap((p) => paresDe(p.nombre)));
-  const pal = pegar(q, pares).split(" ").filter((w, i, todas) => w && (todas.length === 1 || !RELLENO.has(w)));
   const de = (p: T) => pegar(normal(p.nombre), pares).split(" ");
+  const pal = conSabor(pegar(q, pares).split(" ").filter((w, i, todas) => w && (todas.length === 1 || !RELLENO.has(w))), productos.some((p) => de(p).includes("tuyyo") && de(p).includes("agua")));
   const directos = productos.filter((p) => normal(p.nombre).includes(q) || (pal.length > 0 && pal.every((w) => de(p).some((x) => x.startsWith(w) || calza(w, x)))));
   if (directos.length > 0) return directos;
   const seccion = SECCIONES.find((x) => raiz(normal(x.nombre)) === raiz(q));

@@ -243,7 +243,7 @@ export default async function CajaPOSPage({ searchParams }: { searchParams?: Pro
             className="posx-pbtn"
             data-id={p.id}
             data-linea={p.linea}
-            data-buscar={p.nombre.toLowerCase()}
+            data-buscar={p.nombre.toLowerCase() + (/t[uú] y yo/i.test(p.nombre) ? (/agua/i.test(p.nombre) ? " tuyo limón manzana" : " tuyo") : "")}
             data-precio={precioInicial(p)}
           >
             <span className="posx-pcant">0</span>

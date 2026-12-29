@@ -16,8 +16,10 @@ export function cantidadesDe(escalera: Pick<Escalon, "desde">[]): number[] {
 // Las imágenes de /public/cantidades: qué producto es, qué cantidades tienen dibujo y el color de fondo.
 const HELADO = [1, 10, 25, 50, 100, 200, 300, 500, 1000];
 const DIBUJOS: { re: RegExp; id: string; hay: number[]; fondo: string }[] = [
-  { re: /^(?!.*(tradicional|vainilla)).*\btu y yo\b/, id: "tuyyo-surtido", hay: HELADO, fondo: "#ffe3b8" },
-  { re: /\btu y yo\b/, id: "tuyyo-tradicional", hay: HELADO, fondo: "#ffe3b8" },
+  { re: /^(?!.*(tradicional|vainilla|agua)).*\btu y yo\b/, id: "tuyyo-surtido", hay: HELADO, fondo: "#ffe3b8" },
+  { re: /^(?!.*agua).*\btu y yo\b/, id: "tuyyo-tradicional", hay: HELADO, fondo: "#ffe3b8" },
+  // El de agua es otro helado, con otro precio: va con su foto (aún sin dibujos por cantidad) y no se junta con los demás.
+  { re: /\btu y yo\b/, id: "tuyyoagua", hay: [], fondo: "#d8f3e1" },
   { re: /\bpaletas? de leche\b/, id: "leche", hay: HELADO, fondo: "#ffe0dc" },
   { re: /\bpaletas? de agua\b/, id: "agua", hay: HELADO, fondo: "#d8f3e1" },
   { re: /\bpostres?\b/, id: "postre", hay: [1, 10, 16, 50, 100, 200, 300, 500, 1000], fondo: "#ecdfd0" },
@@ -29,7 +31,7 @@ const dibujoDe = (nombre: string) => { const n = normal(nombre); return /^(promo
 /** La imagen de tantas unidades de un producto: la del paquete, bolsa o caja que más se acerca sin pasarse. */
 export function imagenCantidad(nombre: string, cantidad: number): { src: string; fondo: string } | null {
   const d = DIBUJOS[dibujoDe(nombre)];
-  if (!d) return null;
+  if (!d || d.hay.length === 0) return null;
   const n = d.hay.filter((x) => x <= cantidad).at(-1) ?? 1;
   return { src: `/cantidades/${d.id}-${n}.webp`, fondo: d.fondo };
 }

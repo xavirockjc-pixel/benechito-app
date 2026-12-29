@@ -55,6 +55,13 @@ export const AVISOS: AvisoApp[] = [
       { titulo: "Cobrar", texto: "cuando esté todo, y tocas cómo paga." },
     ],
   },
+  {
+    id: "caja-2026-12-tuyyo-agua", app: "caja", desde: "2026-12-29", titulo: "Llegó el Tú y Yo de agua",
+    puntos: [
+      { titulo: "Es aparte", texto: "es de limón manzana y tiene su propio precio." },
+      { titulo: "Al dictar", texto: "di tú y yo de agua. Si dices solo tú y yo, eliges cuál es." },
+    ],
+  },
 ];
 
 export const APPS_AVISO: Record<AppConAviso, { nombre: string; roles: string[] }> = {
