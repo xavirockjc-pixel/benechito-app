@@ -7,10 +7,9 @@
 --   Caja del local: $300 la unidad, $270 desde 10, $250 desde 25.
 --   Página (sala, web y negocio), bolsa de 50: $240 desde 50, $230 desde 100, $220 desde 200,
 --     $200 desde 500 y $190 desde 1.000.
---   App vendedor (por zona de ruta): lo mismo que "Paletas de leche surtidas" en cada zona,
---     más $20 por unidad (o $1.000 si ese precio es por bolsa de 50).
--- Pago a producción por unidad: $22, el valor que Javier dio el 14 dic para el Tú y Yo de agua
--- (migración 20261214200000). Se cambia en Producción > Pagos.
+--   App vendedor (por zona de ruta): bolsa de 50 a $12.000 en todas las zonas (Javier, 29 dic);
+--     los tramos que tenga la paleta de leche en la zona bajan igual desde ahí.
+-- Pago a producción por unidad: $22 (Javier, confirmado el 29 dic). Se cambia en Producción > Pagos.
 --
 -- Solo agrega: si el producto o un precio ya existen, no se tocan. Idempotente.
 
@@ -54,10 +53,20 @@ INSERT INTO "Producto" ("id", "linea", "nombre", "formato", "tipo", "seccion", "
 VALUES ('prod_ruta_tuyyo_agua', 'helado', 'Tú y Yo de agua', 'Bolsa 50', 'propio', 'ruta', true, false, false, 50, 22)
 ON CONFLICT ("id") DO NOTHING;
 
+-- Precio (Javier, 29 dic): la bolsa de 50 a 12.000 pesos en todas las zonas, igual que en la tienda
+-- (240 por unidad). Si en una zona la paleta de leche tiene más tramos, el de agua baja lo mismo que ella
+-- desde ese primer precio, y ningún tramo queda más caro que el anterior. Si la lista guarda el precio por
+-- unidad (menos de 1.000), el primero es 240.
 INSERT INTO "PrecioProducto" ("id", "productoId", "listaId", "precio", "cantidadMinima", "descuento")
 SELECT 'prta_' || pp."listaId" || '_' || pp."cantidadMinima"::text, 'prod_ruta_tuyyo_agua', pp."listaId",
-  pp."precio" + CASE WHEN pp."precio" >= 1000 THEN 1000 ELSE 20 END, pp."cantidadMinima", pp."descuento"
+  LEAST(t.tope, pp."precio" + (t.tope - b.p0)), pp."cantidadMinima", pp."descuento"
 FROM "PrecioProducto" pp
+JOIN (
+  SELECT DISTINCT ON ("listaId") "listaId", "precio" AS p0
+  FROM "PrecioProducto" WHERE "productoId" = 'prod_ruta_pal_leche'
+  ORDER BY "listaId", "cantidadMinima"
+) b ON b."listaId" = pp."listaId"
+CROSS JOIN LATERAL (SELECT CASE WHEN b.p0 >= 1000 THEN 12000 ELSE 240 END AS tope) t
 WHERE pp."productoId" = 'prod_ruta_pal_leche'
   AND EXISTS (SELECT 1 FROM "Producto" WHERE "id" = 'prod_ruta_tuyyo_agua')
 ON CONFLICT ("productoId", "listaId", "cantidadMinima") DO NOTHING;
