@@ -1,11 +1,8 @@
 import type { ProdCuadre } from "@/lib/dominio/cuadrar-dia-datos";
-import { interpretarVenta } from "@/lib/dominio/voz-local";
 
 const FMT = new Intl.DateTimeFormat("es-CL", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Santiago" });
 export const horaDe = (iso: string) => FMT.format(new Date(iso));
 
-/** Lo que se entiende de una nota, sin las dudas. */
-export const leerNota = (productos: ProdCuadre[]) => (t: string) => interpretarVenta(t, productos).lineas.map((l) => ({ id: l.id, n: l.n })).filter((l) => l.n > 0);
 export function precioDe(p: Pick<ProdCuadre, "escalera"> | undefined, n: number): number {
   return p && n > 0 ? ((p.escalera.filter((e) => n >= e.desde).at(-1) ?? p.escalera[0])?.precio ?? 0) * n : 0;
 }

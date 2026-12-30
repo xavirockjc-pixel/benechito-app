@@ -1,67 +1,71 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { fmtCLP } from "@/lib/dominio/pedidos";
-import { cruces, medioTxt, porProducto, type Apunte, type Cruce, type VentaDia } from "@/lib/dominio/cuadrar-dia";
+import { montoRayas, porProducto, type Apunte, type Cruce, type VentaDia } from "@/lib/dominio/cuadrar-dia";
 import { interpretarVenta } from "@/lib/dominio/voz-local";
+import { nuevaClave } from "@/lib/dominio/venta-en-curso";
 import type { ProdCuadre } from "@/lib/dominio/cuadrar-dia-datos";
-import { borrarApuntes, esLaMisma, esOtra, type Hecho } from "./actions";
+import { agregarVenta, borrarApuntes, esOtra } from "./actions";
 import type { Pedido } from "./HojaVenta";
-import { Foto, decir, horaDe, leerNota, precioDe } from "./piezas";
+import { Foto, decir, horaDe, precioDe } from "./piezas";
 
-/** La pregunta para no anotar dos veces lo mismo. También sale en Vender, justo después de guardar una venta. */
-export function EsLaMisma({ c, ventas, notas, productos }: { c: Cruce; ventas: VentaDia[]; notas: Apunte[]; productos: ProdCuadre[] }) {
-  const [va, partir] = useTransition(), [error, setError] = useState("");
-  const v = ventas.find((x) => x.id === c.ventaId), nota = notas.find((x) => x.id === c.notaId), a = c.apuntes[0];
-  const hacer = (f: () => Promise<Hecho>) => partir(async () => { try { const r = await f(); setError(r.ok ? "" : r.error); } catch { setError("No hay conexión. Toca de nuevo."); } });
-  const lista = c.apuntes.map((x) => x.id);
-  return (
-    <section className="l-av space-y-3" aria-label="Puede estar repetido">
-      <h2 className="text-xl">¿Es la misma {v ? "venta" : "nota"}?</h2>
-      <div className="l-carta space-y-2">
-        <p><span className="text-sm text-slate-500">Apuntado a las {horaDe(a.hora)}</span><br /><b>{a.tipo === "nota" ? a.texto : decir(porProducto(c.apuntes).map((x) => ({ id: x.id, n: x.rayas.length })), productos)}</b></p>
-        <p><span className="text-sm text-slate-500">{v ? `Ya está en las ventas, a las ${horaDe(v.hora)}` : `También está en la nota de las ${horaDe(nota?.hora ?? a.hora)}`}</span><br /><b>{v ? `${v.items.map((i) => `${i.n} ${i.nombre}`).join(", ")}, ${fmtCLP(v.total)} en ${medioTxt(v.medio)}` : nota?.texto}</b></p>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" disabled={va} className="l-b" onClick={() => hacer(() => esLaMisma(lista, c.ventaId))}>Sí, es la misma</button>
-        <button type="button" disabled={va} className="l-g" onClick={() => hacer(() => esOtra(lista, c.ventaId ?? c.notaId ?? ""))}>No, es otra</button>
-      </div>
-      <p className="text-sm">{error || "Si es la misma, se borra el apunte y no se suma dos veces."}</p>
-    </section>
-  );
-}
+type Fila = { clave: string; titulo: string; hora: string; foto?: ProdCuadre; monto: number; lineas: { id: string; n: number }[]; ids: string[]; pedido: Pedido | null; duda: boolean };
 
-/** Lo tachado y las notas, para dejarlos en las ventas. Primero lo que podría estar repetido. */
-export default function Pasar({ apuntes, ventas, usadas, productos, abrir }: { apuntes: Apunte[]; ventas: VentaDia[]; usadas: string[]; productos: ProdCuadre[]; abrir: (p: Pedido) => void }) {
-  const cs = useMemo(() => cruces(apuntes, ventas, usadas, leerNota(productos)), [apuntes, ventas, usadas, productos]);
-  const [borra, setBorra] = useState(""), [va, partir] = useTransition();
-  const en = new Set(cs.flatMap((c) => c.apuntes.map((a) => a.id))), sueltos = apuntes.filter((a) => !en.has(a.id));
-  const notas = sueltos.filter((a) => a.tipo === "nota"), grupos = porProducto(sueltos.filter((a) => a.tipo === "raya"));
-  const borrar = (ids: string[]) => (borra === ids[0] ? partir(async () => { try { await borrarApuntes(ids); } catch { /* sigue ahí: se puede tocar de nuevo */ } setBorra(""); }) : setBorra(ids[0]));
-  const nota = (a: Apunte) => { const d = interpretarVenta(a.texto ?? "", productos); abrir({ titulo: "Agregar la nota", texto: a.texto ?? "", hora: a.hora, apuntes: [a.id], lineas: d.lineas.filter((l) => l.n > 0).map((l) => ({ id: l.id, n: l.n })), dudas: d.grupos.filter((g) => !g.id && g.opciones.length > 0), noEsta: d.faltan }); };
+/** Lo apuntado que falta en las ventas: un toque en cómo pagaron y queda agregado, igual que al vender. */
+export default function Pasar({ caja, apuntes, yaEstan, ventas, productos, abrir, aviso, error }: { caja: string; apuntes: Apunte[]; yaEstan: Cruce[]; ventas: VentaDia[]; productos: ProdCuadre[]; abrir: (p: Pedido) => void; aviso: (t: string) => void; error: (t: string) => void }) {
+  const [borra, setBorra] = useState(""), [va, partir] = useTransition(), claves = useRef(new Map<string, string>());
+  const hacer = (f: () => Promise<{ ok: true } | { ok: false; error: string }>, bien: string) => partir(async () => {
+    error(""); aviso("");
+    try { const r = await f(); if (r.ok) aviso(bien); else error(r.error); } catch { error("No hay conexión. Espera un poco y toca de nuevo."); }
+  });
+
+  const filas: Fila[] = [
+    ...apuntes.filter((a) => a.tipo === "nota").map((a): Fila => {
+      const d = interpretarVenta(a.texto ?? "", productos), lineas = d.lineas.filter((l) => l.n > 0).map((l) => ({ id: l.id, n: l.n })), dudas = d.grupos.filter((g) => !g.id && g.opciones.length > 0);
+      const monto = lineas.reduce((s, l) => s + precioDe(productos.find((p) => p.id === l.id), l.n), 0);
+      return { clave: a.id, titulo: a.texto ?? "", hora: `A las ${horaDe(a.hora)}`, monto, lineas, ids: [a.id], duda: dudas.length + d.faltan.length > 0 || monto === 0, pedido: { titulo: "Agregar la nota", texto: a.texto ?? "", hora: a.hora, apuntes: [a.id], lineas, dudas, noEsta: d.faltan } };
+    }),
+    ...porProducto(apuntes.filter((a) => a.tipo === "raya")).map((g): Fila => {
+      const p = productos.find((x) => x.id === g.id), a = horaDe(g.rayas[0].hora), b = horaDe(g.rayas.at(-1)!.hora), n = g.rayas.length, ids = g.rayas.map((r) => r.id), monto = montoRayas(g.rayas, (k) => precioDe(p, k));
+      return { clave: ids[0], titulo: `${n} ${p?.nombre ?? "Producto que ya no está"}`, hora: a === b ? `A las ${a}` : `De ${a} a ${b}`, foto: p, monto, lineas: [{ id: g.id, n }], ids, duda: monto === 0, pedido: p ? { titulo: "Agregar a las ventas", lineas: [{ id: g.id, n }], hora: g.rayas[0].hora, rayas: ids, apuntes: ids, monto } : null };
+    }),
+  ];
+  const cobrar = (f: Fila, medio: string) => {
+    // La misma clave si se toca dos veces o se corta internet: no se suma dos veces.
+    const k = f.ids.join(), clave = claves.current.get(k) ?? nuevaClave(); claves.current.set(k, clave);
+    hacer(() => agregarVenta({ caja, clave, lineas: f.lineas.map((l) => ({ productoId: l.id, cantidad: l.n })), monto: f.monto, medio, hora: f.pedido?.hora ?? null, apuntes: f.ids }), `Agregado: ${f.titulo}, ${fmtCLP(f.monto)} en ${medio === "debito" ? "débito" : medio}.`);
+  };
+  const borrar = (f: Fila) => { if (borra !== f.clave) { setBorra(f.clave); return; } setBorra(""); hacer(() => borrarApuntes(f.ids), "Borrado."); };
+  const chico = "py-1 font-bold text-[#0f5f9c] underline dark:text-[#8ccbf5]";
 
   return (
     <div className="space-y-4">
-      {cs.map((c) => <EsLaMisma key={`${c.apuntes[0].id}${c.ventaId ?? c.notaId}`} c={c} ventas={ventas} notas={apuntes} productos={productos} />)}
-      {sueltos.length > 0 && (
-        <section className="l-carta">
-          <p className="text-slate-500">Di cómo pagaron y quedan en las ventas. Si unos pagaron distinto, pásalos por separado.</p>
-          <ul className="mt-1 divide-y divide-slate-200">
-            {notas.map((a) => (
-              <li key={a.id} className="space-y-2 py-3">
-                <p><b className="l-num">{horaDe(a.hora)}</b> <span className="text-sm text-slate-500">nota</span><br /><b className="text-lg leading-tight">{a.texto}</b></p>
-                <div className="flex gap-2"><button type="button" className="l-op flex-1" onClick={() => nota(a)}>Agregar</button><button type="button" disabled={va} className="l-op" onClick={() => borrar([a.id])}>{borra === a.id ? "¿Borrar?" : "Borrar"}</button></div>
-              </li>
-            ))}
-            {grupos.map((g) => { const p = productos.find((x) => x.id === g.id), a = horaDe(g.rayas[0].hora), b = horaDe(g.rayas.at(-1)!.hora), n = g.rayas.length, ids = g.rayas.map((r) => r.id); return (
-              <li key={g.id} className="space-y-2 py-3">
-                <div className="flex items-center gap-3"><Foto p={p} /><span className="min-w-0 flex-1"><b className="text-lg leading-tight">{n} {p?.nombre ?? "Producto que ya no está"}</b><br /><span className="text-sm text-slate-500">{a === b ? `A las ${a}` : `De ${a} a ${b}`}{p ? `, ${fmtCLP(precioDe(p, n))}` : ""}</span></span></div>
-                <div className="flex gap-2">{p && <button type="button" className="l-op flex-1" onClick={() => abrir({ titulo: "Agregar a las ventas", lineas: [{ id: g.id, n }], hora: g.rayas[0].hora, rayas: ids, apuntes: ids })}>Agregar</button>}<button type="button" disabled={va} className="l-op" onClick={() => borrar(ids)}>{borra === ids[0] ? (n > 1 ? `¿Borrar los ${n}?` : "¿Borrar?") : "Borrar"}</button></div>
+      {filas.length > 0 ? <>
+        <p className="text-slate-500">Toca cómo pagaron y queda en las ventas.</p>
+        <ul className="space-y-3">
+          {filas.map((f) => (
+            <li key={f.clave} className="l-carta space-y-3">
+              <div className="flex items-center gap-3">{f.foto && <Foto p={f.foto} />}<span className="min-w-0 flex-1"><b className="text-lg leading-tight">{f.titulo}</b><br /><span className="text-sm text-slate-500">{f.hora}</span></span>{!f.duda && <b className="l-num text-2xl">{fmtCLP(f.monto)}</b>}</div>
+              {!f.duda ? <div className="grid grid-cols-2 gap-2"><button type="button" disabled={va} className="l-b" onClick={() => cobrar(f, "efectivo")}>Efectivo</button><button type="button" disabled={va} className="l-b" onClick={() => cobrar(f, "debito")}>Débito</button></div>
+                : f.pedido && <button type="button" className="l-b" onClick={() => abrir(f.pedido!)}>Elegir el producto</button>}
+              <div className="flex justify-between gap-3">{!f.duda && f.pedido ? <button type="button" className={chico} onClick={() => abrir(f.pedido!)}>Cambiar algo</button> : <span />}<button type="button" disabled={va} className={chico} onClick={() => borrar(f)}>{borra === f.clave ? "Toca otra vez para borrar" : "Borrar"}</button></div>
+            </li>
+          ))}
+        </ul>
+      </> : <section className="l-ok"><h2 className="text-xl">No falta nada por agregar</h2><p>Todo lo que apuntaste está en las ventas.</p></section>}
+      {yaEstan.length > 0 && (
+        <details className="l-carta l-mas">
+          <summary className="font-bold">Ya estaba en las ventas ({yaEstan.length})</summary>
+          <ul className="mt-2 divide-y divide-slate-200">
+            {yaEstan.map((c) => { const v = ventas.find((x) => x.id === c.ventaId), a = c.apuntes[0]; return (
+              <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
+                <span><b>{a.tipo === "nota" ? a.texto : decir(porProducto(c.apuntes).map((x) => ({ id: x.id, n: x.rayas.length })), productos)}</b><br /><span className="text-sm text-slate-500">{v ? `Vendido a las ${horaDe(v.hora)}, ${fmtCLP(v.total)}` : ""}</span></span>
+                <button type="button" disabled={va} className={`shrink-0 ${chico}`} onClick={() => hacer(() => esOtra(c.apuntes.map((x) => x.id)), "Quedó en lo que falta agregar.")}>Es otra</button>
               </li>); })}
           </ul>
-        </section>
+        </details>
       )}
-      {apuntes.length === 0 && <section className="l-ok"><h2 className="text-xl">No queda nada por agregar</h2><p>Todo lo apuntado ya está en las ventas.</p></section>}
     </div>
   );
 }

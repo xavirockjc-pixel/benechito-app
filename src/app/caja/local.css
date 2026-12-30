@@ -97,10 +97,6 @@ body:has(.local-app) { background: var(--l-pie, #fdf8ef); }
 .l-av { border-radius: 18px; padding: 15px; background: #ffe2bd; color: #5a3000; }
 .l-ok { border-radius: 18px; padding: 15px; background: #dff4e6; color: #125c30; }
 .l-av .l-carta { color: var(--l-tinta); }
-.l-camino { display: flex; align-items: center; gap: 14px; min-height: 84px; border-radius: 20px; padding: 14px 16px; color: #13293d; }
-.l-camino:active { transform: scale(.98); }
-.l-camino b { display: block; font-size: 20px; line-height: 1.15; font-weight: 800; }
-.l-camino svg { flex: none; width: 34px; height: 34px; }
 .l-dlg { width: min(460px, calc(100vw - 20px)); max-height: 94dvh; margin: auto; overflow: auto; border-radius: 22px; padding: 18px; background: var(--l-hoja); color: var(--l-tinta); }
 .l-dlg::backdrop { background: #0b2a45b3; }
 .l-noche { position: fixed; inset: 0; z-index: 70; overflow-y: auto; background: #05080b; color: #f2f6f9; }

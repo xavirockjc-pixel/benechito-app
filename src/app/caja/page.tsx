@@ -21,10 +21,7 @@ import CajaPOS from "./CajaPOS";
 import AbrirCajaEfectivo from "./AbrirCajaEfectivo";
 import MovCajaLocalForm from "./MovCajaLocalForm";
 import RetirosDepto from "@/app/_shared/RetirosDepto";
-import { cruces } from "@/lib/dominio/cuadrar-dia";
-import { apuntesPendientes, productosCuadre, ventasDelDia } from "@/lib/dominio/cuadrar-dia-datos";
-import { EsLaMisma } from "./cuadrar/Pasar";
-import { leerNota } from "./cuadrar/piezas";
+import { apuntesPendientes, apuntesQueFaltan } from "@/lib/dominio/cuadrar-dia-datos";
 
 export const dynamic = "force-dynamic";
 
@@ -121,13 +118,8 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
 
   // Lo apuntado con apuro que falta agregar. Si la venta recién hecha parece ser eso mismo, se pregunta, para no sumarla dos veces.
   // Si esto falla, se vende igual: es una ayuda y no puede frenar la Caja.
-  const pend = await (async () => {
-    const apuntes = (await apuntesPendientes()).de.get(sesion.id) ?? [];
-    if (apuntes.length === 0 || !recien) return { apuntes, repetido: null };
-    const base = await productosCuadre(), dia = await ventasDelDia(sesion.id, base.canon);
-    const c = cruces(apuntes, dia.dia.filter((v) => v.id === recien.id), dia.usadas, leerNota(base.productos)).find((x) => x.ventaId);
-    return { apuntes, repetido: c ? { c, ventas: dia.dia.filter((v) => v.id === recien.id), productos: base.productos } : null };
-  })().catch((e: unknown) => { console.error("[apuntes en Vender]", e instanceof Error ? e.message : "error"); return { apuntes: [], repetido: null }; });
+  const faltan = await apuntesPendientes().then((p) => apuntesQueFaltan(sesion.id, p.de.get(sesion.id) ?? [])).then((xs) => xs.length)
+    .catch((e: unknown) => { console.error("[apuntes en Vender]", e instanceof Error ? e.message : "error"); return 0; });
 
   const totalVendido = ventas.reduce((s, v) => s + Number(v.total), 0);
   const nVentas = ventas.length;
@@ -178,10 +170,9 @@ export default async function CajaPage({ searchParams }: { searchParams?: Promis
 
       <h1 className="sr-only">Nueva venta</h1>
 
-      {pend.repetido && <EsLaMisma key={`${pend.repetido.c.apuntes[0].id}${pend.repetido.c.ventaId}`} c={pend.repetido.c} ventas={pend.repetido.ventas} notas={pend.apuntes} productos={pend.repetido.productos} />}
-      {pend.apuntes.length > 0 && !pend.repetido && (
+      {faltan > 0 && (
         <Link href="/caja/cuadrar?v=pasar" className="l-av flex items-center justify-between gap-3 font-bold">
-          <span>Falta agregar a las ventas {pend.apuntes.length === 1 ? "1 cosa que apuntaste" : `${pend.apuntes.length} cosas que apuntaste`}</span><span className="shrink-0 font-extrabold underline">Ver</span>
+          <span>Te falta agregar {faltan === 1 ? "1 cosa que apuntaste" : `${faltan} cosas que apuntaste`}</span><span className="shrink-0 font-extrabold underline">Ver</span>
         </Link>
       )}
 

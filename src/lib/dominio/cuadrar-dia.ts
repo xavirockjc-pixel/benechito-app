@@ -21,27 +21,29 @@ type Linea = { id: string; n: number };
 
 /* ------------------------------ Que no se dupliquen ------------------------------ */
 
-const MIN = 60_000, ANTES = 5, DESPUES = 60, JUNTOS = 5;
+const MIN = 60_000, ANTES = 5, DESPUES = 20;
 const entre = (apunte: string, otra: string, antes: number, despues: number) => {
   const d = (new Date(otra).getTime() - new Date(apunte).getTime()) / MIN;
   return d >= -antes && d <= despues;
 };
-export type Cruce = { apuntes: Apunte[]; ventaId: string | null; notaId: string | null };
+/** La persona dijo que es otra venta: no se vuelve a cruzar con ninguna. */
+export const ES_OTRA = "otra";
+export type Cruce = { apuntes: Apunte[]; ventaId: string };
 
 /**
- * Apuntes que podrían ser lo mismo que una venta ya hecha (hasta una hora después) o que una nota del mismo rato.
+ * Apuntes que son lo mismo que una venta ya hecha (hasta 20 minutos después). Una raya y una nota nunca se cruzan: son dos ventas.
  * Cada venta sirve para un solo apunte. `usadas` son las que ya se dieron por iguales o nacieron de un apunte.
  */
 export function cruces(apuntes: Apunte[], ventas: VentaDia[], usadas: Iterable<string>, leer: (texto: string) => Linea[]): Cruce[] {
   const out: Cruce[] = [], tomadas = new Set(usadas), ya = new Set<string>();
-  const rayas = apuntes.filter((a) => a.tipo === "raya"), notas = apuntes.filter((a) => a.tipo === "nota");
+  const libres = apuntes.filter((a) => !a.noEs.includes(ES_OTRA)), rayas = libres.filter((a) => a.tipo === "raya"), notas = libres.filter((a) => a.tipo === "nota");
   const vs = ventas.filter((v) => !tomadas.has(v.id)).sort((a, b) => a.hora.localeCompare(b.hora));
   const lineas = new Map(notas.map((n) => [n.id, leer(n.texto ?? "")]));
   for (const x of notas) {
     const q = lineas.get(x.id)!;
     if (q.length === 0) continue;
     const v = vs.find((y) => !tomadas.has(y.id) && !x.noEs.includes(y.id) && entre(x.hora, y.hora, ANTES, DESPUES) && q.every((l) => y.items.some((i) => i.id === l.id && i.n >= l.n)));
-    if (v) { tomadas.add(v.id); ya.add(x.id); out.push({ apuntes: [x], ventaId: v.id, notaId: null }); }
+    if (v) { tomadas.add(v.id); ya.add(x.id); out.push({ apuntes: [x], ventaId: v.id }); }
   }
   for (const v of vs) {
     if (tomadas.has(v.id)) continue;
@@ -49,14 +51,27 @@ export function cruces(apuntes: Apunte[], ventas: VentaDia[], usadas: Iterable<s
       const rs = rayas.filter((r) => r.productoId === i.id && !ya.has(r.id) && !r.noEs.includes(v.id) && entre(r.hora, v.hora, ANTES, DESPUES)).slice(-i.n);
       return rs.length === i.n ? rs : [];
     });
-    if (de.length > 0) { tomadas.add(v.id); de.forEach((r) => ya.add(r.id)); out.push({ apuntes: de, ventaId: v.id, notaId: null }); }
-  }
-  for (const x of notas) {
-    if (ya.has(x.id)) continue;
-    const de = lineas.get(x.id)!.flatMap((l) => rayas.filter((r) => r.productoId === l.id && !ya.has(r.id) && !r.noEs.includes(x.id) && entre(x.hora, r.hora, JUNTOS, JUNTOS)).slice(0, l.n));
-    if (de.length > 0) { de.forEach((r) => ya.add(r.id)); out.push({ apuntes: de, ventaId: null, notaId: x.id }); }
+    if (de.length > 0) { tomadas.add(v.id); de.forEach((r) => ya.add(r.id)); out.push({ apuntes: de, ventaId: v.id }); }
   }
   return out;
+}
+
+/** Lo que de verdad falta en las ventas, y lo que ya está. No se pregunta: lo que ya está se puede revisar y devolver. */
+export function separar(apuntes: Apunte[], ventas: VentaDia[], usadas: Iterable<string>, leer: (texto: string) => Linea[]): { faltan: Apunte[]; yaEstan: Cruce[] } {
+  const yaEstan = cruces(apuntes, ventas, usadas, leer), en = new Set(yaEstan.flatMap((c) => c.apuntes.map((a) => a.id)));
+  return { faltan: apuntes.filter((a) => !en.has(a.id)), yaEstan };
+}
+
+const MISMO_CLIENTE = 45_000;
+/** Lo que valen las rayas de un producto: las seguidas son de un mismo cliente y llevan su precio por cantidad; las sueltas van una a una. */
+export function montoRayas(rayas: Apunte[], precio: (n: number) => number): number {
+  let total = 0, van = 0, ultima = -Infinity;
+  for (const r of rayas) {
+    const t = new Date(r.hora).getTime();
+    if (van > 0 && t - ultima > MISMO_CLIENTE) { total += precio(van); van = 0; }
+    van++; ultima = t;
+  }
+  return total + precio(van);
 }
 
 /** Las rayas juntas por producto, en el orden en que aparecen. */

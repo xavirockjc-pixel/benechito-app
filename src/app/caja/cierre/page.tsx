@@ -6,7 +6,7 @@ import { resumenCajaLocal } from "@/lib/dominio/caja-local-resumen";
 import { movimientoCaja, sesionAbierta } from "../actions";
 import CierreCajaForm from "./CierreCajaForm";
 import { CUADRE_ACTIVO } from "@/lib/dominio/cuadre-caja";
-import { apuntesPendientes } from "@/lib/dominio/cuadrar-dia-datos";
+import { apuntesPendientes, apuntesQueFaltan } from "@/lib/dominio/cuadrar-dia-datos";
 
 export const dynamic = "force-dynamic";
 
@@ -23,13 +23,13 @@ export default async function CierreCajaPage({ searchParams }: { searchParams?: 
     );
   }
 
-  const [ventas, movimientos, turnoCV, pend] = await Promise.all([
+  const [ventas, movimientos, turnoCV, apuntados] = await Promise.all([
     prisma.venta.findMany({ where: { sesionCajaId: sesion.id }, include: { pagos: true } }),
     prisma.movimientoCaja.findMany({ where: { sesionCajaId: sesion.id }, orderBy: { fecha: "desc" } }),
     turnoCajaVecinaHoy(),
-    apuntesPendientes().catch(() => null),
+    apuntesPendientes().then((p) => apuntesQueFaltan(sesion.id, p.de.get(sesion.id) ?? [])).then((xs) => xs.length).catch(() => 0),
   ]);
-  const apuntados = pend?.de.get(sesion.id)?.length ?? 0, porConfirmar = await prisma.cambioPago.count({ where: { ventaId: { in: ventas.map((v) => v.id) } } }).catch(() => 0);
+  const porConfirmar = await prisma.cambioPago.count({ where: { ventaId: { in: ventas.map((v) => v.id) } } }).catch(() => 0);
 
   // Caja Vecina: su turno actual (desde la última apertura), para mostrarla junto al cierre.
   const cvAbierta = Boolean(turnoCV.apertura);

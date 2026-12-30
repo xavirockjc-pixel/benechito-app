@@ -89,11 +89,10 @@ export const AVISOS: AvisoApp[] = [
     ],
   },
   {
-    id: "caja-2026-12-cuadrar", app: "caja", desde: "2026-12-29", titulo: "Ahora la Caja te ayuda a cuadrar",
+    id: "caja-2026-12-cuadrar-simple", app: "caja", desde: "2026-12-30", titulo: "Cuadrar ahora es más simple",
     puntos: [
-      { titulo: "Mucha gente", texto: "tacha o dicta lo que vendes, y después lo agregas a las ventas." },
-      { titulo: "Cuadrar", texto: "cuenta la plata o un producto, y te dice qué puede faltar." },
-      { titulo: "Pago equivocado", texto: "déjalo marcado ahí. Se confirma con la clave del dueño." },
+      { titulo: "Mucha gente", texto: "tacha lo que vendes. Después tocas cómo pagaron y queda en las ventas." },
+      { titulo: "Cuadrar", texto: "escribe cuánta plata hay y te dice qué puede faltar." },
     ],
   },
   {

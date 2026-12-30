@@ -7,7 +7,8 @@ import { resumenCajaLocal } from "./caja-local-resumen";
 import { fotoDeCaja, fotoProducto } from "./fotos-producto";
 import { seccionDe } from "./secciones-local";
 import { grupoTuyYo, juntarTuyYo } from "./tuyyo-caja";
-import type { Apunte, VentaDia } from "./cuadrar-dia";
+import { separar, type Apunte, type VentaDia } from "./cuadrar-dia";
+import { interpretarVenta } from "./voz-local";
 
 export type ProdCuadre = {
   id: string; nombre: string; seccion: string; promo: boolean; foto: { src: string; recorte: boolean; fondo: string } | null;
@@ -83,6 +84,14 @@ export async function ventasDelDia(cajaId: string, canon: (id: string) => string
   return { crudas: ventas, dia, usadas: usadas.map((x) => x.ventaId!) };
 }
 
+/** Lo apuntado de una caja que falta en las ventas. Si no hay nada apuntado, no lee las ventas. */
+export async function apuntesQueFaltan(cajaId: string, apuntes: Apunte[], base?: Awaited<ReturnType<typeof productosCuadre>>): Promise<Apunte[]> {
+  if (apuntes.length === 0) return [];
+  const b = base ?? (await productosCuadre()), { dia, usadas } = await ventasDelDia(cajaId, b.canon);
+  return separar(apuntes, dia, usadas, leer(b.productos)).faltan;
+}
+const leer = (productos: ProdCuadre[]) => (t: string) => interpretarVenta(t, productos).lineas.map((l) => ({ id: l.id, n: l.n })).filter((l) => l.n > 0);
+
 /** Todo lo que necesita "Cuadrar el día" de una caja. */
 export async function datosCuadre(cajaId?: string) {
   const cajas = await cajasParaAgregar(), caja = cajas.find((c) => c.id === cajaId) ?? cajas[0];
@@ -100,14 +109,15 @@ export async function datosCuadre(cajaId?: string) {
   const salidas = await prisma.movimientoStock.findMany({ where: { tipo: "venta", referencia: { in: crudas.map((v) => v.id) } }, select: { productoId: true, cantidad: true } });
   const vendidos: Record<string, number> = {}, veces: Record<string, number> = {};
   for (const s of salidas) { const id = base.canon(s.productoId); vendidos[id] = (vendidos[id] ?? 0) + s.cantidad; veces[id] = (veces[id] ?? 0) + 1; }
+  const { faltan, yaEstan } = separar(pend.de.get(caja.id) ?? [], dia, usadas, leer(base.productos));
   // Un cambio de pago marcado cuenta desde ya en el cuadre, aunque falte la clave.
   const mover = (m: string) => dia.reduce((s, v) => s + (v.antes ? (v.medio === m ? v.total : 0) - (v.antes === m ? v.total : 0) : 0), 0);
   return {
     caja: { id: caja.id, apertura: caja.apertura.toISOString(), cierre: caja.cierre?.toISOString() ?? null },
     cajas: cajas.map((c) => ({ id: c.id, apertura: c.apertura.toISOString(), cierre: c.cierre?.toISOString() ?? null })),
     plata: { fondo: r.fondo, ingresos: r.ingresos, egresos: r.egresos, efectivo: r.efectivoVentas + mover("efectivo"), debito: r.debito + mover("debito"), transferencia: r.transferencia + mover("transferencia"), esperado: r.esperado + mover("efectivo"), total: r.totalVentas },
-    ventas: dia, usadas, productos: base.productos, top, vendidos, veces, cambios: dia.filter((v) => v.antes).length,
-    apuntes: pend.de.get(caja.id) ?? [], viejos: pend.viejos.length,
+    ventas: dia, productos: base.productos, top, vendidos, veces, cambios: dia.filter((v) => v.antes).length,
+    apuntes: faltan, yaEstan,
     iguales: iguales.filter((a) => a.ventaId && dia.some((v) => v.id === a.ventaId)).map((a) => ({ ...apunte(a), ventaId: a.ventaId! })),
   };
 }

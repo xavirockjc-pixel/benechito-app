@@ -4,7 +4,7 @@ import Cuadrar, { type Vista } from "./Cuadrar";
 
 export const dynamic = "force-dynamic";
 
-const VISTAS: Vista[] = ["inicio", "plata", "contar", "ventas", "pasar"];
+const VISTAS: Vista[] = ["inicio", "contar", "ventas", "pasar"];
 
 /** Cuadrar el día: encontrar qué venta no se anotó, o quedó con el pago cambiado, antes de cerrar. */
 export default async function CuadrarPage({ searchParams }: { searchParams: Promise<{ v?: string; caja?: string }> }) {

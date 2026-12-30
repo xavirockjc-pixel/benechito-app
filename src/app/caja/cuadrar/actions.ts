@@ -6,8 +6,8 @@ import { usuarioActual } from "@/lib/auth";
 import { ROLES_CAJA, ROLES_FULL } from "@/lib/dominio/permisos";
 import { contarLocal, salaDelLocal } from "@/lib/dominio/compras-local-datos";
 import { repartirTuyYo } from "@/lib/dominio/venta-local";
-import { CLAVE_APUNTE, repartirConteo } from "@/lib/dominio/cuadrar-dia";
-import { apuntesPendientes, productosCuadre } from "@/lib/dominio/cuadrar-dia-datos";
+import { CLAVE_APUNTE, ES_OTRA, repartirConteo } from "@/lib/dominio/cuadrar-dia";
+import { productosCuadre } from "@/lib/dominio/cuadrar-dia-datos";
 import { anotarFaltante } from "../falto/anotar";
 import { cajasParaAgregar } from "../falto/cajas";
 
@@ -51,30 +51,10 @@ export async function borrarApuntes(lista: string[]): Promise<Hecho> {
   return { ok: true };
 }
 
-/** Lo de otros días que ya no se puede agregar. */
-export async function borrarViejos(): Promise<Hecho> {
+/** "Es otra": no se vuelve a cruzar con ninguna venta, y queda en lo que falta. */
+export async function esOtra(lista: string[]): Promise<Hecho> {
   if (!(await atiende())) return mal(SIN_PERMISO);
-  const { viejos } = await apuntesPendientes();
-  await prisma.apunteCaja.updateMany({ where: { id: { in: viejos }, estado: "pendiente" }, data: { estado: "borrado", resueltoEn: new Date() } });
-  refrescar();
-  return { ok: true };
-}
-
-/** "Sí, es la misma": el apunte se cierra sin sumar nada. Contra otra nota, solo se borra lo repetido. */
-export async function esLaMisma(lista: string[], ventaId: string | null): Promise<Hecho> {
-  if (!(await atiende())) return mal(SIN_PERMISO);
-  if (ventaId && !(await prisma.venta.findUnique({ where: { id: String(ventaId) }, select: { id: true } }))) return mal("Esa venta ya no está. Vuelve a entrar.");
-  await prisma.apunteCaja.updateMany({ where: { id: { in: ids(lista) }, estado: "pendiente" }, data: ventaId ? { estado: "repetido", ventaId, resueltoEn: new Date() } : { estado: "borrado", resueltoEn: new Date() } });
-  refrescar();
-  return { ok: true };
-}
-
-/** "No, es otra": no se vuelve a preguntar por esa. */
-export async function esOtra(lista: string[], otra: string): Promise<Hecho> {
-  if (!(await atiende())) return mal(SIN_PERMISO);
-  const con = String(otra ?? "").replace(/,/g, "").slice(0, 60);
-  for (const a of await prisma.apunteCaja.findMany({ where: { id: { in: ids(lista) }, estado: "pendiente" }, select: { id: true, noEs: true } }))
-    await prisma.apunteCaja.update({ where: { id: a.id }, data: { noEs: [...a.noEs.split(",").filter(Boolean), con].slice(-20).join(",") } });
+  await prisma.apunteCaja.updateMany({ where: { id: { in: ids(lista) }, estado: "pendiente" }, data: { noEs: ES_OTRA } });
   refrescar();
   return { ok: true };
 }
