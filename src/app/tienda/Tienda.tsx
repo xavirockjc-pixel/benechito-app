@@ -101,6 +101,7 @@ const CATALOGO: { src: string; alt: string; h?: number }[] = [
   { src: "/catalogo/paginas/resumen.webp", alt: "Resumen de precios por mayor Benechito" },
   { src: "/catalogo/paginas/tu-y-yo.webp", alt: "Tú y Yo: precios por cantidad" },
   { src: "/catalogo/paginas/tu-y-yo-sabores.webp", alt: "Tú y Yo: los 12 sabores" },
+  { src: "/catalogo/paginas/tu-y-yo-agua.webp", alt: "Tú y Yo de agua: precios por cantidad" },
   { src: "/catalogo/paginas/paleta-leche.webp", alt: "Paleta de leche: precios por cantidad" },
   { src: "/catalogo/paginas/paleta-leche-sabores.webp", alt: "Paleta de leche: los 10 sabores" },
   { src: "/catalogo/paginas/paleta-agua.webp", alt: "Paleta de agua: precios por cantidad" },
