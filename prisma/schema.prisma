@@ -407,6 +407,12 @@ model Pedido {
   comuna     String?
   agendado   Boolean   @default(false)
   diaAvisado DateTime? // el día de reparto que ya se le avisó
+  // Para que el cliente elija el día desde un enlace propio (/pedido/<token>).
+  eligeToken   String?   @unique
+  recordadoDia DateTime? // el día que ya se le recordó, un día antes
+  // Promo que arma el local y lleva el vendedor: cuándo quedó armada y quién lo marcó.
+  promoArmadaEn  DateTime?
+  promoArmadaPor String?
   // Cómo dijo que paga: efectivo | transferencia | debito. El comprobante solo no lo deja pagado.
   medioPago      String?
   datosPagoEn    DateTime? // cuándo se le mandó cuánto y cómo pagar
@@ -641,6 +647,15 @@ model AjusteAvisos {
   dueno      String    @default("")
   duenoDesde DateTime?
   updatedAt DateTime @updatedAt
+}
+
+/// La clave con que se leen los pedidos abiertos desde afuera (una sola fila). Se guarda solo su huella.
+model ConexionPedidos {
+  id        String    @id @default("unico")
+  huella    String
+  creadaEn  DateTime  @default(now())
+  creadaPor String?
+  leidaEn   DateTime?
 }
 
 /// La cuenta a la que transfieren los clientes. Solo la escribe el dueño, en la app.

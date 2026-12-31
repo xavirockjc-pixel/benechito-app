@@ -1,6 +1,6 @@
 "use server";
 
-import { ESTADOS_CERRADOS } from "@/lib/dominio/pedidos";
+import { pendientesDelLocal } from "@/lib/dominio/promos-vendedor";
 import { normal, seccionDe, seccionPorId } from "@/lib/dominio/secciones-local";
 import { contarLocal, nombreCorto } from "@/lib/dominio/compras-local-datos";
 import { CATALOGO_LOCAL, esPropioDelLocal, preciosEditables, vendeLaPagina } from "@/lib/dominio/catalogo-caja";
@@ -270,12 +270,9 @@ export async function sesionParaCerrar(formData: FormData) {
   return sesionAbierta();
 }
 
-/** Cuenta los pedidos que faltan por preparar/entregar (para el aviso en vivo del local). */
+/** Cuenta los pedidos que faltan por preparar o entregar, y las promos por armar (para el aviso en vivo del local). */
 export async function contarPedidosPendientes(): Promise<number> {
-  // Mismo filtro que la lista de Pedidos del local: el reparto de ruta es del vendedor.
-  return prisma.pedido.count({
-    where: { estado: { notIn: ESTADOS_CERRADOS }, OR: [{ destino: { not: "reparto" } }, { destino: null }] },
-  });
+  return (await pendientesDelLocal()).pendientes;
 }
 
 /**

@@ -6,7 +6,7 @@
 export const MINUTOS_DEMORA = 5;
 
 /** Horario de atención, en minutos del día (0 = domingo). Es el mismo que se publica en config.ts. */
-const HORARIO: Record<number, [number, number]> = {
+export const HORARIO: Record<number, [number, number]> = {
   1: [660, 1110], 2: [660, 1110], 3: [660, 1110], 4: [660, 1110], 5: [660, 1110], // 11:00 a 18:30
   6: [660, 1080], // 11:00 a 18:00
 };

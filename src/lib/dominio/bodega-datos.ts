@@ -16,7 +16,7 @@ import {
 export function hoyDesde() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
 
 const SKUS = FAMILIAS.map((f) => f.skuSurtido);
-const NOMBRE_PACK = "Pack postres x16", NOMBRE_SUELTOS = "Postres sueltos", SKU_POSTRE = "HEL-postre-500-ml";
+export const NOMBRE_PACK = "Pack postres x16", NOMBRE_SUELTOS = "Postres sueltos", SKU_POSTRE = "HEL-postre-500-ml";
 /** Los mismos helados con otro nombre (los de la lista de ruta): se muestran solo si alguien les anotó stock. */
 const REPETIDOS = new Set(["prod_ruta_tuyyo", "prod_ruta_pal_leche", "prod_ruta_pal_agua", "prod_ruta_postre16"]);
 const repetido = (p: { id: string; nombre: string; seccion: string }) => REPETIDOS.has(p.id) || esAguaDeRuta(p);

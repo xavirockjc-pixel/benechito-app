@@ -1,11 +1,14 @@
 import { estadoPedidoLabel, fmtCLP } from "@/lib/dominio/pedidos";
-import { avanzarPedido, cancelarDelLocal, cobrarYEntregar, devolverALista, preguntarDelLocal, quitarDelLocal, yaEntregado } from "../../pedidos/actions";
+import { avanzarPedido, cancelarDelLocal, cobrarYEntregar, devolverALista, preguntarDelLocal, promoArmada, quitarDelLocal, yaEntregado } from "../../pedidos/actions";
 import { MOTIVOS } from "@/lib/dominio/cierre-pedido";
 import { ERROR_COBRO, GRUPOS, HECHO, cerradosDelLocal, pedidosDelLocal } from "../../pedidos/datos";
 import { moverPago } from "@/app/_shared/mover-pago";
 import { estadoDelPago } from "@/lib/dominio/pago-pedido";
 import { hayCuenta } from "@/lib/dominio/pagar-pedido";
-import { resumenSectores } from "@/lib/dominio/resumen-sectores";
+import { diaCorto, fechaDeHoy, llegoEl } from "@/lib/dominio/dias-pedido";
+import { fechaEnPalabras } from "@/lib/dominio/reparto-zona";
+import { claveArmar, promosParaArmar } from "@/lib/dominio/promos-vendedor";
+import { guardarDia } from "@/app/_shared/elegir-dia";
 import { sesionAbierta } from "../../actions";
 import NavPOS from "../NavPOS";
 import { POS_CSS } from "../estilos";
@@ -19,7 +22,7 @@ const fmtHora = (d: Date) => new Date(d).toLocaleTimeString("es-CL", { hour: "2-
 const fmtDia = (d: Date) => new Date(d).toLocaleDateString("es-CL", { weekday: "short", day: "2-digit", month: "short" });
 
 export default async function PedidosPOS({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; hecho?: string }> }) {
-  const [sp, pedidos, sesion, cerrados, sectores, cuenta] = await Promise.all([searchParams, pedidosDelLocal(), sesionAbierta(), cerradosDelLocal(), resumenSectores(), hayCuenta()]);
+  const [sp, pedidos, sesion, cerrados, promos, cuenta] = await Promise.all([searchParams, pedidosDelLocal(), sesionAbierta(), cerradosDelLocal(), promosParaArmar(), hayCuenta()]);
   return (
     <div className="posx-root">
       <style dangerouslySetInnerHTML={{ __html: POS_CSS }} />
@@ -27,15 +30,14 @@ export default async function PedidosPOS({ searchParams }: { searchParams: Promi
         <a href="/caja/pos" className="posx-head-back">←</a>
         <div className="posx-head-brand"><span className="posx-title">📋 Pedidos por preparar</span></div>
       </header>
-      <NavPOS activa="pedidos" enPantalla={pedidos.map((p) => p.id)} />
+      <NavPOS activa="pedidos" enPantalla={[...pedidos.map((p) => p.id), ...promos.map((p) => claveArmar(p.id))]} />
 
       <div className="posx-sub">
         <div className="posx-sub-inner">
           {sp.ok && <p className="posx-ok">✓ Pedido cobrado y entregado: {fmtCLP(Number(sp.ok) || 0)}. Ya quedó en las ventas del día.</p>}
           {sp.error && <p className="posx-alerta">{ERROR_COBRO[sp.error] ?? "No se pudo. Inténtalo de nuevo."}</p>}
           {sp.hecho && HECHO[sp.hecho] && <p className="posx-ok">✓ {HECHO[sp.hecho]}</p>}
-          {sectores.length > 0 && <div className="posx-card"><ul className="posx-ped-items">{sectores.map((s) => <li key={s.clave}><span>{s.reparto ? `Reparto ${s.nombre}` : s.nombre}<small>{s.pedidos} {s.pedidos === 1 ? "pedido" : "pedidos"}, {s.unidades} unidades{s.dias ? `. ${s.dias}` : ""}</small></span><span>{fmtCLP(s.pesos)}</span></li>)}</ul></div>}
-          {pedidos.length === 0 && <p className="posx-vacio">No hay pedidos por preparar.</p>}
+          {pedidos.length === 0 && promos.length === 0 && <p className="posx-vacio">No hay pedidos por preparar.</p>}
 
           {GRUPOS.map((g) => pedidos.filter((p) => p.grupo === g.id).map((p, n) => {
             const pago = estadoDelPago({ ...p, pagado: p.pagadoYa });
@@ -49,7 +51,7 @@ export default async function PedidosPOS({ searchParams }: { searchParams: Promi
                   <span className="posx-ped-est">{estadoPedidoLabel[p.estado] ?? p.estado}</span>
                 </div>
                 <p className="posx-hint">
-                  {p.tipoEntrega === "retiro" || p.tipoEntrega === "local" ? "Retira en el local" : "Despacho"} · pedido a las {fmtHora(p.createdAt)}
+                  {esMoto ? "Va con reparto" : "Retira en el local"} · llegó {llegoEl(p.createdAt)}
                   {p.fechaAgenda ? ` · para el ${fmtDia(p.fechaAgenda)} ${fmtHora(p.fechaAgenda)}` : ""}
                   {p.negocio?.whatsapp ? ` · ${p.negocio.whatsapp}` : ""}
                 </p>
@@ -59,9 +61,9 @@ export default async function PedidosPOS({ searchParams }: { searchParams: Promi
                 {p.aviso && <p className={p.aviso.ok ? "posx-hint" : "posx-alerta"}>{p.aviso.texto}</p>}
 
                 <ul className="posx-ped-items">
-                  {p.items.map((it) => (
+                  {p.items.map((it, i) => (
                     <li key={it.id}>
-                      <span>{it.cantidad} x {it.producto.nombre}{it.sabor && <small>{it.sabor}</small>}</span>
+                      <span>{it.cantidad} x {it.producto.nombre}{it.sabor && <small>{it.sabor}</small>}{p.stock && <small><b>{p.stock[i].detalle ?? p.stock[i].texto}</b></small>}</span>
                       <span>{fmtCLP(Number(it.precioUnit) * it.cantidad)}</span>
                     </li>
                   ))}
@@ -97,6 +99,28 @@ export default async function PedidosPOS({ searchParams }: { searchParams: Promi
                     <input type="hidden" name="volver" value={RUTA} />
                     <button type="submit" className={p.atrasado ? "posx-btn-sec" : "posx-btn-primary"}>{p.siguiente.texto}</button>
                   </form>
+                )}
+
+                {!p.listo && !p.venta && (
+                  <details className="posx-ped-solo">
+                    <summary>{p.fechaAgenda ? "Otro día" : "Elegir día"}</summary>
+                    <form action={guardarDia}>
+                      <input type="hidden" name="pedidoId" value={p.id} />
+                      <input type="hidden" name="volver" value={RUTA} />
+                      <label className="posx-lbl" htmlFor={`dia-${p.id}`}>Qué día</label>
+                      <input id={`dia-${p.id}`} type="date" name="fecha" required min={fechaDeHoy()} defaultValue={p.dias[0]} className="posx-select posx-select-full" />
+                      {!p.reparto && <><label className="posx-lbl" htmlFor={`hora-${p.id}`}>Hora</label><input id={`hora-${p.id}`} type="time" name="hora" required defaultValue="12:00" className="posx-select posx-select-full" /></>}
+                      {p.dias.length > 0 && <p className="posx-hint">Días que sirven: {p.dias.map(fechaEnPalabras).join(", ")}.</p>}
+                      <button type="submit" className="posx-btn-sec">{p.negocio?.whatsapp ? "Guardar y avisarle" : "Guardar"}</button>
+                    </form>
+                    {p.negocio?.whatsapp && p.dias.length > 0 && (
+                      <form action={guardarDia}>
+                        <input type="hidden" name="pedidoId" value={p.id} />
+                        <input type="hidden" name="volver" value={RUTA} />
+                        <button type="submit" name="accion" value="elige" className="posx-btn-sec">Que elija el cliente</button>
+                      </form>
+                    )}
+                  </details>
                 )}
 
                 {p.listo && !sesion && <p className="posx-cuadre">Para cobrarlo y entregarlo, <a href="/caja/pos"><b>abre la caja</b></a>.</p>}
@@ -167,6 +191,23 @@ export default async function PedidosPOS({ searchParams }: { searchParams: Promi
               </div>
             );
           }))}
+          {promos.map((p, n) => (
+            <div key={p.id}>
+              {n === 0 && <h2 className="posx-paga">Armar para el vendedor</h2>}
+              <div className="posx-card">
+                <div className="posx-ped-top"><b>{p.nombre}</b><span className="posx-ped-est">{p.dia ? `Para el ${diaCorto(p.dia)}` : "Sin día"}</span></div>
+                <p className="posx-hint">Lo lleva el vendedor{p.comuna ? ` a ${p.comuna}` : ""} · llegó {llegoEl(p.llego)}</p>
+                <ul className="posx-ped-items">{p.promos.map((it) => <li key={it.id}><span>{it.cantidad} x {it.producto.nombre}{it.sabor && <small>{it.sabor}</small>}</span><span>{p.armada ? "Armada" : it.stock.detalle ?? it.stock.texto}</span></li>)}</ul>
+                {p.resto.length > 0 && <p className="posx-hint">También lleva {p.resto.map((r) => `${r.cantidad} ${r.nombre}`).join(", ")}: eso lo pone el vendedor.</p>}
+                <form action={promoArmada}>
+                  <input type="hidden" name="pedidoId" value={p.id} /><input type="hidden" name="volver" value={RUTA} />
+                  {p.armada && <input type="hidden" name="deshacer" value="si" />}
+                  <button type="submit" className={p.armada ? "posx-btn-sec" : "posx-btn-primary"}>{p.armada ? "Todavía no está armada" : "Ya está armada"}</button>
+                </form>
+              </div>
+            </div>
+          ))}
+
           {cerrados.length > 0 && (
             <details className="posx-card">
               <summary><b>Cancelados y quitados esta semana</b></summary>

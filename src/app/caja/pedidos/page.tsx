@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { estadoPedidoLabel, fmtCLP } from "@/lib/dominio/pedidos";
-import { fotoDeCaja, fotoProducto } from "@/lib/dominio/fotos-producto";
 import BotonEnviar from "@/app/_shared/BotonEnviar";
 import { sesionAbierta } from "../actions";
 import { avanzarPedido, cobrarYEntregar, devolverALista, quitarAtrasados, quitarDelLocal, yaEntregado } from "./actions";
@@ -9,22 +8,25 @@ import BotonesCobro from "./BotonesCobro";
 import { Cancelar, Preguntar } from "./AvisarCliente";
 import { lugarRetiro } from "@/lib/dominio/estado-pedido";
 import PagoPedido from "@/app/_shared/PagoPedido";
-import ResumenSectores from "@/app/_shared/ResumenSectores";
+import ElegirDia from "@/app/_shared/ElegirDia";
 import { hayCuenta } from "@/lib/dominio/pagar-pedido";
-import { resumenSectores } from "@/lib/dominio/resumen-sectores";
+import { diaCorto, horaDe, llegoEl, telefonoBonito } from "@/lib/dominio/dias-pedido";
+import { promosParaArmar } from "@/lib/dominio/promos-vendedor";
+import ArmarPromo, { EtiquetaStock, FotoItem, Linea } from "./Piezas";
 import FacturaPedido from "./FacturaPedido";
 import { ERROR_COBRO, GRUPOS, HECHO, cerradosDelLocal, pedidosDelLocal, type PedidoLocal } from "./datos";
 
 export const dynamic = "force-dynamic";
 
+const ENTREGA: Record<string, string> = { despacho: "Va con despacho", delivery: "Va con despacho", reparto: "Va con reparto" };
 const fmtHora = (d: Date) => new Date(d).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false });
-const entregaLabel: Record<string, string> = { retiro: "Retira", local: "Retira", despacho: "Despacho", delivery: "Despacho", reparto: "Reparto" };
 
 type Sesion = Awaited<ReturnType<typeof sesionAbierta>>;
+const LUGAR = lugarRetiro().split(", de ")[0];
 const conDevolver = ["cancelado", "quitado", "entregado"];
 
-export default async function PedidosLocal({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; hecho?: string; avisados?: string }> }) {
-  const [sp, pedidos, sesion, cerrados, sectores, cuenta] = await Promise.all([searchParams, pedidosDelLocal(), sesionAbierta(), cerradosDelLocal(), resumenSectores(), hayCuenta()]);
+export default async function PedidosLocal({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; hecho?: string }> }) {
+  const [sp, pedidos, sesion, cerrados, promos, cuenta] = await Promise.all([searchParams, pedidosDelLocal(), sesionAbierta(), cerradosDelLocal(), promosParaArmar(), hayCuenta()]);
   const grupos = GRUPOS.map((g) => ({ ...g, lista: pedidos.filter((p) => p.grupo === g.id) })).filter((g) => g.lista.length > 0);
   const quitables = pedidos.filter((p) => p.atrasado && !p.pagadoYa && !p.venta).length;
   const hecho = sp.hecho && HECHO[sp.hecho] ? sp.hecho : null;
@@ -38,10 +40,7 @@ export default async function PedidosLocal({ searchParams }: { searchParams: Pro
       {hecho && <p role="status" className="rounded-2xl bg-[#dff4e6] px-4 py-3 font-bold text-[#125c30]">{HECHO[hecho]}{conDevolver.includes(hecho) ? " Si fue un error, devuélvelo más abajo." : ""}</p>}
       {sp.error && <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 font-bold text-red-800">{ERROR_COBRO[sp.error] ?? "No se pudo. Inténtalo de nuevo."}</p>}
 
-      {sp.avisados && <p role="status" className="rounded-2xl bg-[#dff4e6] px-4 py-3 font-bold text-[#125c30]">{Number(sp.avisados) === 1 ? "Le avisamos a 1 cliente." : `Les avisamos a ${Number(sp.avisados) || 0} clientes.`}</p>}
-      <ResumenSectores sectores={sectores} volver="/caja/pedidos" />
-
-      {pedidos.length === 0 && (
+      {pedidos.length === 0 && promos.length === 0 && (
         <div className="py-12 text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/flotantes/tuyyo-grande.webp" alt="" className="mx-auto h-36 w-auto" />
@@ -60,6 +59,13 @@ export default async function PedidosLocal({ searchParams }: { searchParams: Pro
           <ul className="space-y-4">{g.lista.map((p) => <Ficha key={p.id} p={p} sesion={sesion} cuenta={cuenta} />)}</ul>
         </section>
       ))}
+
+      {promos.length > 0 && (
+        <section aria-label="Armar para el vendedor" className="!mt-6">
+          <h2 className="mb-3 text-lg">Armar para el vendedor <span className="l-num text-slate-500">{promos.length}</span></h2>
+          <ul className="space-y-4">{promos.map((p) => <ArmarPromo key={p.id} p={p} />)}</ul>
+        </section>
+      )}
 
       {cerrados.length > 0 && (
         <details className="l-mas !mt-6" open={Boolean(hecho && conDevolver.includes(hecho))}>
@@ -104,35 +110,26 @@ function Ficha({ p, sesion, cuenta }: { p: PedidoLocal; sesion: Sesion; cuenta: 
             return (
               <li className={`l-carta ${esNuevo ? "!border-2 !border-[#f28a1e]" : ""}`}>
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h2 className="text-xl leading-tight">{p.negocio?.nombreNegocio ?? "Cliente"}</h2>
-                    <p className="text-slate-500">
-                      {p.tipoEntrega ? entregaLabel[p.tipoEntrega] ?? p.tipoEntrega : "Pedido"}, {p.fechaAgenda
-                        ? <b className="text-[#8a4a00] dark:text-[#ffc27a]">{new Date(p.fechaAgenda).toLocaleDateString("es-CL", { weekday: "long", day: "numeric" })} a las {fmtHora(p.fechaAgenda)}</b>
-                        : `entró ${p.createdAt.toDateString() === new Date().toDateString() ? "" : `el ${p.createdAt.toLocaleDateString("es-CL", { weekday: "long", day: "numeric" })} `}a las ${fmtHora(p.createdAt)}`}
-                    </p>
-                  </div>
-                  <span className={esNuevo ? "l-tag" : "shrink-0 whitespace-nowrap rounded-full bg-[#e2f1fc] px-3 py-1 text-sm font-extrabold text-[#0d4f84]"}>{esNuevo ? "Nuevo" : p.estado === "solicitud" ? "Sin aceptar" : p.estado === "confirmado" ? "Aceptado" : estadoPedidoLabel[p.estado] ?? p.estado}</span>
+                  <h2 className="min-w-0 text-xl leading-tight">{p.negocio?.nombreNegocio ?? "Cliente"}</h2>
+                  <span className={esNuevo ? "l-tag" : "shrink-0 whitespace-nowrap rounded-full bg-[#e2f1fc] px-3 py-1 text-sm font-extrabold text-[#0d4f84]"}>{p.estado === "solicitud" ? "Por confirmar" : estadoPedidoLabel[p.estado] ?? p.estado}</span>
                 </div>
 
+                <p className="text-slate-500">Llegó {llegoEl(p.createdAt)}</p>
+                <Linea icono={esDelivery ? "auto" : "local"}>{esDelivery ? `${ENTREGA[p.tipoEntrega!]}${p.sector ? ` a ${p.sector}` : ""}` : "Retira en el local"}</Linea>
+                {p.fechaAgenda
+                  ? <Linea icono="dia">{p.estado === "solicitud" ? "Quiere venir el " : esDelivery ? "Va el " : "Viene el "}<b>{diaCorto(p.fechaAgenda)}{esDelivery ? "" : `, ${horaDe(p.fechaAgenda)}`}</b></Linea>
+                  : !p.listo && <Linea icono="dia" ojo>{p.eligeToken ? "El cliente está eligiendo el día" : esDelivery || p.agendado ? "Todavía sin día" : "No dijo qué día viene"}</Linea>}
+
                 <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
-                  {p.items.map((it) => {
-                    const foto = fotoProducto(it.producto.nombre, fotoDeCaja(it.producto));
-                    return (
-                      <li key={it.id} className="flex items-center gap-3 py-2.5">
-                        <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl" style={{ background: foto?.fondo ?? "#d6ecfb" }}>
-                          {foto
-                            // eslint-disable-next-line @next/next/no-img-element
-                            ? <img src={foto.src} alt="" className={foto.recorte ? "h-[90%] w-[90%] object-contain" : "h-full w-full object-cover"} />
-                            : <span className="l-num text-lg text-[#0f5e9c]">{it.producto.nombre.slice(0, 1)}</span>}
-                        </span>
-                        <span className="min-w-0 flex-1 leading-tight"><span className="block font-bold">{it.producto.nombre}</span>{it.sabor && <span className="text-[#8a4a00] dark:text-[#ffc27a]">{it.sabor}</span>}</span>
-                        <b className="l-num shrink-0 text-2xl">{it.cantidad}</b>
-                      </li>
-                    );
-                  })}
+                  {p.items.map((it, i) => (
+                    <li key={it.id} className="flex items-center gap-3 py-2">
+                      <FotoItem p={it.producto} />
+                      <b className="l-num min-w-7 shrink-0 text-2xl">{it.cantidad}</b>
+                      <span className="min-w-0 flex-1 leading-tight"><span className="block font-bold">{it.producto.nombre}</span>{it.sabor && <span className="text-[#8a4a00] dark:text-[#ffc27a]">{it.sabor}</span>}{p.stock?.[i].detalle && it.producto.seccion === "promo" && <span className="block text-sm text-slate-500">{p.stock[i].detalle}</span>}</span>
+                      {p.stock && <EtiquetaStock s={p.stock[i]} />}
+                    </li>
+                  ))}
                 </ul>
-                {p.agendado && !p.fechaAgenda && !p.listo && p.estado !== "preparacion" && <p className="mt-2 font-bold text-[#8a4a00] dark:text-[#ffc27a]">Agendado: avísale cuando se pueda.</p>}
                 {p.nota && <p className="mt-2 font-bold">{p.nota}</p>}
                 {p.esperaMotivo && <p className="mt-2 font-bold text-[#8a4a00] dark:text-[#ffc27a]">{p.esperaMotivo}. Se le preguntó si agenda o retira.</p>}
                 {p.cliente && <p className={`mt-2 text-sm font-bold ${p.cliente.ok ? "text-green-700" : "text-[#8a4a00] dark:text-[#ffc27a]"}`}>{p.cliente.texto}</p>}
@@ -182,7 +179,14 @@ function Ficha({ p, sesion, cuenta }: { p: PedidoLocal; sesion: Sesion; cuenta: 
                   </form>
                 )}
 
+                {!p.listo && !p.venta && (
+                  <div className="mt-2">
+                    <ElegirDia pedidoId={p.id} reparto={p.reparto} opciones={p.dias} nombre={p.nombre} sector={p.sector} lugar={LUGAR} tel={Boolean(p.negocio?.whatsapp)} volver="/caja/pedidos" confirma={p.estado === "solicitud"} titulo={p.fechaAgenda ? "Otro día" : "Elegir día"} />
+                  </div>
+                )}
+
                 <div className="mt-1 flex flex-wrap gap-x-5">
+                  {p.negocio?.whatsapp && <a href={`tel:+${p.negocio.whatsapp.replace(/\D/g, "")}`} className={`${enlace} tabular-nums`}>{telefonoBonito(p.negocio.whatsapp)}</a>}
                   {p.negocio?.whatsapp && <a href={`https://wa.me/${p.negocio.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noopener" className={enlace}>Escribirle</a>}
                   {esDelivery && <a href={`https://wa.me/?text=${encodeURIComponent(msgReparto)}`} target="_blank" rel="noopener" className={enlace}>Mandar a reparto</a>}
                   {mapa && <a href={mapa} target="_blank" rel="noopener" className={enlace}>Ver mapa</a>}

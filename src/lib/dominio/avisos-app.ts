@@ -96,6 +96,14 @@ export const AVISOS: AvisoApp[] = [
       { titulo: "Pago equivocado", texto: "déjalo marcado ahí. Se confirma con la clave del dueño." },
     ],
   },
+  {
+    id: "caja-2026-12-pedidos-dia", app: "caja", desde: "2026-12-31", titulo: "Pedidos muestra todo junto",
+    puntos: [
+      { titulo: "Solo retiros", texto: "los de reparto los ve el vendedor." },
+      { titulo: "En cada pedido", texto: "cuándo llegó, si hay stock, su teléfono y qué día viene." },
+      { titulo: "Elegir día", texto: "lo pones tú o lo elige el cliente, y le llega el aviso." },
+    ],
+  },
 ];
 
 export const APPS_AVISO: Record<AppConAviso, { nombre: string; roles: string[] }> = {

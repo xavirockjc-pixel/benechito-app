@@ -19,7 +19,9 @@ export async function avisarDemoras(ahora = new Date()): Promise<number> {
   await prisma.pedido.updateMany({ where: { demoraEstado: "enviando", demoraEn: { lt: new Date(ahora.getTime() - 10 * 60_000) } }, data: { demoraEstado: "duda" } });
   const candidatos = await prisma.pedido.findMany({
     where: {
-      canal: "online", estado: { in: SIN_TOMAR }, AND: [{ OR: [{ destino: { not: "reparto" } }, { destino: null }] }],
+      canal: "online", estado: { in: SIN_TOMAR },
+      // También los de reparto, que confirma el vendedor. De esos, los viejos no: antes no se avisaban y saldrían todos juntos.
+      AND: [{ OR: [{ destino: null }, { destino: { not: "reparto" } }, { createdAt: { gte: new Date(ahora.getTime() - 2 * 86_400_000) } }] }],
       // Solo los que entraron después de activar el aviso: los viejos no se avisan.
       createdAt: { gte: a.duenoDesde },
       // Sin avisar, o que no salió: se prueba de nuevo a los 5 minutos, tres veces como mucho.
@@ -43,9 +45,9 @@ export async function avisarDemoras(ahora = new Date()): Promise<number> {
     const items = p.items.map((i) => `• ${i.cantidad} ${i.producto.nombre}${i.sabor ? ` (${i.sabor})` : ""}`).join("\n");
     const hora = p.createdAt.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false });
     const dia = p.createdAt.toDateString() === ahora.toDateString() ? "" : ` el ${p.createdAt.toLocaleDateString("es-CL", { weekday: "long" })}`;
-    return `*${p.negocio.nombreNegocio}*, entró${dia} a las ${hora}\n${items}\nTotal $${totalPedido(p.items).toLocaleString("es-CL")}${p.pagado ? ", pagado" : ""}`;
+    return `*${p.negocio.nombreNegocio}*, ${p.destino === "reparto" ? `reparto${p.comuna ? ` en ${p.comuna}` : ""}` : "retira en el local"}, entró${dia} a las ${hora}\n${items}\nTotal $${totalPedido(p.items).toLocaleString("es-CL")}${p.pagado ? ", pagado" : ""}`;
   });
-  const mensaje = `⏰ ${pedidos.length === 1 ? "Nadie ha tomado este pedido" : `Nadie ha tomado estos ${pedidos.length} pedidos`} de la página:\n\n${detalle.join("\n\n")}\n\nFalta que lo acepten en Pedidos de la Caja.`;
+  const mensaje = `⏰ ${pedidos.length === 1 ? "Nadie ha tomado este pedido" : `Nadie ha tomado estos ${pedidos.length} pedidos`} de la página:\n\n${detalle.join("\n\n")}\n\nFalta confirmarlo${pedidos.length > 1 ? "s" : ""} en ${[pedidos.some((p) => p.destino !== "reparto") ? "Pedidos de la Caja" : "", pedidos.some((p) => p.destino === "reparto") ? "Pedidos online del vendedor" : ""].filter(Boolean).join(" y en ")}.`;
   const r = await enviarWhatsApp({ telefono: a.dueno, mensaje });
   await prisma.pedido.updateMany({
     where: { id: { in: pedidos.map((p) => p.id) } },

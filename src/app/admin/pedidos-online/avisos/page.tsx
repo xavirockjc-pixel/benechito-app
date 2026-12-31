@@ -4,6 +4,7 @@ import { ROLES_FULL } from "@/lib/dominio/permisos";
 import { leerNumeros, numeroQueManda, terminaEn } from "@/lib/dominio/avisos-pedido";
 import { MINUTOS_DEMORA } from "@/lib/dominio/demora-pedido";
 import { whatsappCentralActivo } from "@/lib/whatsapp";
+import Link from "next/link";
 import Pestanas from "../Pestanas";
 import Formulario from "./Formulario";
 
@@ -26,6 +27,7 @@ export default async function Avisos() {
         : <p className="rounded-xl bg-green-100 px-4 py-3 text-sm font-bold text-green-800">Activado. Te avisa al {terminaEn(numeros.dueno)}.</p>}
       <Formulario dueno={numeros.dueno} local={numeros.local} vendedor={numeros.vendedor} manda={manda.numero} minutos={MINUTOS_DEMORA} />
       <p className="text-sm text-slate-500">A quien prepara le suena la Caja, si la tiene abierta en su teléfono. Los minutos corren con el local abierto.</p>
+      <Link href="/admin/pedidos-online/conexion" className="flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 font-bold text-slate-800 shadow-sm">Revisión automática de pedidos<span className="font-extrabold text-[#0f5f9c] underline">Conectar</span></Link>
     </div>
   );
 }

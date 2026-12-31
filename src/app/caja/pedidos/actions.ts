@@ -8,6 +8,7 @@ import { cobrarPedido } from "@/lib/dominio/cobro-pedido";
 import { leerDatosFactura } from "@/lib/dominio/facturas";
 import { cambiarEstadoPedido } from "@/app/admin/pedidos/actions";
 import { cancelarPedido, cerrarEntregado, deshacerCierre, preguntarCliente, quitarPedido } from "@/lib/dominio/estado-pedido";
+import { marcarArmada } from "@/lib/dominio/promos-vendedor";
 import { sesionAbierta } from "../actions";
 import { pedidosDelLocal } from "./datos";
 
@@ -91,6 +92,17 @@ export async function yaEntregado(fd: FormData) {
   const por = await quien();
   if (!por) return;
   await volverCon(fd, await cerrarEntregado(txt(fd, "pedidoId"), por), "entregado");
+}
+
+/** La promo que lleva el vendedor ya está armada, o se marcó por error. */
+export async function promoArmada(fd: FormData) {
+  const por = await quien();
+  if (!por) return;
+  const deshacer = txt(fd, "deshacer") === "si";
+  await marcarArmada(txt(fd, "pedidoId"), deshacer ? null : por);
+  revalidatePath("/vendedor/pedidos-online");
+  revalidatePath("/admin/pedidos-online/calendario");
+  await volverCon(fd, null, deshacer ? "sinarmar" : "armada");
 }
 
 export async function devolverALista(fd: FormData) {

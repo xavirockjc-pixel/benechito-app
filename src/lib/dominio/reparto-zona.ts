@@ -12,9 +12,9 @@ export function diasDe(comuna: string | null | undefined): number[] | null {
 export const diasEnPalabras = (dias: number[]) => dias.map((d) => DIAS[d]).join(" y ");
 
 // Feriados en que no se trabaja: no se ofrecen como día de reparto.
-const FERIADOS = ["01-01", "05-01", "09-18", "09-19", "12-25"];
+export const FERIADOS = ["01-01", "05-01", "09-18", "09-19", "12-25"];
 
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 /** Las próximas fechas de reparto (AAAA-MM-DD), desde mañana. */
 export function proximasFechas(dias: number[], cuantas: number, desde = new Date()): string[] {
   const r: string[] = [];
