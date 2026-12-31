@@ -1,0 +1,9 @@
+/* Colores de Pedidos online del vendedor, de día y de noche. Solo valen dentro de .pedidos-vend. */
+.pedidos-vend { --v-tinta: #13293d; --v-suave: #55697b; --v-borde: #e6dcc9; --v-control: #d9cfbd; --v-carta: #fff; --v-enlace: #0f5f9c; --v-ojo: #8a4a00; --v-bien: #125c30; color: var(--v-tinta); }
+:root[data-theme="dark"] .pedidos-vend { --v-tinta: var(--text); --v-suave: #b5a393; --v-borde: var(--border); --v-control: #43342a; --v-carta: var(--surface); --v-enlace: #8ccbf5; --v-ojo: #ffc27a; --v-bien: #8fdcab; }
+/* globals.css deja los botones en 40px de alto: aquí se tocan en ruta, con una mano. */
+.pedidos-vend button:not(:disabled) { min-height: 48px; }
+/* "Elegir día" es el mismo del local: aquí va como botón principal, o chico al lado de Entregado. */
+.pedidos-vend .principal .dia-pedido:not([open]) > summary { border-color: #1479c4; background: #1479c4; color: #fff; }
+.pedidos-vend .cambiar .dia-pedido { width: 42%; }
+.pedidos-vend .cambiar .dia-pedido[open] { width: 100%; }

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { usuarioActual } from "@/lib/auth";
 import { ESTADOS_CERRADOS, fmtCLP } from "@/lib/dominio/pedidos";
 import { rutaDeComuna } from "@/lib/dominio/sectores";
+import { pedidosSinConfirmar } from "@/lib/dominio/pedidos-vendedor";
 import { normalizarTelefono } from "@/lib/whatsapp";
 import { CHECKLIST_VEHICULO, estadoRevisionColor, estadoRevisionLabel } from "@/lib/dominio/vehiculo";
 import MiUbicacion from "./MiUbicacion";
@@ -50,7 +51,8 @@ export default async function VendedorHome({
       prisma.revisionVehiculo.findFirst({ where: vehiculoId ? { vehiculoId } : {}, orderBy: { fecha: "desc" } }),
       prisma.pedidoReparto.count({ where: { estado: { in: ["pendiente", "en_ruta"] }, fecha: { gte: hoy, lt: finHoy } } }),
       prisma.pedidoReparto.count({ where: { estado: { in: ["pendiente", "en_ruta"] }, fecha: { lt: hoy } } }),
-      prisma.pedidoReparto.count({ where: { estado: { in: ["pendiente", "en_ruta"] } } }),
+      // Los anotados y los de la página que van con reparto: los mismos que muestra Pedidos online.
+      pedidosSinConfirmar().then((p) => p.abiertos),
       prisma.documentoVenta.count({ where: { tipo: "factura", estado: "pendiente", venta: { is: { facturada: false } } } }),
       // Respuestas de preventa sin atender (el cliente pidió o dijo que pasa).
       prisma.preventa.count({ where: { atendida: false, estado: { notIn: ["enviada", "sin_respuesta"] } } }),

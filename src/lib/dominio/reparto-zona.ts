@@ -2,6 +2,12 @@
 import { DIAS_RUTA, rutaDeComuna } from "./sectores";
 
 const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+/**
+ * ¿Las promociones y box pueden ir con reparto? APAGADO: hoy se retiran en el local. Se cambia a
+ * `true` solo cuando Javier lo diga. Antes hay que definir desde cuántas se reparten (`minReparto`
+ * de cada promoción: hoy es 0, así que una sola alcanzaría para pedir reparto).
+ */
+export const PROMOS_CON_REPARTO: boolean = false;
 export const ZONAS = ["Coronel", "Lota", "San Pedro"] as const;
 
 /** Días de reparto de una comuna, o null si no hay reparto directo ahí. */

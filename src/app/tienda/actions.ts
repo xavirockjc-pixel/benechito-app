@@ -5,7 +5,7 @@ import { distribuidorPorCodigo } from "@/lib/codigo-distribuidor";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { diasDe, proximasFechas } from "@/lib/dominio/reparto-zona";
+import { PROMOS_CON_REPARTO, diasDe, proximasFechas } from "@/lib/dominio/reparto-zona";
 import { MEDIOS_PAGO, mediosPara } from "@/lib/dominio/pago-pedido";
 import { notificarTelegram } from "@/lib/telegram";
 import { enviarWhatsApp } from "@/lib/whatsapp";
@@ -178,8 +178,8 @@ export async function crearPedidoTienda(formData: FormData) {
     // Fuera de Coronel, Lota y San Pedro no hay reparto directo: se agenda o se retira.
     const dias = diasDe(comuna);
     if (!dias && !quiereAgendar) entrega = "retiro";
-    // Promos y box: solo con retiro en local.
-    if (prods.some((p) => p.seccion === "promo")) entrega = "retiro";
+    // Promos y box: solo con retiro en local, hasta que se encienda su reparto.
+    if (!PROMOS_CON_REPARTO && prods.some((p) => p.seccion === "promo")) entrega = "retiro";
     directo = entrega === "despacho" && faltan.length === 0 && dias !== null;
     // El día que le acomoda tiene que ser uno de reparto; si no, se coordina.
     if (!directo || !fechaStr || !proximasFechas(dias ?? [], 8).includes(fechaStr)) fechaAgenda = null;

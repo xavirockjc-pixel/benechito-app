@@ -103,6 +103,14 @@ export const AVISOS: AvisoApp[] = [
       { titulo: "Elegir día", texto: "lo pones tú o lo elige el cliente, y le llega el aviso." },
     ],
   },
+  {
+    id: "vendedor-2026-12-pedidos-reparto", app: "vendedor", desde: "2026-12-31", titulo: "Pedidos online cambió",
+    puntos: [
+      { titulo: "Cada pedido", texto: "dice cuándo llegó, si hay stock, su teléfono y su mapa." },
+      { titulo: "Confirmar y elegir día", texto: "lo pones tú o lo elige el cliente, y le llega el aviso." },
+      { titulo: "Suena en todas las pantallas", texto: "cuando entra uno nuevo, con la app abierta." },
+    ],
+  },
 ];
 
 export const APPS_AVISO: Record<AppConAviso, { nombre: string; roles: string[] }> = {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export type NavItem = { href: string; label: string; icon: string; exact?: boolean };
+export type NavItem = { href: string; label: string; icon: string; exact?: boolean; /** Cuántos hay por ver: sale en un globo sobre el dibujo. */ n?: number };
 
 /**
  * Barra inferior tipo app, reutilizable en las apps de operario (bodega,
@@ -44,7 +44,10 @@ export default function BottomNav({ items, acento = "#0f766e", desktopHidden = f
             } ${activo ? "" : "text-slate-500"}`}
             style={activo ? { color: acento } : undefined}
           >
-            <span className={`text-xl leading-none ${activo ? "" : "opacity-70"}`}>{it.icon}</span>
+            <span className="relative text-xl leading-none">
+              <span className={activo ? "" : "opacity-70"}>{it.icon}</span>
+              {it.n ? <span className="absolute -right-3 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-[#f28a1e] px-1 text-xs font-extrabold text-[#2b1500]">{it.n}</span> : null}
+            </span>
             <span className="w-full truncate px-0.5 text-center">{it.label}</span>
             <span className="mt-0.5 h-0.5 w-7 rounded-full" style={{ background: activo ? acento : "transparent" }} />
           </Link>

@@ -6,6 +6,7 @@ import { esReparto } from "./pagar-pedido";
 import { etiquetaSector } from "./sectores";
 import { esPromo } from "./promos-vendedor";
 import { stockDeBodegaParaPedidos, stockDelLocalParaPedidos, stockDelPedido } from "./stock-pedidos";
+import { stockEnTurno } from "./stock-en-turno";
 
 /**
  * La central: todos los pedidos abiertos, de qué sección son (local o vendedor) y qué le falta a cada uno.
@@ -28,6 +29,7 @@ export async function pedidosCentral() {
   ]);
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
   const manana = new Date(hoy); manana.setDate(manana.getDate() + 1);
+  const enTurno = stockEnTurno(pedidos.filter((p) => p.destino === "reparto"), bodega);
   return pedidos.map((p) => {
     const seccion: Seccion = p.destino === "reparto" ? "vendedor" : "local", reparto = esReparto(p.tipoEntrega) || seccion === "vendedor";
     const comuna = etiquetaSector((p.comuna || p.negocio?.comuna || "").replace(/^—$/, "")), sueltos = p.items.filter((it) => !esPromo(it)), promos = p.items.filter(esPromo);
@@ -39,7 +41,7 @@ export async function pedidosCentral() {
     if (sinDia) faltas.push({ tipo: "agendar", texto: "Falta ponerle día" });
     if (atrasado) faltas.push({ tipo: "atrasado", texto: p.fechaAgenda ? "Ya pasó su día" : "Es de otro día" });
     // Lo armado o listo ya se separó: el stock que queda no es para ese pedido.
-    const mira = seccion === "vendedor" ? [...stockDelPedido(sueltos, bodega), ...(p.promoArmadaEn ? [] : stockDelPedido(promos, sala))] : listo ? [] : stockDelPedido(p.items, sala);
+    const mira = seccion === "vendedor" ? [...sueltos.map((it) => enTurno.get(it.id)!), ...(p.promoArmadaEn ? [] : stockDelPedido(promos, sala))] : listo ? [] : stockDelPedido(p.items, sala);
     for (const s of mira) if (s.id === "falta") faltas.push({ tipo: "stock", texto: s.detalle! });
     if (!nuevo && seccion === "vendedor" && promos.length > 0 && !p.promoArmadaEn) faltas.push({ tipo: "armar", texto: "El local no ha armado la promoción" });
     if (!nuevo && seccion === "local" && !listo && !sinDia && (p.fechaAgenda ?? hoy) < manana) faltas.push({ tipo: "armar", texto: "Falta armarlo" });

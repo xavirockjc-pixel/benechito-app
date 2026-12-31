@@ -3,7 +3,7 @@
 import { ETIQUETA_DISP, type Disponibilidad } from "@/lib/disponibilidad-ui";
 import { useMemo, useState, type CSSProperties } from "react";
 import EntregaPago from "./EntregaPago";
-import { DIAS_REPARTO } from "@/lib/dominio/reparto-zona";
+import { DIAS_REPARTO, PROMOS_CON_REPARTO } from "@/lib/dominio/reparto-zona";
 import { fmtCLP } from "@/lib/dominio/pedidos";
 import { whatsappLink } from "@/lib/config";
 import { crearPedidoTienda } from "./actions";
@@ -220,7 +220,7 @@ export default function Tienda({
     .map(([id, q]) => ({ p: byId.get(id), q }))
     .filter((x) => x.p && x.p.minReparto > 0 && x.q < x.p.minReparto) as { p: Prod; q: number }[];
   // Promos y box: solo con retiro en local (precio con retiro).
-  const llevaPromo = items.some((i) => i.p.seccion === "promo");
+  const llevaPromo = !PROMOS_CON_REPARTO && items.some((i) => i.p.seccion === "promo");
   const entregaFinal = tipoCliente === "negocio" && !llevaPromo ? entrega : "retiro";
   const llevaAgotado = items.filter((i) => i.p.sabores.some((s) => s.nombre === i.sabor && s.agotado)).map((i) => `${i.p.nombre} (${i.sabor})`);
   const nUnid = items.reduce((s, i) => s + i.cant, 0);

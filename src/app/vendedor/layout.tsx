@@ -5,7 +5,9 @@ import { rubroActivo } from "@/lib/dominio/empresa";
 import { logout } from "./actions";
 import RegistrarSW from "./RegistrarSW";
 import NotaRapida from "@/components/NotaRapida";
-import BottomNav from "@/app/_shared/BottomNav";
+import NavVendedor from "./NavVendedor";
+import AlarmaPedidos from "./AlarmaPedidos";
+import AvisoCambios from "@/app/_shared/AvisoCambios";
 import AutoActualizar from "@/app/_shared/AutoActualizar";
 
 export const metadata: Metadata = {
@@ -43,10 +45,11 @@ export default async function VendedorLayout({
         </form>
       </header>
 
-      <main className="flex-1 p-4 pb-24">{children}</main>
+      <AlarmaPedidos />
+      <main className="flex-1 p-4 pb-24"><AvisoCambios app="vendedor" />{children}</main>
 
       {/* Barra inferior (navegación) — limpia: lo de pedidos va unificado en "Pedidos online". */}
-      <BottomNav
+      <NavVendedor
         acento="#1479c4"
         items={[
           { href: "/vendedor", label: "Inicio", icon: "🏠" },
